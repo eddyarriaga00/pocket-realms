@@ -1,4 +1,5 @@
 // BASE=http://127.0.0.1:48252 SHOTS=/tmp/loft node tools/sunwheel-touch.cjs
+// Append --guest for both answers at the full wayhouse, overnight and on reload.
 // Append --holding for the deed, repairs, payroll and council hearing.
 // Append --orders to walk the flood order, lodge receipt, appeal and reload.
 // Append --physical to check the handoff and loft before the ordinary shop purchase.
@@ -11,7 +12,8 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    const holding=process.argv.includes('--holding');
+    const guest=process.argv.includes('--guest');
+    const holding=guest||process.argv.includes('--holding');
     const orders=holding||process.argv.includes('--orders');
     const sweep=process.argv.includes('--doors');
     for(const width of sweep?[640]:[640,435]){
@@ -85,6 +87,76 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
             return b.scrollWidth<=b.clientWidth+1&&(a.bottom<=u.top||a.right<=u.left)&&a.top>=0&&a.bottom<=innerHeight;
           }),'Notice covers Use or exceeds the viewport');
         };
+        if(guest){
+          // Day 7 normally has two travellers. One bed is finished.
+          await page.evaluate(()=>{
+            const g=__game,o=g.world.sites.find(o=>o.type==='relay'&&o.id===2);
+            Object.assign(g.P,{x:o.door.x-5.15*16,y:o.door.y+1.5*16,angle:-1.67,face:'up'});
+            // The charter gives two regard. Only the first sheltered guest
+            // can supply the deciding third point before this hearing.
+            delete g.P.stats.lostForest.roadWatch;
+            g.P.stats.wayhouse={v:1,day:5,title:5,settled:7,keeper:1,stage:2,fuel:6,purse:16,
+              policy:'',steward:0,log:[],worked:0,low:0,guard:0,crossing:0,till:0,petition:7};
+            g.clock.day=7;g.clock.t=.74;__r3.stage(-1.67,true,.31);
+          });
+          const get=()=>page.evaluate(()=>[__game.P.stats.wayhouse,__game.P.inv.wood]);
+          const pose=()=>page.evaluate(()=>{
+            const w=__game.P.stats.wayhouse;
+            const guest=[...__r3.chars].find(([k])=>k.owner===w);
+            if(!guest)return null;
+            const [k,a]=guest,B=a.ch.bones;
+            const head=B['DEF-head'],foot=B['DEF-footL'];
+            head.updateWorldMatrix(true,false);foot.updateWorldMatrix(true,false);
+            return {name:k.name,height:head.matrixWorld.elements[13]-foot.matrixWorld.elements[13]};
+          });
+          await shot('waiting',1800);
+          assert(await page.evaluate(()=>{
+            const b=document.querySelector('#bSeal').getBoundingClientRect();
+            return [...document.querySelectorAll('#btns .art')].every(e=>{
+              const r=e.getBoundingClientRect();
+              return !r.width||!b.width||b.right<=r.left||r.right<=b.left||b.bottom<=r.top||r.bottom<=b.top;
+            });
+          }),'seal overlaps a skill');
+          const sitting=await pose();assert(sitting?.height>.44,JSON.stringify(sitting));
+          await use();await shot('ask');
+          const ask=page.locator('#writ .wayGuest');
+          assert((await ask.textContent()).includes(sitting.name));
+          assert(await ask.evaluate(e=>{
+            const box=e.closest('#writ');
+            return e.getBoundingClientRect().bottom<=box.getBoundingClientRect().bottom&&box.scrollWidth<=box.clientWidth+1;
+          }),'decision does not fit');
+          await shut();assert(!(await get())[0].visit);
+          await use();
+          const stay=width===640,answer=stay?'mat':'away';
+          await action('[data-way="'+answer+'"]');
+          assert(!await page.isVisible('#writ'));
+          await shot('answer',220);
+          const [w,wood]=await get();
+          assert.deepEqual([w.visit.kind,w.visit.name,wood],[answer,sitting.name,stay?39:40]);
+          await shot('result',stay?2100:4550);
+          if(stay)assert(Math.abs((await pose()).height)<.37);else assert.equal(await pose(),null);
+          await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+          await page.reload();await page.tap('#start.ready #tapGo');
+          await page.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
+          await shot('restored',1500);
+          assert.deepEqual(await get(),[w,wood]);
+          if(stay)assert(Math.abs((await pose()).height)<.37);else assert.equal(await pose(),null);
+          await use();assert.equal(await ask.count(),0);
+          await page.evaluate(()=>{__game.clock.day=8;__game.clock.t=.26});
+          await shot('report',1100);
+          const [next,remaining]=await get();
+          assert.equal(remaining,wood);
+          assert.deepEqual([next.till,next.purse,next.fuel,next.log.length,next.log[0].visit,next.log[0].visitor],[3,14,5,1,answer,sitting.name]);
+          assert(next.ruling.text.includes(sitting.name));
+          assert.equal(!!next.hosted,stay);
+          assert.equal(next.ruling.ok,stay);
+          assert.equal(!!next.steward,stay);
+          const ruling=page.locator('#writ .wayRuling');
+          assert((await ruling.textContent()).includes(sitting.name));
+          await ruling.evaluate(e=>e.scrollIntoView({block:'center'}));
+          await shot('hearing');
+          assert.deepEqual(errors,[]);await page.close();continue;
+        }
         if(holding){
           // A pre-deed save at the new east bunk must recover locally.
           await shot('legacy');

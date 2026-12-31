@@ -1815,9 +1815,12 @@ body.printFocus #hud .tl, body.printFocus #hud #banner { visibility:hidden }
 #writ header div {margin-right:auto;min-width:0;overflow-wrap:anywhere}
 #writ .wayFunds {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px}
 #writ .wayFunds button {overflow-wrap:anywhere}
+#writ .wayGuest {margin:6px 0;padding:6px 8px;border:1px solid #ffdda3;background:#fcd3901a}
+#writ .wayGuest h3 {margin:0;color:#fff2de}
+#writ .wayGuest p {margin:4px 0}
 #writ header:has(.wayTab) {flex-wrap:wrap}
 #writ header:has(.wayTab) div {flex:1 0 88px}
-#writ header .wayTab {width:auto;flex:none;padding:6px 9px;font-size:11px;border:1px solid #c29d6d}
+#writ header .wayTab {width:auto;max-width:clamp(72px,calc(100% - 157px),116px);white-space:normal;flex:none;padding:5px 6px;font-size:11px;border:1px solid #c29d6d}
 #writ button[aria-pressed="true"] {border-color:#ffdda3;box-shadow:inset 0 0 0 1px #ffdda3}
 #writ button:disabled {opacity:.6;cursor:default}
 #writ :is(summary,button):focus-visible {outline:2px solid #ffdda3}

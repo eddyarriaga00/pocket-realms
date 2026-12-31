@@ -224,11 +224,116 @@ assert.equal(way.settle(detour.stats,2),0);
 detour.stats.wayhouse.log[0].names=['<b>guest</b>'];
 assert.match(way.board(detour,2,true,local()),/&lt;b&gt;guest/);
 
+// A full house at night asks once, and either answer or none is safe.
+const full=(stage=1,day=1,extra)=>{const q=built(stage,day,extra);staffed(q,day,2,3);q.inv.wood=1;return q};
+const answer=(q,what,day=1,night=true)=>way.act(q,what,day,local(),night);
+const view=(q,day=1,night=true)=>way.wayhouseView(q.stats,day,night);
+const porch=full(),knock=view(porch);
+assert.equal(knock.visit,'waiting');
+assert.ok(knock.visitor&&!knock.guestNames.includes(knock.visitor));
+assert.deepEqual([view(porch,1,false).visit,view(porch,1,false).visitor],['','']);
+const offered=way.board(porch,1,true,local(),true);
+assert.ok(offered.includes(knock.visitor+' asks for shelter')&&offered.indexOf('data-way="mat"')<offered.indexOf('<h3>Title'));
+assert.ok(offered.includes('data-way="away"')&&offered.includes('data-way="dismiss"')&&!offered.includes('aria-pressed'));
+assert.doesNotMatch(way.board(porch,1,false,local(),true),/data-way="(mat|away)"/);
+assert.doesNotMatch(way.board(porch,1,true,local(),false),/data-way="(mat|away)"/);
+for(const what of ['mat','away'])assert.equal(answer(porch,what,1,false),false);
+porch.inv.wood=0;assert.equal(answer(porch,'mat'),false);
+assert.match(way.board(porch,1,true,local(),true),/data-way="mat" disabled/);
+porch.inv.wood=1;
+// Nothing done is the ordinary night.
+const ignored=loaded(porch);way.settle(ignored.stats,2);
+assert.deepEqual([ignored.stats.wayhouse.log[0].away,ignored.stats.wayhouse.log[0].visit,ignored.stats.wayhouse.hosted,ignored.inv.wood],[knock.visitor,undefined,undefined,1]);
+const refusedGuest=loaded(porch);assert.ok(answer(refusedGuest,'away'));
+assert.equal(refusedGuest.inv.wood,1);assert.equal(answer(refusedGuest,'mat'),false);
+assert.deepEqual([view(refusedGuest).visit,view(refusedGuest).visitor],['away','']);
+way.settle(refusedGuest.stats,2);
+assert.deepEqual([refusedGuest.stats.wayhouse.log[0].visit,refusedGuest.stats.wayhouse.till,refusedGuest.stats.wayhouse.hosted],['away',ignored.stats.wayhouse.till,undefined]);
+assert.ok(answer(porch,'mat'));assert.equal(porch.inv.wood,0);
+porch.inv.wood=5;for(const what of ['mat','away'])assert.equal(answer(porch,what),false);
+assert.equal(porch.inv.wood,5);
+const kept=loaded(porch);
+assert.deepEqual([view(kept).visit,view(kept).visitor,view(kept).turnedAway],['mat',knock.visitor,'']);
+assert.equal(way.asking(kept.stats,1,true),'');
+const base=iron(kept,1).respect;
+assert.equal(way.settle(kept.stats,2),1);assert.equal(way.settle(loaded(kept).stats,2),0);
+const night1=kept.stats.wayhouse.log[0];
+assert.deepEqual([night1.d,night1.visitor,night1.visit,night1.take,kept.stats.wayhouse.till],[1,knock.visitor,'mat',3,ignored.stats.wayhouse.till]);
+assert.equal(iron(kept,2).respect,base+1);
+assert.match(way.board(kept,2,true,local(),false),new RegExp('Tamsin’s note · Day 1\\.</b> '+knock.visitor));
+assert.ok(answer(kept,'mat',2)||way.asking(kept.stats,2,true)==='');
+way.settle(kept.stats,3);assert.equal(iron(kept,3).respect,base+1,'regard is earned once');
+// Long absence: the answered night first, then ordinary nights.
+const gone=loaded(porch);way.settle(gone.stats,40);
+assert.equal(gone.stats.wayhouse.log.filter(n=>n.visit).length,1);
+assert.deepEqual([gone.stats.wayhouse.log[0].d,gone.stats.wayhouse.log[0].visit],[1,'mat']);
+// The paid-for guest stays through staffing, upgrade and price changes.
+for(const change of ['dismiss','withdraw']){
+  const q=loaded(porch);assert.ok(answer(q,change));
+  assert.deepEqual([view(q).visitor,view(q).visit,view(q).guests],[knock.visitor,'mat',0]);
+  assert.equal(way.settle(q.stats,9),1);
+  assert.deepEqual([q.stats.wayhouse.log[0].visitor,q.stats.wayhouse.log[0].take,q.stats.wayhouse.log[0].cost,q.stats.wayhouse.fuel,q.stats.wayhouse.hosted],[knock.visitor,0,0,9,1]);
+}
+for(const what of ['mat','away']){
+  const q=full();assert.ok(answer(q,what));
+  q.inv.wood=20;for(const n of [2,3])assert.ok(answer(q,'repair'+n));
+  Object.assign(q.stats.wayhouse,{steward:1,policy:'low'});
+  assert.ok(!view(q).guestNames.includes(knock.visitor));
+  assert.equal(view(q).visit,what);
+  way.settle(q.stats,2);
+  assert.ok(!q.stats.wayhouse.log[0].names.includes(knock.visitor));
+}
+// Two beds overflow only on some crowded nights, and keep both regulars.
+const roomy=full(3);
+for(let d=1;d<8;d++)assert.equal(way.asking(roomy.stats,d,true),'');
+writ.sign(roomy.stats,'close',1,[]);
+assert.equal(view(roomy,2).visit,'waiting');
+assert.deepEqual([view(roomy,2).guests,view(roomy,2).guestNames.includes(view(roomy,2).visitor)],[2,false]);
+assert.match(way.board(roomy,2,true,local(),true),/Both beds are/);
+const cheap=full(3);Object.assign(cheap.stats.wayhouse,{steward:1,policy:'low'});
+for(let d=1;d<10;d++)assert.equal(!!way.asking(cheap.stats,d,true),d%3===0,'low prices, day '+d);
+// The hearing names the real answer.
+for(const [what,text] of [['mat','found them a spare mat on Day 1'],['away','turned them away on Day 1']]){
+  const q=full(2);assert.ok(answer(q,what));assert.ok(answer(q,'petition'));
+  way.settle(q.stats,2);
+  const r=way.hear(q.stats,2,local());
+  assert.ok(r.ok&&r.text.includes(view(porch).visitor+' told the council you '+text),r.text);
+}
+// Saved text is never trusted, old saves and story detours never ask.
+const forged=full();forged.stats.wayhouse.visit={d:1,name:'<img src=x>',kind:'mat'};
+assert.equal(view(forged).visit,'waiting');
+forged.stats.wayhouse.log=[{d:1,names:['<i>'],away:'<b>',visit:'mat',visitor:'<img>',take:'<a>',rent:'<s>',cost:'<u>'}];
+assert.doesNotMatch(way.board(forged,1,true,local(),true),/<(img|i|b>&|a|s|u)[ >]/);
+// A visit must be dated on a settled day and name that night's overflow guest.
+const plainNight=view(full());
+for(const bad of [{d:5,name:view(full(1,5),5).visitor},{d:0,name:'Wen the salt carrier'},{d:-1,name:'Old Hatch'},
+  {d:1,name:plainNight.guestNames[0]},{d:1,name:'Old Hatch'}].map(v=>({...v,kind:'mat'}))){
+  const q=full();q.stats.wayhouse.visit=bad;
+  assert.deepEqual([view(q).visit,view(q).guestNames,view(q).visitor],['waiting',plainNight.guestNames,plainNight.visitor],JSON.stringify(bad));
+  assert.doesNotMatch(way.board(q,1,true,local(),true),/Tamsin’s note/);
+  q.inv.wood=6;staffed(q,1,0,2);way.settle(q.stats,9);
+  assert.ok(q.stats.wayhouse.log.length>=5&&q.stats.wayhouse.log.every(n=>!n.visit),JSON.stringify(bad));
+  assert.equal(q.stats.wayhouse.hosted,undefined);
+}
+// The third caller only exists once there are two beds.
+const third=full();third.stats.wayhouse.visit={d:1,name:view(full(3,1),1).guestNames[0],kind:'mat'};
+assert.equal(view(third).visit,'waiting');
+const early=full();early.stats.lostForest.away=false;
+assert.deepEqual([way.asking(early.stats,1,true),view(early).visit],['','']);
+const old=loaded(full());assert.equal(old.stats.wayhouse.v,1);assert.equal(view(old).visit,'waiting');
+const slotA=slotWriter(storage,'mat',null),slotB=slotWriter(storage,'none',null);
+slotA(reload(porch));slotB(reload(full()));
+assert.equal(way.wayhouseView(slot('mat'),1,true).visit,'mat');
+assert.equal(way.wayhouseView(slot('none'),1,true).visit,'waiting');
+assert.match(way.guide(adult().stats.lostForest),/spare mat costs 1 wood/);
+
 // The parcel stands on clear ground, and the prompt stays off the Press queue.
 const world=genWorld(FLOORS[1].seed,1),press=world.sites.find(o=>o.id===writ.PRESS).door,pad=parcel(world,T);
 assert.deepEqual(pad,{x:press.x/T+way.site.x,z:press.y/T+way.site.z});
 const solid=(x,z,r)=>wayhouseSolid(pad,x,z,r);
 const route=trailProfile({cost:new Float32Array(N*N).fill(1)},forestTrails('Walk',adult().stats.lostForest,{annex:pad,extra:solid}));
+assert(solid(pad.x+1.1,pad.z+1.05,.3),'the bench blocks walking through a guest');
+assert(!solid(pad.x-1.1,pad.z+1.1,.3),'the opposite side stays open');
 for(let z=0;z<3;z+=.1)assert.equal(solid(pad.x,pad.z+z,.375),false,'aisle blocked');
 for(const [x,z] of [[1.5,0],[-1.5,0],[0,-1],[2,1],[-2,1],[1,-1.5]]){
   assert(solid(pad.x+x,pad.z+z,.3));
@@ -282,7 +387,7 @@ function panel(hero,width=640,height=435){
     assert.ok(box.innerHTML.includes('data-'+name+'="'+value+'"'),value+' is on the page');
     on.click({target:{closest:q=>q==='[data-'+name+']'?{dataset:{[name]:value}}:null}});
   };
-  return {c,P,box,out,edge,tap,rotate:()=>on.realmsviewport(),
+  return {c,P,box,out,edge,tap,wait:ms=>now+=ms,rotate:()=>on.realmsviewport(),
     leave(){inside=false;P.x=press.x;P.y=press.y+9*T;c.writTick()},
     enter(){inside=true},
     walk(){inside=false;P.x=pad.x*T;P.y=pad.z*T}};
@@ -322,6 +427,34 @@ for(const size of [[640,435],[435,640]]){
   v.walk();c.dispatch(c.useHouse(()=>true));
   assert.match(box.innerHTML,/Building · 1 of 3/);
   c.dispatch(prompt);assert.ok(!c.panel().open);
+}
+// The door offer through the real click handler: night falls, one tap, one spend.
+{
+  const q=full();q.inv.wood=4;
+  const v=panel(q);v.walk();v.c.dispatch(v.c.useHouse(()=>true));
+  assert.doesNotMatch(v.box.innerHTML,/data-way="mat"/);
+  v.c.clock.night=true;v.c.writTick();
+  assert.match(v.box.innerHTML,/asks for shelter/);
+  v.tap('way','mat',0);assert.equal(v.P.inv.wood,4,'a shifting page takes no tap');
+  // An open page is redrawn for the clock, not on every frame.
+  const asks=v.c.way.asking;let calls=0;
+  v.c.way={...v.c.way,asking:(...a)=>(calls++,asks(...a))};
+  for(let n=0;n<60;n++)v.c.writTick();
+  assert.equal(calls,0);
+  v.c.way={...v.c.way,asking:asks};
+  v.tap('way','mat');
+  assert.deepEqual([v.P.inv.wood,v.out.saves,v.P.stats.wayhouse.visit.kind],[3,1,'mat']);
+  assert(v.box.hidden,'answer exposes the guest');
+  v.c.dispatch(v.c.useHouse(()=>true));
+  assert.doesNotMatch(v.box.innerHTML,/data-way="(mat|away)"/);
+  v.c.clock.day=2;v.c.clock.night=false;v.c.writTick();
+  assert.deepEqual([v.P.stats.wayhouse.hosted,v.out.saves],[1,2]);
+  // A button drawn for one night never answers the next one.
+  v.c.clock.day=3;v.c.clock.night=true;v.c.writTick();
+  assert.match(v.box.innerHTML,/data-way="mat"/);
+  v.c.clock.day=5;v.wait(400);
+  v.c.wayClick('mat');
+  assert.deepEqual([v.P.inv.wood,v.P.stats.wayhouse.visit.d],[3,1]);
 }
 // A held deed never surfaces in a save without the campaign, the Classic rule.
 for(const f of [undefined,{away:true,done:true,age:30},{campaign:false,done:true}]){

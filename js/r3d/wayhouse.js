@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {coverlet} from './coverlet.js';
+import {settleBench} from '../eclipse/wayhouse-site.js';
 
 // All fixed details in a section share one draw. Keep each wall separate
 // so only the part between the camera and the player needs to come away.
@@ -41,10 +43,6 @@ export function buildWayhouse(){
         const wool=sign<0?'#5a354a':'#365450';
         add('floor',bx,.345,-.065,.896,.075,1.34,wool);
         for(const z of [-.62,.43,.49])add('floor',bx,.386,z,.896,.012,.023,gold);
-        const quilt=sign<0?'blanketL':'blanketR';
-        add(quilt,bx,.489,.027,.86,.21,1.18,wool);
-        add(quilt,bx,.604,-.495,.85,.063,.126,ecru);
-        for(const z of [-.34,.39,.44])add(quilt,bx,.6,z,.86,.012,.023,gold);
         for(const d of [.156,.106])add('floor',bx,.39+(d<.12 ? .01 : 0),.18,d,.012,d,d<.12?wool:gold,0,.78);
       }
       // The crest on the hanging cloth echoes the bridge repair seal.
@@ -105,18 +103,47 @@ export function buildWayhouse(){
         add('back',x,1.445,-1.28,.12,.045,.1,gold);
       }
     }
+    // The centre of the front aisle stays open when the bench becomes a bed.
+    const b=settleBench;
+    for(const end of [-1,1]){
+      add('floor',b.x+end*.64,.146,b.z,.115,.258,.63,scar);
+      add('floor',b.x+end*.64,.072,b.z,.144,.067,.67,ink);
+    }
+    for(let i=-1;i<=1;i++)add('floor',b.x,.26,b.z+i*.246,b.length,.09,.24,i?oak:scar);
+    if(roof){
+      add('floor',b.x,.322,b.z,b.length-.035,.036,.708,'#ba9266');
+      for(const d of [-.72,-.685,.685,.72])add('floor',b.x+d,.342,b.z,.017,.007,.69,scar);
+      add('floor',b.x+.61,.385,b.z,.25,.1,.51,'#ece2c9');
+      for(const d of [-.195,.195])add('floor',b.x+.61,.388,b.z+d,.254,.105,.043,'#925347');
+    }
     for(const [k,list] of Object.entries(parts)){
       const m=batches[k]=new T.InstancedMesh(box,k.endsWith('Light')?paper:wood,list.length);
       list.forEach(([mat,col],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,empty.set(col))});
       root.add(m);delete parts[k];
     }
   }
+  // The same lip position guides the fingers and the fabric. Reuse one
+  // cloth per bed, updating its vertices only until the fold settles.
+  const wool=[];
+  function cover(slot,dims,bed,t){
+    const s=wool[slot]??={floor:0,bed:{...bed,x:0,z:0}};
+    if(s.dims!==dims){s.fold=-1;s.dims=dims}
+    if(s.fold!==1||t<3){
+      s.bed.t=t;
+      coverlet(root,s,s.bed);
+      s.cloth.scale.y=.68;
+      s.cloth.rotation.y=slot===2?-Math.PI/2:0;
+      s.cloth.position.set(slot===2?settleBench.x:slot?1.53:-1.53,bed.y,slot===2?settleBench.z:-.3);
+      s.cloth.frustumCulled=true;
+      s.cloth.geometry.computeBoundingSphere();
+    }
+    s.cloth.visible=true;
+  }
   function frame(pad,y,state){
     const level=state?.stage??0,lit=!!state?.lit;
     if(stage!==level)build(level);
     root.position.set(pad.x,y,pad.z);root.visible=true;
-    if(batches.blanketL)batches.blanketL.visible=state.guests>0;
-    if(batches.blanketR)batches.blanketR.visible=state.guests>1;
+    for(const s of wool)if(s?.cloth)s.cloth.visible=false;
     paper.color.set(lit?'#fff9e9':'#483e45');
   }
   function cut(camera,x,z){
@@ -138,5 +165,5 @@ export function buildWayhouse(){
     show('east',!between||cx<2&&u<2);
     show('back',!between||cz> -1.39&&v> -1.39);
   }
-  return {root,frame,cut,get repaired(){return root.visible&&stage>0}};
+  return {root,frame,cut,cover,get repaired(){return root.visible&&stage>0}};
 }

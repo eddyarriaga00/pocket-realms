@@ -11993,7 +11993,9 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
     const working=CH.deed&&!recovering;
     if(qf?.title)h='<div class="obj trailGoal"><b>'+qf.title+'</b>'+(working?'':gps)+'</div><small id="storyHint">'+(working?'Move to stop. You can finish later.':hint)+'</small>';
   }
-  document.body.classList.toggle('eclipseRoam',exploring);
+  // The story can end without ending Eclipse. Keep the same touch layout
+  // when the finished save returns to town, without resuming a quest.
+  document.body.classList.toggle('eclipseRoam',exploring||!!(inTale()&&P.stats.lostForest.done));
   document.body.classList.toggle('storyHud',inTale());
   document.body.classList.toggle('asElias',hideCraft);
   // A paused early chapter has no blade yet, so roam offers no seals either.
@@ -13058,7 +13060,12 @@ const RELAY = classic?.initRelay({
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
 // The Press notice never pauses the road. It closes when the hero walks out.
-let writOpen=false,writAt=0,writSeen=[],writPage='notice';
+let writOpen=false,writAt=0,writSeen=[],writPage='notice',wayAsked='',wayDay=0,wayNight=false;
+// Names the guest and night drawn, so an old button never answers a new one.
+function wayAsking(){
+  const name=writPage==='house'?way.asking(P.stats,clock.day,clock.night):'';
+  return name&&clock.day+' '+name;
+}
 // The same panel holds the Press deeds and the ledger kept at the wayhouse.
 const ironRegion=()=>charter.region(P.stats,'iron',clock.day);
 function wayNear(){
@@ -13115,13 +13122,15 @@ function drawWrit(){
     box.innerHTML=page;
   }else{
     const here=writPage==='house';
-    let page=way.board(P,clock.day,here,ironRegion());
+    wayAsked=wayAsking();wayDay=clock.day;wayNight=clock.night;
+    let page=way.board(P,clock.day,here,ironRegion(),clock.night);
     if(!here)page=page.replace('<button data-writ="shut"','<button class="wayTab" data-way="page:notice">Bridge notice</button><button data-writ="shut"');
     box.innerHTML=page;
   }
   box.scrollTop=top;
 }
 function showWrit(page){
+  for(const a of $('#bUse').getAnimations?.()||[])if(a.id==='wayhouse-answer')a.cancel();
   writPage=page;writOpen=true;writAt=performance.now();
   const box=$('#writ');box.hidden=false;drawWrit();fitWrit();box.scrollTop=0;box.focus({preventScroll:true});
   closeTalk();sfx('page');
@@ -13177,6 +13186,8 @@ function wayClick(deed){
   // Deeds change hands only at the Press.
   if(writPage==='house'&&(deed==='lease'||deed==='buyout'))return;
   writAt=performance.now();
+  const answer=deed==='mat'||deed==='away';
+  if(answer&&(writPage!=='house'||wayAsking()!==wayAsked)){drawWrit();return}
   if(deed==='warm'){
     if(writPage!=='house'||!way.hearth(P.stats,clock.day))return;
     P.warm=100;sfx('rest');toast('The hearth warms your hands.',2600);save(true);
@@ -13184,22 +13195,49 @@ function wayClick(deed){
     if(writPage!=='house'||!way.meal(P.stats,clock.day))return;
     give('cooked',1,P.x,P.y-14);sfx('pickup');save(true);
   }else{
-    if(!way.act(P,deed,clock.day,ironRegion()))return;
+    if(!way.act(P,deed,clock.day,ironRegion(),clock.night))return;
     if(wayNotes[deed])jlog('Wayhouse · '+wayNotes[deed],'ok');
+    if(answer){
+      const {name}=P.stats.wayhouse.visit;
+      const note=deed==='mat'?name+' takes the spare mat · 1 wood':'You turned '+name+' away';
+      jlog('Wayhouse · '+note,'ok');toast(note+'.',3200);
+    }
     sfx(deed==='collect'||deed==='withdraw'?'coin':'quest');renderInv();save(true);
+  }
+  if(answer){
+    closeWrit();
+    // Let the player see the bench behind the Tend prompt. The prompt
+    // remains usable and opening any page ends the fade.
+    $('#bUse').animate?.([{opacity:.18},{opacity:.18,offset:.78},{opacity:1}],{duration:2650,id:'wayhouse-answer'});
+    return;
   }
   drawWrit();
   if(deed==='lease'||deed==='buyout')$('#writ').scrollTop=0;
 }
 function wayTick(){
   const w=way.record(P.stats);
-  if(!w||clock.day<=w.settled&&(!w.petition||w.petition>=clock.day))return;
-  const nights=way.settle(P.stats,clock.day);
-  const ruling=w.petition?way.hear(P.stats,clock.day,ironRegion()):null;
-  if(!nights&&!ruling)return;
-  if(ruling){jlog('Wayhouse · '+ruling.text,'ok');toast(ruling.text,5200)}
-  if(writOpen&&writPage!=='notice')drawWrit();
-  save();
+  if(!w)return;
+  const asked=wayAsked;
+  if(clock.day>w.settled||w.petition&&w.petition<clock.day){
+    const hosted=w.hosted;
+    const nights=way.settle(P.stats,clock.day);
+    const ruling=w.petition?way.hear(P.stats,clock.day,ironRegion()):null;
+    if(nights||ruling){
+      if(!hosted&&w.hosted){
+        const note='Word of the spare mat travels · +1 Iron Vale regard';
+        jlog('Wayhouse · '+note,'ok');toast(note,4200);
+      }
+      if(ruling){jlog('Wayhouse · '+ruling.text,'ok');toast(ruling.text,5200)}
+      if(writOpen&&writPage!=='notice')drawWrit();
+      save();
+    }
+  }
+  // Night can fall with the ledger open. Hold taps while the page shifts.
+  // Every other change redraws the page itself, so only the clock is watched.
+  if(writOpen&&writPage==='house'){
+    if(clock.day!==wayDay||clock.night!==wayNight)drawWrit();
+    if(wayAsked!==asked)writAt=performance.now();
+  }
 }
 $('#writ').addEventListener('keydown',e=>{
   if(e.code==='Escape'){closeWrit();sfx('menuBack');e.stopPropagation()}

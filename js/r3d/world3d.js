@@ -9,7 +9,7 @@ import {coverlet} from './coverlet.js';
 import {bedside} from './bedside.js';
 import {tideGate} from './tide-gate.js';
 import {buildWayhouse} from './wayhouse.js';
-import {parcel} from '../eclipse/wayhouse-site.js';
+import {parcel,settleBench} from '../eclipse/wayhouse-site.js';
 import {wayhouseView} from '../eclipse/wayhouse.js';
 import {measure as measureSleeper,sleepPose} from './sleep.js';
 import {createSleep,performSleep,endSleep,sleepCamera} from './sleep.js';
@@ -4314,13 +4314,50 @@ export async function createR3D(G) {
     const w=stats.wayhouse,q=lastHouse;
     if(!w)return null;
     if(q.w!==w||q.day!==c.day||q.night!==c.night||q.order!==stats.timberWrit||
-       q.stage!==w.stage||q.policy!==w.policy||q.steward!==w.steward||
+       q.visit!==w.visit||q.stage!==w.stage||q.policy!==w.policy||q.steward!==w.steward||
        q.fuel!==w.fuel||q.purse!==w.purse||q.keeper!==w.keeper||q.title!==w.title){
-      Object.assign(q,{w,day:c.day,night:c.night,order:stats.timberWrit,stage:w.stage,
+      Object.assign(q,{w,visit:w.visit,day:c.day,night:c.night,order:stats.timberWrit,stage:w.stage,
         policy:w.policy,steward:w.steward,fuel:w.fuel,purse:w.purse,keeper:w.keeper,
         title:w.title,view:wayhouseView(stats,c.day,c.night)});
     }
     return q.view;
+  }
+  // Pose the traveller on the bench using the existing sleep rig. Solve
+  // in bed coordinates, then turn both the body and cloak bounds to face
+  // the open front. A loaded decision starts in its settled pose.
+  const benchTurn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-Math.PI/2);
+  const benchBed={...settleBench,x:0,z:0,side:1};
+  let visitor;
+  function showVisitor(state,p,y,dt){
+    const kind=state.visit;
+    if(!kind){visitor=null;return}
+    const day=G.clock.day,w=G.P.stats.wayhouse;
+    if(!visitor||visitor.owner!==w||visitor.day!==day){
+      visitor=null;
+      if(!state.visitor||kind==='away')return;
+      visitor=relation(state.visitor,1+state.visitor.charCodeAt(0)%6,.87);
+      Object.assign(visitor,{day,owner:w,kind,since:G.time-10});
+    }
+    const e=visitor;
+    if(e.kind!==kind){e.kind=kind;e.since=G.time}
+    const age=Math.max(0,G.time-e.since),leaving=kind==='away',resting=kind==='mat';
+    if(leaving&&age>4.35)return;
+    const b=settleBench,cx=p.x+b.x,cz=p.z+b.z;
+    // The seated pause separates the answer from the return to the road.
+    const t=leaving?Math.min(6.3,5.51+age):resting?Math.min(3.54,1.5+age):1.5;
+    const walk=leaving?Math.max(0,age-.75):0;
+    const z=cz+.61+walk*1.66,x=cx-.13+Math.sin(walk)*.09;
+    const a=person(e,e.look,x*TS,z*TS,0,dt,{height:e.height,gaze:false,unarmedScene:true,still:!walk,alt:walk?0:.001});
+    if(!a?.ch.bones?.['DEF-hips']||walk)return;
+    const ch=a.ch,r=ch.root,dims=a.bedDims??=measureSleeper(ch);
+    r.position.set(z-cz,y,cx-x);r.rotation.set(0,Math.PI/2,0);
+    sleepPose(ch,benchBed,y,dims,t);
+    if(resting)wayhut.cover(2,dims,benchBed,t);
+    r.position.set(cx-r.position.z,r.position.y,cz+r.position.x);
+    r.quaternion.premultiply(benchTurn);
+    const cloth=ch.mesh.material.userData;
+    if(cloth.restTop)cloth.restRect.set(cx-b.length/2,cz-b.width/2,cx+b.length/2,cz+b.width/2);
+    r.updateMatrixWorld(true);
   }
   function showWayhouse(dt){
     const f=G.P.stats.lostForest,p=housePad;
@@ -4334,7 +4371,8 @@ export async function createR3D(G) {
     const state=houseState(G.P.stats,G.clock);
     const y=gy(p.x*TS,p.z*TS);
     wayhut.frame(p,y,state);
-    if(!state)return;
+    if(!state){visitor=null;return}
+    if(state.visit||visitor)showVisitor(state,p,y,dt);
     const t=G.time;
     if(state.lit)lightAt(p.x,y+1.43,p.z+.25,0xffb467,10+(G.gentle?0:Math.sin(t*3)*.28),5.1);
     if(state.policy==='guard'&&state.keeper){
@@ -4360,9 +4398,9 @@ export async function createR3D(G) {
       }
       const u=t%20,v=T.MathUtils.smoothstep(u,4,9)-T.MathUtils.smoothstep(u,14,19);
       const byFire=u<4||u>19,waiting=u>9&&u<14;
-      const x=p.x+.55+.16*v,z=p.z-.42+1.32*v;
+      const x=p.x-.55-.16*v,z=p.z-.42+1.32*v;
       const yaw=Math.PI*1.18*(1-T.MathUtils.smoothstep(u,3.5,4.6)+T.MathUtils.smoothstep(u,13.5,14.6))-.24;
-      person(keeper,keeper.look,x*TS,z*TS,yaw,dt,{height:keeper.height,still:byFire||waiting,unarmedScene:true,gaze:false,
+      person(keeper,keeper.look,x*TS,z*TS,-yaw,dt,{height:keeper.height,still:byFire||waiting,unarmedScene:true,gaze:false,
         chore:byFire?{work:'dough',beat:t}:waiting&&u<10.4?{work:'greet',beat:u-9}:null});
     }
     // Use the same bed contact, joint limits and closed eyes as the player.
@@ -4375,6 +4413,7 @@ export async function createR3D(G) {
       const a=person(e,e.look,bed.x*TS,bed.z*TS,0,dt,{still:true,gaze:false,unarmedScene:true,height:e.height,alt:.39});
       if(!a?.ch.bones?.['DEF-hips'])continue;
       const dims=a.bedDims??=measureSleeper(a.ch);
+      wayhut.cover(i,dims,bed,3.5);
       sleepPose(a.ch,bed,y,dims,G.gentle?3.5:3.5+.46*Math.sin(t*1.48+i));
     }
   }
