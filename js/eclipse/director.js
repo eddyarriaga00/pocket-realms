@@ -505,6 +505,13 @@ export function wardArrivalShot(f,part,index,t,still,wide,focus=false){
     const u=Math.max(0,Math.min(1,(t-a)/(b-a)));
     return u*u*(3-2*u);
   };
+  // The actors approach in staggered steps. Derive gait from the same
+  // distance curve as the roots, so a paused frame cannot keep walking.
+  const rate=(a,b)=>{
+    if(still||t<=a||t>=b)return 0;
+    const u=(t-a)/(b-a);
+    return 6*u*(1-u)/(b-a);
+  };
   const move=ease(0,3.35);
   const shot=(beat,x,z,y,yaw,pitch,dist)=>({
     id:'cine-ward/'+beat,action:'arrival',beat,at:{x,y:z},gnd:true,low:1,snap:true,
@@ -512,23 +519,36 @@ export function wardArrivalShot(f,part,index,t,still,wide,focus=false){
   });
   if(part==='boundary'&&(index===0||index===1)){
     const question=index===1;
-    const frame=question?
-      shot('leo',413.986,206.72,.85+.18*move,.54-.33*move,.22-.09*move,(wide?1.58:1.66)-.31*move):
-      shot('stone',414.01-.21*move,206.41+.21*move,.97+.16*move,.93-.65*move,.61-.39*move,(wide?1.95:2.08)+.14*move);
-    return {...frame,well:true,press:question?1:ease(.16,.95),
-      wave:question?1:ease(.95,2.38),point:question?0:ease(1.18,1.96)-ease(2.82,3.54),
-      join:question?1:ease(1.86,2.86),turn:question?1:ease(2.42,3.45),
+    // Keep both hands on the same marks at the change of speaker.
+    const approach=question?0:1-ease(0,.82);
+    const close=question?1:ease(2.92,4.26);
+    const pan=question?1:move;
+    const frame=shot(question?'leo':'stone',
+      414.01-.21*pan+.186*close,206.41+.21*pan+.10*close+.25*approach,
+      .97+.16*pan-.28*close+(question?.18*move:0),
+      .93-.65*pan+.26*close-(question?.33*move:0),.61-.39*pan-(question?.09*move:0)-.18*approach,
+      (wide?1.95:2.08)+.14*pan-(wide?.51:.56)*close-(question?.31*move:0)+.67*approach);
+    return {...frame,well:true,approach,pace:question?0:rate(0,.82),
+      guide:question?0:1-ease(0,.95),guidePace:question?0:rate(0,.95),
+      boy:question?0:1-ease(.77,2.17),boyPace:question?0:rate(.77,2.17),
+      press:question?1:ease(.54,1.13),wave:question?1:ease(1.13,2.38),
+      point:question?0:ease(1.31,1.96)-ease(2.82,3.54),
+      join:question?1:ease(1.98,2.86),turn:question?1:ease(2.42,3.45),
       clasp:question?ease(.32,.94)-ease(1.52,2.54):0};
   }
   if(index!==0)return;
+  const approach=1-ease(0,.84),pace=rate(0,.84);
   if(part==='guyRope')return {
-    ...shot('cord',418.24,196.56,1.035-.17*move,-.49+.45*move,.32,(wide?1.52:1.63)-.26*move),
-    reach:ease(.12,.9),free:ease(1.06,1.51),draw:ease(1.49,2.58)
+    ...shot('cord',418.24-.19*approach,196.56+.108*approach,1.035-.17*move,-.49+.45*move,.32,
+      (wide?1.52:1.63)-.26*move+.68*approach),
+    approach,pace,reach:ease(.49,1.13),free:ease(1.18,1.64),draw:ease(1.6,2.72)
   };
   if(part==='shelter')return {
-    ...shot('roof',413.18,202.16,1.04-.21*move,.54-.22*move,.26-.09*move,(wide?2.31:2.58)-.51*move),
-    assisted:!f.seen?.guyRope,brace:ease(.32,1.29),gust:ease(.5,1.08)-ease(1.08,1.81),
-    runoff:ease(1.27,2.43),wrap:ease(.81,1.91),follow:ease(1.6,2.51),pull:ease(2.04,2.94)
+    ...shot('roof',413.18-.16*approach,202.16+.12*approach,1.04-.21*move,.54-.22*move,.26-.09*move,
+      (wide?2.31:2.58)-.51*move+.54*approach),
+    approach,pace,grasp:ease(.46,1.1),second:ease(.67,1.24),
+    assisted:!f.seen?.guyRope,brace:ease(1.09,1.98),gust:ease(1.26,1.83)-ease(1.83,2.56),
+    runoff:ease(2.03,3.2),wrap:ease(1.52,2.62),follow:ease(2.26,3.17),pull:ease(2.75,3.65)
   };
 }
 
@@ -735,7 +755,7 @@ export function walkHome(f,x,z,dt,walk){
 }
 
 // The same cuff is let out twice, three winters apart. Each page is a
-// complete pose and prop timeline so Continue can cut straight to any beat.
+// complete goal timeline; the rig eases there from whatever Continue left.
 export function arlenShot(f,part,index,t,still,wide,focus){
   if(!f?.campaign||!f.dawn||f.done||f.away)return;
   if(f.seasons&&((f.step===15&&part)||f.step===16))return autumnShot(f,part,index,t,still,wide,focus);
@@ -761,13 +781,17 @@ export function arlenShot(f,part,index,t,still,wide,focus){
   const detail=beat==='accept'||beat==='elias'||beat==='time';
   const inset=detail?(ease(.58,2.46)-ease(4.04,5.32))*(beat==='time'?.4:1):0;
   const fit=beat==='fit'||beat==='lastInch'||beat==='seam';
+  // Start wide enough to see the child approaching from the washhouse.
+  // Ease in once the seam is in reach, then hold through the speaker change.
+  const entering=beat==='fit'?1-ease(.29,2.02):0;
   const x=table?416.04:416.65,z=part==='place'?199.78:197.47;
-  return {id:'cine-arlen/'+beat,action:'arrival',arlen:true,beat,x,z,table,fit,
-    at:{x:x+(call?.18:table?.035:.052)*track,y:z+(table?-.038:.052)},
+  return {id:'cine-arlen/'+beat,action:'arrival',arlen:true,beat,x,z,table,fit,still,
+    scene:table?'supper':part,owner:f,
+    at:{x:x+(call?.18:table?.035:.052)*track-.57*entering,y:z+(table?-.038:.052)-.12*entering},
     yaw:call?-.21-.16*track:table?-.24+.38*track:.26-.45*track,
     y:(call?.949:table?.962-.142*inset:fit?.874-.043*track:.965)+(focus?(wide?.229:.11):beat==='ask'?-.1:-.038),
     pitch:call?.17:table?.25+.34*inset:fit?.22+.096*track:.125,
-    dist:(call?1.63:table?(wide?1.93:2.18):(wide?1.64:1.68))-.18*track-.22*inset,
+    dist:(call?1.63:table?(wide?1.93:2.18):(wide?1.64:1.68))-.18*track-.22*inset+entering*(wide?1.17:2.3),
     snap:true,gnd:true,low:1,cuff:f.seen?.cuffs,answer:f.family,flicker:still?0:.13*Math.sin(11*t)+.078*Math.sin(19*t),
     talk:!still&&t>.22&&t<(beat==='accept'?1.76:3.68),
     raise:beat==='fit'?ease(.14,1.12):1,reach:ease(.29,1.24),turn:ease(1.18,2.4),

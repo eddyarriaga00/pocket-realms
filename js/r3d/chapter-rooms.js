@@ -675,7 +675,52 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
         continue;
       }
       bench(x,z,w,d,h,id);
-      candle(x-w*.35,h,z-d*.24);
+      if(L.firstMeal&&L.studySketch&&id==='supper'){
+        bench(9.18,5.04,.5,.48,.46);
+        if(L.lesson==='raise')bench(9.67,6.82,.39,.37,.37);
+      }
+      if(L.firstMeal&&L.studySketch&&id==='study'){
+        // The desk front stays clear of the sketch and any rolls already earned.
+        const geo=shapes.box(1,1,1);
+        if(L.deskReturn){
+          const taper=batch([[0,.021,0,.18,.042,.15,brass],[0,.14,0,.078,.21,.078,ivory],
+            [0,.259,0,.016,.04,.016,edge]],geo,new T.MeshLambertMaterial());
+          const flame=batch([[0,.305,0,.039,.075,.034,0xffb855,.13]],geo,new T.MeshBasicMaterial());
+          taper.add(flame);
+          g.userData.deskItem=taper;
+          if(L.lesson==='drip'){
+            // A loose loop of red cord, with brass ends. One instanced draw.
+            const lace=[];
+            for(let i=0;i<16;i++){
+              const a=i*Math.PI/8;
+              lace.push([.077*Math.cos(a),0,.077*Math.sin(a),.018,.022,.036,0xae4327,0,-a]);
+            }
+            for(const side of [-1,1]){
+              lace.push([.105,0,.031*side,.104,.02,.018,0xae4327,0,-side*.34],
+                [.158,0,.05*side,.027,.022,.02,brass,0,-side*.34]);
+            }
+            const loop=batch(lace,geo,new T.MeshLambertMaterial());
+            loop.position.set(10.7,h+.037,7.235);loop.name='The bootlace';
+            g.userData.deskLace=loop;
+          }else if(L.lesson==='raise'){
+            const foot=batch([[0,.12,0,.59,.19,.35,oak],[0,.23,0,.63,.04,.39,honey],
+              [-.22,.11,-.18,.06,.21,.03,honey],[.22,.11,-.18,.06,.21,.03,honey]],geo,new T.MeshLambertMaterial());
+            foot.position.set(10.24,0,7.11);g.userData.footrest=foot;
+          }
+        }else{
+          candle(x-w*.35,h,z-d*.24);
+          const books=[];
+          for(const i of [0,1]){
+            const c=i?0x376061:0x662a35,u=i*.033;
+            books.push([u,.03+i*.063,0,.396,.041,.228,ivory],
+              [u-.2,.032+i*.063,0,.023,.061,.245,c],
+              [u,.059+i*.063,0,.425,.017,.245,c],
+              [u+.096,.069+i*.063,0,.018,.006,.244,brass]);
+          }
+          g.userData.deskItem=batch(books,geo,new T.MeshLambertMaterial());
+        }
+        g.userData.deskItem.position.set(L.deskReturn?11:10.18,h,7.245);
+      }else candle(x-w*.35,h,z-d*.24);
       if(L.campus&&x===7&&id==='brew'){
         box(x,h+.04,z,1.74,.08,1.14,edge);
         for(const s of [-1,1])for(const t of [-1,1]){

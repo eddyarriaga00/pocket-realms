@@ -24,6 +24,10 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
   ring.name='Ward resonance';
   ring.rotation.x=-Math.PI/2;
   root.add(ring);
+  // Match the on-foot rig speed in person(). Only the live character
+  // roots travel here. The quest and collision positions stay put.
+  const gait=.8/(.64*1.39);
+  const ageScale=age=>1-(18-age)*.019;
   function boundary(s,P,pl,dt){
     const y=ground(414*TS,205.5*TS);
     const {press,join,turn,wave,point,clasp}=s;
@@ -31,13 +35,17 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
     ring.position.set(414,y+.597,206.18-.25*wave);
     ring.scale.setScalar(.02+.37*wave);
     ring.material.opacity=.85*(1-wave);
-    const me=person(P,pl,414.18*TS,206.718*TS,-2.79+.54*turn,dt,{
+    const me=person(P,pl,(414.18+.18*s.approach)*TS,(206.718+.52*s.approach)*TS,-2.79+.54*turn,dt,{
+      jog:.55*s.pace*gait/ageScale(pl.age),
       always:true,still:true,snap:40,weapon:'fist',unarmedScene:true,pitch:.048+.09*press-.109*turn,
       look:look.set(414.23-.44*turn,y+.64+.12*turn,206.28+.49*turn)});
-    const boy=person(Leo,Leo.look,413.802*TS,206.714*TS,1.85-.83*join,dt,{
+    const boy=person(Leo,Leo.look,(413.802-.42*s.boy)*TS,(206.714+.63*s.boy)*TS,
+      1.85+.71*s.boy-.83*join,dt,{
+      jog:.757*s.boyPace*gait/Leo.height,
       always:true,still:true,snap:40,height:Leo.height,talk:s.beat==='leo'&&s.talk,
       pitch:.052+.13*(join-turn),look:eyes.set(414.18,y+.62+.18*turn,206.79)});
-    const mother=person(Elena,Elena.look,413.427*TS,206.584*TS,.91-.53*point,dt,{
+    const mother=person(Elena,Elena.look,(413.427-.52*s.guide)*TS,(206.584-.22*s.guide)*TS,.91+.26*s.guide-.53*point,dt,{
+      jog:.565*s.guidePace*gait/Elena.height,
       always:true,still:true,snap:40,height:Elena.height,talk:s.beat==='stone'&&s.talk,pitch:.07-.06*point,
       look:eyes.set(414.18,y+.714+.24*point,206.82+.95*point)});
     holdAt(mother.ch,'L',target.set(413.68,y+.892,206.81),gate,pole.set(1,-1,0),point,.08);
@@ -94,7 +102,8 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
       root.add(coil,peg);
     }
     const {reach,free,draw}=s;
-    const me=person(P,pl,418.12*TS,196.53*TS,1.48-.55*draw,dt,{
+    const me=person(P,pl,(418.12-.49*s.approach)*TS,(196.53+.225*s.approach)*TS,1.48+.51*s.approach-.55*draw,dt,{
+      jog:.539*s.pace*gait/ageScale(pl.age),
       always:true,still:true,snap:40,weapon:'fist',unarmedScene:true,talk:s.talk,pitch:.05+.07*reach-.04*free,
       look:look.set(418.38,y+.656-.13*draw,196.612+.11*draw)});
     peg.visible=coil.visible=true;
@@ -144,8 +153,11 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
     roof.visible=true;
     const {gust,follow,assisted,pull,runoff}=s;
     const lift=s.brace+.34*gust;
+    const {grasp,second}=s;
     const twist=Math.sin(Math.PI*s.wrap);
-    const me=person(P,pl,412.834*TS,202.207*TS,1.55+.19*lift,dt,{
+    const me=person(P,pl,(412.834-.445*s.approach)*TS,(202.207+.32*s.approach)*TS,
+      1.55+.64*s.approach+.19*lift,dt,{
+      jog:.548*s.pace*gait/ageScale(pl.age),
       always:true,still:true,snap:40,weapon:'fist',unarmedScene:true,pitch:.061-.086*lift+.072*follow,
       look:look.set(413.56-.52*lift,y+.83+.17*lift-.43*follow,202.15)});
     const man=person(Daniel,Daniel.look,413.61*TS,202.085*TS,-1.01,dt,{
@@ -158,19 +170,21 @@ export function makeWardArrival(scene,person,{Leo,Elena,Daniel,Amelia,Patient,Li
     fly.rotation.x=-.092*gust;
     // Anchor the first span to the moving hem, even at peak lift.
     line[0].set(0,-.235,1.34).applyQuaternion(fly.quaternion).add(fly.position);
-    line[1].set(413.086,y+.698+.085*lift,202.115);
-    line[2].set(413.064,y+.56+.076*lift,202.262);
+    // The loose line initially hangs from the canvas toward Daniel.
+    // Only draw it toward each palm as the fingers close.
+    line[1].set(413.086+.12*(1-grasp),y+.698+.085*lift+.31*(1-grasp),202.115);
+    line[2].set(413.064+.22*(1-second),y+.56+.076*lift+.19*(1-second),202.262-.09*(1-second));
     line[3].set(413.337+.039*pull+.064*twist,y+.537+.111*(assisted?1-s.brace:0)-.048*twist,202.194+.073*twist);
     line[4].set(413.475-.05*twist,y+.49+.04*twist-.038*pull,202.354);
     line[5].set(413.475,y+.18,202.382);
-    holdAt(me.ch,'L',line[1],high,pole.set(-.2,-.93,-.48),1,.76);
-    holdAt(me.ch,'R',line[2],brace,pole.set(-.22,-1,.66),1,.74);
+    holdAt(me.ch,'L',line[1],high,pole.set(-.2,-.93,-.48),grasp,.76);
+    holdAt(me.ch,'R',line[2],brace,pole.set(-.22,-1,.66),second,.74);
     holdAt(man,'R',line[3],feed,pole.set(-.4,-.57,-.94),1,.71);
     holdAt(man,'L',line[4],tie,pole.set(.44,-.5,.89),1,.73);
     // Thread through the actual grips, including when the child cannot
     // quite reach the top of the gust. The loose end hangs under gravity.
-    palmWorld(me.ch.bones['DEF-handL'],line[1]);
-    palmWorld(me.ch.bones['DEF-handR'],line[2]);
+    line[1].lerp(palmWorld(me.ch.bones['DEF-handL'],target),grasp*grasp);
+    line[2].lerp(palmWorld(me.ch.bones['DEF-handR'],target),second*second);
     palmWorld(man.bones['DEF-handR'],line[3]);
     palmWorld(man.bones['DEF-handL'],line[4]);
     for(let i=0;i<5;i++)span(spans[i],line[i],line[i+1]);

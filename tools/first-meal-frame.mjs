@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../js/vendor/three.module.min.js';
-import {linenHeading,watchClearBand,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from '../js/r3d/first-meal.js';
+import {mealWalk,linenHeading,watchClearBand,firstMealPoints,fitFirstMeal,releaseFirstMeal,mealSpoonOffset} from '../js/r3d/first-meal.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 import {deskGift} from '../js/eclipse/winter-memories.js';
 
@@ -139,5 +139,43 @@ assert.equal(linenHeading(dawn,415,196.5),null);
   assert.equal(watched,4);assert.equal(reads,0);
   notify();assert.deepEqual(shot.band,{top:164,bottom:386});
   page.isConnected=false;notify();assert.ok(gone);
+}
+// No teleport at the page turn. The table ends at z=5.865, the desk
+// starts at 7.095. Sample the same path at common mobile refresh rates.
+for(const desk of [false,true])for(const hz of [24,30,60,120]){
+  const forest={...forests.at(-1),household:{spoon:1,desk}};
+  const table=supper(forest,0).shot,study=supper(forest,1).shot;
+  const m=study.aisle,at=study.at.x;
+  mealWalk(table,4,false);mealWalk(study,0,false);
+  for(const name of ['hero','amelia','Daniel','Lily','Leo'])for(const k of ['x','z','yaw'])
+    assert.ok(Math.abs(table.aisle[name][k]-m[name][k])<1e-6);
+  assert.equal(m.returning,desk);
+  let was=m.hero.x,last=study.at.x;
+  for(let i=0;i<=5*hz;i++){
+    mealWalk(study,i/hz,false);
+    assert.ok(m.hero.x>=was&&m.hero.x-was<1.8/hz);
+    assert.ok(study.at.x>=last&&study.at.x-last<1.6/hz);
+    for(const mark of [m.hero,m.amelia])assert.ok(mark.z>6.1&&mark.z<6.86);
+    assert.ok(m.amelia.x-m.hero.x>1);
+    if(m.slide>0&&m.slide<1)assert.equal(m.reach,1);
+    was=m.hero.x;last=study.at.x;
+  }
+  const end=JSON.stringify(m);
+  assert.equal(study.at.x,at);
+  mealWalk(study,0,true);
+  assert.equal(JSON.stringify(m),end);
+}
+for(const shelter of ['raise','drip']){
+  const take=supper({...forests[0],household:{desk:true},seen:{shelter}},1).shot;
+  const m=take.aisle;
+  mealWalk(take,5.56,false);
+  if(shelter==='drip'){
+    assert.equal(m.take,1);assert.equal(m.offer,1);
+    assert.ok(m.x>m.hero.x&&m.x<m.amelia.x);
+  }else assert.equal(m.nudge,1);
+  mealWalk(take,7,false);
+  const settled=JSON.stringify(m);
+  mealWalk(take,0,true);
+  assert.equal(JSON.stringify(m),settled);
 }
 console.log('First meal framing: ok');

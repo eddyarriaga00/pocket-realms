@@ -5502,6 +5502,7 @@ export async function createR3D(G) {
   const bagGrip=gripFrame(.2,-.88,.48,0,-.2,-1);
   const overShoulder=gripFrame(-.56,-.53,.67,0,-1,0);
   const atWaist=gripFrame(.67,-.65,.31,0,0,1);
+  const laceGive=gripFrame(-.9,-.32,.25,0,-1,0),laceTake=gripFrame(.9,-.22,.33,0,1,0);
   const fordWrist=new T.Vector3(),fordPole=new T.Vector3();
   function playCrossing(shot,dt,t){
     if(!fordProps){
@@ -5988,10 +5989,12 @@ export async function createR3D(G) {
       if(h)for(const a of h.people){
         // The shared basket poses Amelia with the hero.
         if(collegeShot?.linen&&a.name==='Amelia')continue;
-        const actor=houseCast[a.name],x=(v.x+a.x)*TS,y=(v.y+a.z)*TS;
+        const meal=collegeShot?.aisle,aisle=a.name==='Amelia'&&meal;
+        const step=aisle?meal.amelia:meal?.[a.name],sit=step?.sit??a.seated;
+        const actor=houseCast[a.name],x=(v.x+(step||a).x)*TS,y=(v.y+(step||a).z)*TS;
         if(h.lastSeal&&h.sealPose){lastVigil(actor,x,y,dt,h,h.sealPose,v);continue}
         const greet=!h.lastSeal&&keeperPet&&a.name==='Elias';
-        const yaw=greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
+        const yaw=step?step.yaw:greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
         // Through the farewell Elias stays on the seal. A kept answer lifts his eyes, then settles his weight.
         // He lowers to the boards while the child approaches the window.
         // Keep both hands down through the vault, after the reply ends.
@@ -6000,15 +6003,33 @@ export async function createR3D(G) {
         const last=a.name==='Elias'&&h.farewellTime>0;
         const reply=last&&keeperReply(h.replySpan!=null?h.replySpan-h.farewellTime:null,G.gentle);
         const beat=last?(h.replySpan!=null?reply.ack*.5:Math.min(1,1-h.farewellTime*(h.reachScale??1)/1.9)):0;
-        const keeper=person(actor,actor.look,x,y,last?a.yaw:yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,
+        const keeper=person(actor,actor.look,x,y,last?a.yaw:yaw,dt,{always:true,house:true,height:actor.height,snap:step?36:5,still:!!step,seated:sit,
           // The cottage rig is drawn larger, so match her stride to the floor.
-          jog:v.L.morningTea&&a.pace?a.pace/PS*.8/actor.height/1.39:0,splint:a.seated&&actor===daniel,alt:a.seated?(actor===leo ? .21 : -.342):-.5*weight,
-          kneel:weight,pitch:.16*weight,
+          jog:step?step.speed*.8/PS/actor.height/1.39:v.L.morningTea&&a.pace?a.pace/PS*.8/actor.height/1.39:0,splint:sit&&actor===daniel,alt:step?.sit!=null?-.026*step.sit:a.seated?(actor===leo ? .21 : -.342):-.5*weight,
+          kneel:weight,pitch:aisle?.reach?.16*aisle.reach:.16*weight,
           look:reply.ack>.05?lookPoint.set(v.x+sill.x,WL+1.15,v.y+sill.z):null,
           talk:!G.gentle&&(a.talking||reply.ack>.6),listening:a.facing&&!a.talking,
-          chore:planting?{work:'lastReach',beat}:
+          chore:step?null:planting?{work:'lastReach',beat}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
             greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
+        const item=aisle&&roomFx?.g.userData.deskItem;
+        if(item){
+          const back=aisle.returning;
+          item.position.x=back?11-.59*aisle.slide:10.18+.83*aisle.slide;
+          if(aisle.reach>0){
+            const handX=item.position.x+(back?.082:-.093);
+            holdAt(keeper.ch,back?'L':'R',fordWrist.set(v.x+handX,roomY(v)+(back?.90:.973),v.y+7.204),
+              flourPalm,fordPole.set(back?1:-1,-.65,-.18),aisle.reach,.12);
+          }
+        }
+        if(aisle?.desk&&aisle.lesson==='drip'&&aisle.offer){
+          holdAt(keeper.ch,'L',fordWrist.set(v.x+aisle.x+.065,roomY(v)+aisle.y,v.y+aisle.z),
+            laceGive,fordPole.set(.2,-1,.42),aisle.offer,.57);
+        }
+        if(aisle?.desk&&aisle.boot){
+          plantFlat(keeper.ch,'L',fordWrist.set(v.x+10.69-.36*aisle.nudge,roomY(v)+.099,v.y+7.01),
+            fordPole.set(-1,0,.4),aisle.boot);
+        }
         if(weight)keeperHands(keeper.ch,x/TS,roomY(G.room),y/TS,a.yaw,Math.sin(Math.PI*Math.max(0,beat))**2,reply.press||0,weight);
       }
       return;
@@ -6349,6 +6370,9 @@ export async function createR3D(G) {
   // Cosmetic state is scoped to this playthrough. No weather spills across slots.
   let coatOwner,wetCoat=0,clay=0,doorGrace=0,belt=0;
   const wetHead=new T.Vector3();
+  // Walk the last stretch back to the live street mark on leaving the
+  // fitting. No saved coordinates, collision state or player input are moved.
+  let fittingExit;
   function people(dt, t, shot) {
     const P = G.P, pl = frameChild?.asElias ? elias.look : look3(P.look, { age:collegeShot?.yearAge?12:collegeShot?.resultAge??G.openingStage?.age??heroAge(P.stats.lostForest), arms: (frameChild && !frameChild.asElias) || G.studio?.hero?.age < 12 ? 0 : 1, cape: schoolWinter(P.stats.lostForest) ? '#54778a' : P.cloak ? (COAT_COLS[P.look.coat] || COAT_COLS.night)[1] : null, blade: ['#c9d2de', '#dfe9f5', '#bfe2ff', '#ffe08a', '#d9b6ff'][Math.min(4, P.blade | 0)] });
     const family=P.stats.lostForest;
@@ -6531,12 +6555,34 @@ export async function createR3D(G) {
         rocking||catchingJar||frameChild?.asElias||witness||claw||knocking||vault||cedar||brace||quietCord||G.birchSignal||waitingAtLamp)
     });
     const careYaw=care.entry&&!care.cancelled?Math.atan2(petPose.x-P.x/TS,petPose.z-P.y/TS):null;
-    const me = G.touch?person(P,pl,P.x,P.y,Math.atan2(Math.cos(P.angle),Math.sin(P.angle)),dt,{
+    let returning;
+    if(fittingExit&&(!collegeShot?.arlen||collegeShot.table||G.gentle)){
+      const a=fittingExit,dx=P.x/TS-a.x,dz=P.y/TS-a.z,d=Math.hypot(dx,dz);
+      if(collegeShot||G.indoor||G.gentle||G.touch||G.cine||!family||family!==a.owner||family.away||
+        P.dead||P.pk||P.riding||P.sit||P.atkT>0||P.art||P.dashT>0||P.jT>0||d>2.65||d<.015){
+        fittingExit=null;
+      }else{
+        // Yield quickly if the player has already taken the stick.
+        a.time+=Math.min(.05,dt);
+        const speed=P.moving?Math.max(3,d*10):Math.min(2.15,a.time*11,d*7+.23);
+        const k=Math.min(1,speed*Math.min(.05,dt)/d);
+        a.x+=dx*k;a.z+=dz*k;
+        returning=person(P,pl,a.x*TS,a.z*TS,Math.atan2(dx,dz),dt,{
+          unarmedScene:true,weapon:'fist',snap:10,always:true});
+        if(a.time>1.65)fittingExit=null;
+      }
+    }
+    const me = returning?returning:G.touch?person(P,pl,P.x,P.y,Math.atan2(Math.cos(P.angle),Math.sin(P.angle)),dt,{
       unarmedScene:true,weapon:'fist',snap:14,seated:G.touch.kind==='seat'?G.touch.weight||0:false,
       still:!P.moving&&(G.touch.kind==='seat'||G.touch.kind==='lean'),air:G.touch.kind==='vault'&&G.touch.u>.25&&G.touch.u<.8,
       jumpPhase:G.touch.u||0,rainshade:false,
       kneel:G.touch.kind==='tribute'&&(G.gentle?+(G.touch.t>=G.touch.walk):G.touch.weight||0)
-    }):G.sleep?performSleep(sleeper,person,chars.get(P),P,pl,G.sleep,dt,TS,gy):laceHero?laceHero:collegeShot?.linen&&G.room&&roomFx?.g.userData.linenBasket?
+    }):G.sleep?performSleep(sleeper,person,chars.get(P),P,pl,G.sleep,dt,TS,gy):laceHero?laceHero:
+      collegeShot?.aisle&&G.room?person(P,pl,(G.room.x+collegeShot.aisle.hero.x)*TS,
+        (G.room.y+collegeShot.aisle.hero.z)*TS,collegeShot.aisle.hero.yaw,dt,{
+          house:true,always:true,still:true,snap:36,unarmedScene:true,weapon:'fist',
+          jog:collegeShot.aisle.hero.speed*.8/PS/(1-(18-pl.age)*.019)/1.39}):
+      collegeShot?.linen&&G.room&&roomFx?.g.userData.linenBasket?
       performLinen(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
       collegeShot?.action==='stoolWedge'&&roomFx?
       performWedge(collegeShot,roomFx,person,P,pl,elias,dt,TS):
@@ -6616,6 +6662,20 @@ export async function createR3D(G) {
     }
     if(G.sleep||sleeper.cloth?.parent)coverlet(scene,sleeper,G.sleep);
     if(porch?.on&&me&&porchKeeper&&lessonStep?.visible)porch.apply(me.ch,porchKeeper.ch,lessonStep.position.y+.33);
+    if(collegeShot?.linen&&roomFx?.g.userData.deskLace)roomFx.g.userData.deskLace.visible=false;
+    if(collegeShot?.aisle?.desk&&roomFx&&me){
+      const m=collegeShot.aisle,{deskLace,footrest}=roomFx.g.userData;
+      if(deskLace){
+        deskLace.visible=true;deskLace.position.set(m.x,m.y,m.z);
+        if(m.take)holdAt(me.ch,'R',fordWrist.set(G.room.x+m.x-.066,roomY(G.room)+m.y,G.room.y+m.z),
+          laceTake,fordPole.set(-.2,-1,.5),m.take,.58);
+      }
+      if(footrest)footrest.position.x=10.24-.54*m.nudge;
+    }
+    if(collegeShot?.arlen&&!collegeShot.table&&!G.gentle&&me){
+      const pos=me.ch.root.position;
+      fittingExit??={};fittingExit.x=pos.x;fittingExit.z=pos.z;fittingExit.time=0;fittingExit.owner=family;
+    }
     if(deed||deedRig?.root.visible){
       deedRig??=makeDeeds(scene);
       deedRig.root.visible=!!deed;

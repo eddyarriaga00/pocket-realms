@@ -7,6 +7,17 @@ async function test(browser,route){
   const [stage,mode]=route.split('-'),focus=mode==='focus',calm=mode==='calm';
   const page=await browser.newPage({viewport:portrait,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   try{
+    // Seek only this page. A real page turn restores the ordinary clock.
+    await page.addInitScript(()=>{
+      window.sampleWardTime=(d,read)=>{
+        const start=d.pageStart;
+        Object.defineProperty(d,'visibleTime',{
+          configurable:true,get:read,set(value){
+            if(d.pageStart!==start)Object.defineProperty(this,'visibleTime',{configurable:true,writable:true,value});
+          }
+        });
+      };
+    });
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(/frame failed|shader error|checkpoint failed/i.test(m.text()))errors.push(m.text())});
@@ -49,7 +60,7 @@ async function test(browser,route){
       const peak=await page.evaluate(async()=>{
         const d=document.querySelector('#forestScene'),last=new Map();
         let t=0,peak=0;
-        Object.defineProperty(d,'pageStart',{configurable:true,get:()=>performance.now()-t});
+        window.sampleWardTime(d,()=>t/1000);
         for(let i=0;i<90;i++){
           t=i*20;
           await new Promise(requestAnimationFrame);
@@ -69,9 +80,11 @@ async function test(browser,route){
     async function check(id,name,seconds){
       const result=await page.evaluate(async({id,seconds})=>{
         const d=document.querySelector('#forestScene');
-        Object.defineProperty(d,'pageStart',{configurable:true,get:()=>performance.now()-seconds*1000,
-          set(value){Object.defineProperty(this,'pageStart',{configurable:true,writable:true,value})}});
-        for(let i=0;i<8;i++)await new Promise(requestAnimationFrame);
+        window.sampleWardTime(d,()=>seconds);
+        // The cast walks and sits on render ticks, even with the cue frozen.
+        // Allow a direct resume to cover the full approach before checking contact.
+        const end=performance.now()+((id==='ask'||id==='time'||id==='elias'||id==='accept')?1900:1050);
+        do{await new Promise(requestAnimationFrame)}while(performance.now()<end);
         const {scene,chars,camera}=__r3,p=__game.P,rigs={};
         for(const [actor,{ch}] of chars)if(ch.root.visible)rigs[actor===p?'hero':actor.name]=ch;
         const point=(x,y,z)=>camera.position.clone().set(x,y,z);
@@ -94,8 +107,11 @@ async function test(browser,route){
             match('Daniel','L','Sixth bowl',.076,.038,0);
           }
           if(id==='accept'){
-            match('hero','R','Foster register',-.093,.03,.047);
-            match('Daniel','L','Foster register',.04,.03,.057);
+            // Each thumb, not the centre of the palm, leaves the mark.
+            for(const [who,side,x,z] of [['hero','R',-.093,.047],['Daniel','L',.04,.057]]){
+              const thumb=rigs[who].bones['DEF-thumb03'+side].getWorldPosition(point(0,0,0));
+              gaps.push(thumb.distanceTo(obj('Foster register').localToWorld(point(x,.011,z))));
+            }
           }
           if(id==='elias')match('Daniel','L','Let-out stitches',0,.026,0);
         }
@@ -145,7 +161,24 @@ async function test(browser,route){
       if(stage==='road'){
         await motion();await check('fit','Elena',1.6);await next();await check('seam','Lily',2.1);
         await rotate();await check('seam','Lily',3.7);
+        await page.evaluate(()=>{
+          const trail=window.fittingPath=[];
+          const sample=()=>{
+            const r=__r3.chars.get(__game.P)?.ch.root;
+            if(r?.visible)trail.push([r.position.x,r.position.z]);
+            if(!trail.done)requestAnimationFrame(sample);
+          };
+          sample();
+        });
         await next(1);
+        await page.waitForTimeout(1900);
+        const path=await page.evaluate(()=>{
+          const trail=window.fittingPath;trail.done=true;
+          const [x,z]=trail.at(-1);
+          return {end:Math.hypot(x-__game.P.x/16,z-__game.P.y/16),
+            jump:Math.max(...trail.slice(1).map(([u,v],i)=>Math.hypot(u-trail[i][0],v-trail[i][1])))};
+        });
+        assert.ok(path.jump<.2&&path.end<.02,'leaving the fitting '+JSON.stringify(path));
         assert.equal((await story()).seen.cuffs,'blue');
         assert.equal((await story()).age,13);
       }else assert.equal((await story()).step,14);

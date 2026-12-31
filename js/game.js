@@ -96,7 +96,7 @@ import {fieldTip,saveAdvice,guideMemory,returnLandmark,buttonLandmark,pauseDismo
 import {pauseMenu,fieldIndex,fieldPages} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
-import {watchClearBand,linenHeading} from './r3d/first-meal.js';
+import {watchClearBand,linenHeading,mealWalk} from './r3d/first-meal.js';
 import {stations as forestStations,available as winterAvailable,restoreWinter,winterGoal,winterButtons,WINTER_REACH,winterResumeStand,winterNotes,winterSupplies,useWinterSupply,supplyHealth,updateProvisionCard,basketPending,provisionAmount,advanceWinter,winterComplete} from './eclipse/winter.js';
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
@@ -15556,6 +15556,15 @@ function cineShot(k,who){
   return s;
 }
 // A hidden tab can keep painting or stop receiving frames altogether.
+// Keep the ward actors with the playing take. Once it finishes or is
+// muted, continue from that frame on the visible clock, never wall time.
+function arlenSeconds(page){
+  const clip=page.voiceLine,heard=clip?.live?clip.time:null;
+  if(heard==null)return sceneSeconds(page);
+  page.lastFrame=performance.now();
+  page.visibleTime=Math.max(page.visibleTime,heard);
+  return page.visibleTime;
+}
 // Use the same visible page time for the camera, hand contact and sound.
 function trailSeconds(page){
   // The sword draw and the wrist knot follow the narrator's clock. Keep
@@ -17912,6 +17921,8 @@ function firstMeal(){
   room.L.firstMeal=true;
   room.L.deskGift=deskGift(P.stats.lostForest);
   room.L.studySketch=P.stats.lostForest.mode!=='hardcore';
+  room.L.deskReturn=!!P.stats.lostForest.household?.desk;
+  room.L.lesson=room.L.deskReturn?P.stats.lostForest.seen?.shelter:null;
   // The short Supper route can start while crouched behind the desk.
   if(room.L.studySketch&&P.stats.lostForest.campaign)setStance('');
   const actors=room.L.house.people;
@@ -17940,8 +17951,12 @@ function firstMeal(){
     Object.assign(shot,{id:'first-meal-'+index,y,yaw,pitch,dist,fitAspect:index===1&&room.L.deskGift ? .81 : 0});
     // Hardcore keeps its authored lens. It has no study sketch either.
     if(!room.L.studySketch)return;
+    shot.aisle=index<2?{desk:index===1,returning:!!P.stats.lostForest.household?.desk,
+      hero:{},amelia:{},Daniel:{},Leo:{},Lily:{},lesson:room.L.lesson,end:shot.at.x,pan:0,slide:0,reach:0}:null;
+    if(!index)Object.assign(shot,{dist:4.25,pitch:.34,y:1.89});
+    if(index===1)shot.dist=3.02;
     const you=['You',x,z],amelia=['Amelia',ax,az],gift=room.L.deskGift;
-    shot.faces=index?[you,amelia]:[you,...actors.filter(a=>a.name==='Lily'||a.name==='Leo').map(a=>[a.name,a.x,a.z])];
+    shot.faces=index?[you,amelia]:[you,amelia,...actors.filter(a=>a.name==='Lily'||a.name==='Leo').map(a=>[a.name,a.x,a.z])];
     shot.props=[
       [[6.7,.85,5.7]], // Leo's bent spoon
       [[9.98,.96,7.76],[10.84,.96,7.76], // notes, then the earned rolls
@@ -18943,6 +18958,7 @@ const G3 = {
     }
     if(page?.roomShot&&ROOM.chapter){
       const shot=page.roomShot;
+      if(shot.aisle)mealWalk(shot,arlenSeconds(page),G3.gentle);
       // Simulation time is stopped on dialogue pages. Hold Lily's hand in
       // place through an interruption and resume a saved reply at rest.
       if(shot.action==='morningTea'){
@@ -19019,7 +19035,9 @@ const G3 = {
       }
       const family=P.stats.lostForest;
       if(!G3.indoor&&family?.step>=10&&family.step<=16){
-        const t=(performance.now()-page.pageStart)/1000;
+        const familyPage=family.step===13&&(page.scenePart==='cuffs'||page.scenePart==='place')||
+          family.step===14&&!page.scenePart&&family.age===15;
+        const t=familyPage?arlenSeconds(page):(performance.now()-page.pageStart)/1000;
         const shot=arlenShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true)||
           laundryShot(family,page.scenePart,k,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true);
         if(shot){
@@ -19034,10 +19052,12 @@ const G3 = {
         const home=family.step===9&&k==='city'&&page.pageIndex===4;
         const heard=home?page.voiceLine?.time:null;
         if(heard!=null){page.visibleTime=heard;page.lastFrame=performance.now()}
-        const t=home||page.scenePart==='safeRoad'?(heard??sceneSeconds(page)):(performance.now()-page.pageStart)/1000;
+        const ward=family.step===9&&family.interlude&&
+          (page.scenePart==='boundary'||page.scenePart==='guyRope'||page.scenePart==='shelter');
+        const t=ward?arlenSeconds(page):home||page.scenePart==='safeRoad'?(heard??sceneSeconds(page)):(performance.now()-page.pageStart)/1000;
         const arrival=wardArrivalShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true);
         if(arrival){
-          const cue=arrival.beat==='stone'?.95:arrival.beat==='cord'?1.06:arrival.beat==='roof'?.63:null;
+          const cue=arrival.beat==='stone'?1.13:arrival.beat==='cord'?1.21:arrival.beat==='roof'?1.18:null;
           if(cue!==null&&!page.knocks&&t>=cue){
             page.knocks=1;
             if(t-cue<.32&&!document.hidden)sfx(arrival.well?'wardStone':'rustle');
@@ -19637,7 +19657,7 @@ document.addEventListener('visibilitychange', () => {
     // Don't charge even the capped first frame to a fully suspended page.
     const page=document.getElementById('forestScene');
     if(CH.hearthPush)CH.hearthPush.lastFrame=performance.now();
-    if(page?.visibleTime!=null&&started&&(earlyTrail(P.stats.lostForest)||page.scenePart==='rest'||page.scenePart==='safeRoad'))page.lastFrame=performance.now();
+    if(page?.visibleTime!=null&&started)page.lastFrame=performance.now();
     resumeFrames();
   }
 });

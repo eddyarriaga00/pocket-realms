@@ -356,11 +356,21 @@ for(const wide of [true,false]){
 for(const wide of [true,false]){
   const f={campaign:true,age:12,dawn:{},step:9,interlude:true,dialogueStop:'boundary',seen:{safeRoad:true}};
   const frame=(index,t,still=false,focus=false)=>wardArrivalShot(f,f.dialogueStop,index,t,still,wide,focus);
-  const last=frame(0,4),question=frame(1,0);
+  const last=frame(0,5),question=frame(1,0);
+  assert.deepEqual(last.at,question.at);
+  for(const k of ['yaw','pitch','dist','y','approach','boy','guide'])assert.equal(last[k],question[k]);
   for(const k of ['press','wave','point','turn','join','clasp'])assert.equal(last[k],question[k]);
   assert.ok(frame(0,1.77).wave>0&&frame(0,1.77).wave<1);
   for(const stop of ['boundary','guyRope','shelter']){
     f.dialogueStop=stop;
+    assert.equal(frame(0,0).approach,1);
+    assert.ok(frame(0,.45).pace>0);
+    assert.equal(frame(0,1).pace,0);
+    for(const hz of [30,60]){
+      let distance=0;
+      for(let n=0;n<hz;n++)distance+=frame(0,(n+.5)/hz).pace/hz;
+      assert.ok(Math.abs(distance-1)<.002);
+    }
     assert.equal(wardArrivalShot(f,'safeRoad',0,1,false,wide),undefined);
     assert.deepEqual(frame(0,0,true),frame(0,6));
     assert.ok(frame(0,1,false,true).y>frame(0,1).y);

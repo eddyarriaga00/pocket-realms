@@ -6,6 +6,17 @@ const portrait={width:435,height:640},landscape={width:640,height:435};
 async function run(browser,route){
   const [stage,mode]=route.split('-'),focus=mode==='focus',calm=mode==='calm';
   const page=await browser.newPage({viewport:portrait,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  // Seek only this page. A real page turn restores the ordinary clock.
+  await page.addInitScript(()=>{
+    window.sampleWardTime=(d,read)=>{
+      const start=d.pageStart;
+      Object.defineProperty(d,'visibleTime',{
+        configurable:true,get:read,set(value){
+          if(d.pageStart!==start)Object.defineProperty(this,'visibleTime',{configurable:true,writable:true,value});
+        }
+      });
+    };
+  });
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(/frame failed|shader error|checkpoint failed/i.test(m.text()))errors.push(m.text())});
@@ -33,8 +44,7 @@ async function run(browser,route){
     // Freeze only this page clock. A tap restores the usual next-page clock.
     const sample=await page.evaluate(async({seconds,id})=>{
       const d=document.querySelector('#forestScene');
-      Object.defineProperty(d,'pageStart',{configurable:true,get:()=>performance.now()-seconds*1000,
-        set(value){Object.defineProperty(this,'pageStart',{configurable:true,writable:true,value})}});
+      window.sampleWardTime(d,()=>seconds);
       for(let i=0;i<10;i++)await new Promise(requestAnimationFrame);
       const {scene,chars,camera}=__r3,p=__game.P,rigs={};
       for(const [actor,{ch}] of chars)if(ch.root.visible)rigs[actor===p?'hero':actor.name]=ch;
