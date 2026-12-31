@@ -449,7 +449,32 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       joint.scale.y+=(stretch-joint.scale.y)*k;
     }
   }
-  return {root,mats:[material],plant,tint(color){
+  // Skin points a hand can meet, read from the posed meshes. `inward` faces
+  // from the palm into the fur; `side` is the ear or cheek from nearSide().
+  const other=new T.Vector3(),middle=new T.Vector3();
+  const ear=cat?[.198,-.05,.02]:[.238,.012,-.035];
+  function nearSide(from){
+    head.updateWorldMatrix(true,false);
+    head.localToWorld(other.set(ear[0],ear[1],ear[2]));head.localToWorld(middle.set(-ear[0],ear[1],ear[2]));
+    return other.distanceToSquared(from)<middle.distanceToSquared(from)?1:-1;
+  }
+  function contact(action,side,out,inward){
+    if(action==='trick'){
+      // The pad of the raised paw for a high five; its underside to hold.
+      const leg=legs[0].children[0];
+      leg.updateWorldMatrix(true,false);
+      if(cat)out.set(0,.014,.108);else out.set(0,.035,-.028);
+      leg.localToWorld(out);
+      inward?.set(0,0,0);
+      return out;
+    }
+    head.updateWorldMatrix(true,false);
+    head.localToWorld(out.set(side*ear[0],ear[1],ear[2]));
+    head.localToWorld(middle.set(0,ear[1],ear[2]));
+    inward?.copy(middle).sub(out).normalize();
+    return out;
+  }
+  return {root,cat,contact,nearSide,mats:[material],plant,tint(color){
     const next=surfaces(color||coat);
     body.geometry=next[0];head.geometry=next[1];tail.geometry=next[4];
     legs.forEach((l,i)=>l.children[0].geometry=next[i<2?2:3]);
@@ -492,6 +517,8 @@ export function companionModel(kind,coat,bib,iris='#ae7037'){
       head.rotation.y*=1-weight;
       if(e.reaction==='feed'||e.reaction==='find')head.rotation.x+=weight*(.72+.14*Math.sin(u*28));
       if(e.reaction==='pet')head.rotation.x-=weight*(cat?.58:.04);
+      // Eyes close under the hand.
+      if(e.reaction==='pet')head.morphTargetInfluences[0]=Math.max(head.morphTargetInfluences[0],Math.min(1,weight*1.3));
       if(e.reaction==='brush')head.rotation.z+=weight*.27*Math.sin(u*14);
     }
     const calm=!!o?.calm&&speed<.12&&!e.sleep&&!e.nuzzle&&!e.sniff&&!(e.response>0)&&!(e.joy>0);

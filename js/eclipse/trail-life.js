@@ -128,6 +128,10 @@ export function kilnShift(clock,pose){
   return active;
 }
 
+// Tiles between the two centres where a kneeling arm meets the animal, and
+// how far the animal may be turned from the hero, in radians.
+export const careRange={near:.45,far:.68,turn:.4};
+
 export function companion(entry,kind,px,pz,still,dt,bonds,day,corner){
   if(entry.owner!==bonds){
     entry.atX=null;entry.reaction=null;entry.stuck=0;entry.heading=null;entry.owner=bonds;entry.greeted=false;entry.patience=entry.response=entry.ox=entry.oz=0;
@@ -142,6 +146,16 @@ export function companion(entry,kind,px,pz,still,dt,bonds,day,corner){
   }
   if(record?.adopted&&(record.order==='follow'||record.order==='stay'&&record.waitAt))
     return travelPet(entry,record,px,pz,dt,still,corner);
+  // A pet visiting its old trail can still approach a hand. Keep the
+  // displacement relative to its patrol so it walks back after the gesture.
+  if(record?.adopted&&entry.response>0&&(entry.reaction==='pet'||entry.reaction==='trick')){
+    const bx=pose.x,bz=pose.z;
+    pose.x=x;pose.z=z;
+    travelPet(entry,record,px,pz,dt,still,null);
+    entry.ox=pose.x-bx;entry.oz=pose.z-bz;
+    entry.atX=null;
+    return entry;
+  }
   entry.atX=null;
   const level=record?.level||0;
   const patient=still&&d<(kind==='cat'?2.8:2.3);
@@ -381,6 +395,11 @@ function travelPet(e,pet,px,pz,dt,still,corner){
       p.x=x;p.z=z;e.heading=p.yaw=yaw+a;e.stuck=0;break;
     }
   }else e.stuck=0;
+  // If the last step toward the preferred side is obstructed, a pet
+  // already in reach can sit and face the hand from this side instead.
+  if(meet&&e.stuck>0&&d>=careRange.near&&d<=careRange.far){
+    e.sitting=true;e.stuck=0;p.yaw=Math.atan2(px-p.x,pz-p.z);
+  }
   e.atX=p.x;e.atZ=p.z;
   return e;
 }
@@ -428,7 +447,10 @@ export function cottagePets(h,bonds,dt,child,px,pz){
       x=feline?8.65:6.1;z=feline?3.56:4.23;yaw=feline?1.38:-1.36;
       task=feline?'Watching the window':'Sniffing for crumbs';
     }
-    if(h.quietRug){
+    // A scratch or a trick needs the animal within arm's length before the
+    // breach too. Feeding and brushing there stay where they are.
+    const close=care&&(e.reaction==='pet'||e.reaction==='trick');
+    if(h.quietRug||close){
       // Pick the open side once. Don't chase the player around the room
       // if they walk away during a scratch, and stay in the clear aisle.
       if(care&&e.reaction){

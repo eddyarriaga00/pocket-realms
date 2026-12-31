@@ -46,7 +46,7 @@ import {bankAction,workBank,braid,bridgeMemory,cordHint} from './eclipse/reedban
 import {meadowActions,workMeadow,quietMeadow,underMeadowEaves} from './eclipse/meadow-stops.js';
 import {outsidePull} from './eclipse/thread.js';
 import {plankAction,plankNote,birdAt,turnBird,birdNotes,brokenRoad,foundBird,restoreBirds} from './eclipse/forest-secrets.js';
-import {quietRoad,restoreTrailBonds,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
+import {quietRoad,restoreTrailBonds,careRange,petCare,petOrder,signals,greetAnimal,supperMemory,familiarGreeting} from './eclipse/trail-life.js';
 import {circuit,placeCue,restoreRivalries,disciplineName,sprintBonus,mastery,train,speedBook,rivalryBook} from './eclipse/rivalries.js';
 import {practiceGround,ringLesson} from './eclipse/school-ring.js';
 import {punchForm} from './eclipse/boxing.js';
@@ -11141,7 +11141,7 @@ function draw() {
   if(tagsOn&&r3.petTags){
     for(const kind of petKinds){
       const e=r3.petTags[kind],pet=P.stats.trailBonds?.[kind];
-      if(!e||!pet?.adopted||pet.hideTag)continue;
+      if(!e||!pet?.adopted||pet.hideTag||(e.response>0&&(e.reaction==='pet'||e.reaction==='trick')))continue;
       const [x,y,depth]=toS(e.pose.x*T,e.pose.z*T,kind==='dog'?(e.sleep?6:10):e.sleep?8:9);
       if(!depth||depth>11||x<28*DPR||x>ui.width-28*DPR||y>ui.height-26*DPR)continue;
       const name=pet.name||(kind==='cat'?'Cat':'Hound');
@@ -13640,10 +13640,14 @@ function openTrailPets(kind='dog',origin=null){
     const btn=(id,text,disabled=false)=>`<button data-act="${id}" ${disabled?'disabled':''}>${text}</button>`;
     const meal=pet?.fed===clock.day?'Fed today':P.inv.cfish>0?'Feed · 1 cooked fish':P.inv.cooked>0?'Feed · 1 cooked meat':'Needs cooked fish or meat';
     const affection=pet?.affection||0;
+    const waiting=here&&pet?.order==='stay'&&!guest;
+    const gap=waiting?Math.hypot(P.x/T-here.pose.x,P.y/T-here.pose.z):0;
+    const adjust=waiting&&(gap<careRange.near||gap>careRange.far);
     const lesson=affection<4?'Learn a trick at 4.':affection<8?'Learn to forage at 8.':affection<12?'Find two berries at 12.':'Fully bonded.';
     const hint=FLOOR!==1?'Your trail companions stay in the Lost Forest. Return to Floor 1 to visit them.':
       !owned?(!here||!pet?.signal?`Find the ${cat?'cat':'hound'} ${place}. Stand still nearby for three seconds, then use the greeting.`:
       'You know each other now. Invite your new friend along or leave them on their usual path.'):
+      adjust?(gap>careRange.far?'Move closer for a scratch or a trick, or ask your companion to follow.':'Take a small step back to give your companion room for a scratch or a trick.'):
       guest?(here?'Care for them here, or let them curl up by the fire.':'Walk closer for care. Outdoor orders are kept for the way back.') :
       !here?(P.stats.lostForest?.done?'Only one companion follows you. Call them to your side here on Floor 1.':'One companion follows on the trail. Both come inside the cottage unless you ask them to wait.'):"Each kind of care builds affection once a day. "+lesson;
     d.innerHTML=`<section class="petBook"><header><small>Forest companions</small>${btn('close','Done')}</header>
@@ -13653,8 +13657,8 @@ function openTrailPets(kind='dog',origin=null){
       <div class="petBond">Affection <span class="bondTrack" aria-hidden="true"><i style="width:${Math.min(100,affection*100/12)}%"></i></span> ${pet.affection||0} / 12</div>`:''}
       <p>${hint}</p></article>
       <div class="petPair">${owned?
-        (here?btn('pet',cat?'Scratch cheeks':'Scratch ears')+btn('brush','Brush coat')+(cottage?'':btn('play',pet.order!=='follow'?'Play & follow':'Play chase'))+btn('feed',meal,pet.fed===clock.day||!(P.inv.cfish>0||P.inv.cooked>0))+
-          (affection>=4?btn('trick',cat?'High five':'Give paw'):'')+
+        (here?btn('pet',cat?'Scratch cheeks':'Scratch ears',adjust)+btn('brush','Brush coat')+(cottage?'':btn('play',pet.order!=='follow'?'Play & follow':'Play chase'))+btn('feed',meal,pet.fed===clock.day||!(P.inv.cfish>0||P.inv.cooked>0))+
+          (affection>=4?btn('trick',cat?'High five':'Give paw',adjust):'')+
           (!cottage&&affection>=8?btn('find',pet.found===clock.day?'Foraged today':'Find berries',pet.found===clock.day):''):'')+
         (FLOOR!==1?'':guest?btn('settle',guest.sleep||guest.rest?'Wake gently':'Rest by fire'):
           (here&&pet.order==='follow'?btn('stay','Wait here'):btn('follow',here?'Follow me':'Call to me'))+
@@ -13694,6 +13698,7 @@ function openTrailPets(kind='dog',origin=null){
       home:cat?'returns to the boathouse.':'returns to the cottage road.',feed:'finishes every bite.',
       pet:cat?'leans into your palm.':'tilts his head for another scratch.',brush:'settles under the brush.',play:cat?'darts around your boots.':'races around you.'};
     if(petCare(pet,action,P.inv,clock.day)){
+      document.getElementById('siteBanner')?.remove();
       if(action==='pet')P.stats.petted=(P.stats.petted||0)+1;
       if(action==='find')give('berry',pet.affection>=12?2:1,P.x,P.y);
       if(action==='play'&&pet.order!=='follow')petOrder(bonds,kind,'follow');
