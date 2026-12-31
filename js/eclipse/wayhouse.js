@@ -13,7 +13,7 @@ export const repairs=[
 export const policies={
   low:{title:'Keep prices low',pay:2,text:'2 mon a bed, and nobody waits while a bed is free. Three such nights earn 2 Iron Vale regard.'},
   guard:{title:'Pay a road guard',pay:4,text:'4 mon a bed, 2 mon more each night for the guard. After three guarded nights, the Press roadside bundle holds one extra while the guard stays paid.'},
-  crossing:{title:'Fund a public crossing',pay:3,text:'3 mon a bed, 2 mon each night to the crossing chest. Three funded nights earn 1 regard in all three marches.'}
+  crossing:{title:'Fund a public crossing',pay:3,text:'3 mon a bed, 2 mon each night to the crossing chest. After each of the first three paid nights, the town puts up a lantern. The third earns 1 regard in all three marches.'}
 };
 export const keeperName='Tamsin Roe';
 const travellers=['Wen the salt carrier','Old Hatch','Miri Vale','Joren Pike','Ansa Reed','Brother Colm','Dell the tinker','Rosa Quill'];
@@ -39,6 +39,11 @@ export function record(stats){
     Number.isInteger(w.fuel)&&w.fuel>=0&&w.fuel<=FUEL_MAX&&
     Number.isInteger(w.till)&&w.till>=0&&(!w.policy||Object.hasOwn(policies,w.policy))?w:null;
 }
+// One lasting entrance lantern per paid crossing night, read from the same
+// count older saves already keep.
+const lanterns=w=>Number.isInteger(w.crossing)&&w.crossing>0?Math.min(EARNED,w.crossing):0;
+// The player's own map pin, on the open grass in front of the house.
+export const routePin=pad=>({x:pad.x,y:pad.z+2.1,label:'Copperleaf wayhouse',field:'wayhouse'});
 // Returning to the main story closes the ledger, but the keeper still works.
 const holding=stats=>stats?.lostForest?.campaign?record(stats):null;
 
@@ -109,7 +114,7 @@ export function wayhouseView(stats,day,night){
   const on=funded(w),plan=on&&night?lodging(stats,w,day):{guests:0,names:[],away:''};
   const seen=night&&visitOf(w)?.d===day?w.visit:null;
   const visit=seen?.kind||(asking(stats,day,night)?'waiting':'');
-  return {visit,visitor:visit==='mat'?seen.name:visit==='waiting'?plan.away:'',stage:w.stage,keeper:on,lit:!!(night&&on&&w.stage>=2),guests:plan.guests,
+  return {lamps:lanterns(w),visit,visitor:visit==='mat'?seen.name:visit==='waiting'?plan.away:'',stage:w.stage,keeper:on,lit:!!(night&&on&&w.stage>=2),guests:plan.guests,
     policy:w.steward&&w.policy||'none',hired:!!w.keeper,title:!!w.title,steward:!!w.steward,
     keeperName,guestNames:plan.names,turnedAway:visit==='mat'?'':plan.away,
     task:!on?'away':night?'door':['sweeping','splitting','resting'][day%3]};
@@ -213,11 +218,12 @@ export const hearth=(stats,day)=>{const w=holding(stats);return !!(eligible(stat
 const cost=job=>job.wood+' wood · '+job.coin+' mon';
 export function guide(f){
   if(!f?.campaign)return '';
-  return '<details><summary>Roadside wayhouse</summary><p>From age 18 in free roam, or after finishing the campaign. Go to Copperleaf Press, read the Bridge notice and choose <b>Deed ledger</b>. The house stands on the grass west of the Press door.</p>'+
+  return '<details><summary>Roadside wayhouse</summary><p>From age 18 in free roam, or after finishing the campaign. Go to Copperleaf Press, read the Bridge notice and choose <b>Deed ledger</b>. The house stands on the grass west of the Press door. After leasing, choose <b>Show route</b> in the ledger or search for <b>Wayhouse</b> on your map. Reaching the house clears the mark.</p>'+
     '<p>Lease '+LEASE+' mon, once. Buy the lease out for '+BUYOUT+' mon to own the parcel. Until then, House Dain takes '+RENT+' mon from each staffed night’s takings.</p>'+
     repairs.map(r=>'<p>'+r.name+' · '+cost(r)+'. '+r.gain+'</p>').join('')+
     '<p>Keeper '+WAGE+' mon and 1 wood a night. Fill the wage box '+PURSE_STEP+' mon at a time and the woodpile '+FUEL_STEP+' wood at a time. An empty box or woodpile leaves the house idle. There is no debt and nothing is lost.</p>'+
     '<p>Stewardship is separate from owning. It needs repaired windows, '+TRUST+' Iron Vale regard, no warrant or open complaint, and the council’s answer the next day. You can resign. Three staffed nights earn 1 regard.</p>'+
+    '<p>Entrance lanterns stay after you resign or change the rules, and cost nothing to light. Earlier paid crossing nights count.</p>'+
     Object.values(policies).map(r=>'<p>'+r.title+': '+r.text+'</p>').join('')+
     '<p>When the last bed fills at night, look for a traveller on the bench. Choose <b>Tend</b> to offer shelter or turn them away. The spare mat costs 1 wood from your bag for the fire. The guest pays nothing. If you leave without answering, they go without a bed. Your first guest on the mat earns 1 Iron Vale regard. With two beds, look during a shortage or on nights numbered 3, 6, 9 and so on while prices are low.</p></details>';
 }
@@ -237,12 +243,15 @@ export function board(p,day,here,local,night){
   if(!w)return h+'<p>West of the Press · Rent is '+RENT+' mon per staffed night until you own it.</p>'+
     '<p>'+repairs.map(r=>r.item+' · '+cost(r)).join('<br>')+'<br>Keeper · '+WAGE+' mon and 1 wood a night<br>Buyout '+BUYOUT+' mon · Council vote to govern.</p>'+
     button('lease','Sign the lease · '+LEASE+' mon',coin<LEASE);
+  if(!here)h+=button('route',stats.marks?.[1]?.field==='wayhouse'?'Clear route':'Show route');
   h+='<h3>Title</h3><p>'+(w.title?'You own the land. Signed Day '+safe(w.title)+'. No ground rent due.':'Leased on Day '+safe(w.day)+'. House Dain takes '+RENT+' mon per staffed night.')+'</p>';
   if(!w.title&&!here)h+=button('buyout','Buy out the lease · '+BUYOUT+' mon',coin<BUYOUT);
   h+='<h3>Building · '+safe(w.stage)+' of 3</h3>';
   const job=repairs[w.stage];
   h+=job?'<p>'+job.gain+'</p>'+button('repair'+(w.stage+1),job.name+' · '+cost(job),coin<job.coin||wood<job.wood):'<p>Roof, windows, kitchen and both bunks are sound.</p>';
   if(!w.stage)return h;
+  const lit=lanterns(w);
+  if(lit||w.policy==='crossing')h+='<h3>Entrance lanterns · '+lit+' of '+EARNED+'</h3><p>'+(lit<EARNED?'Fund the public crossing for another night to add a lantern.':'All three are hung.')+(lit?' The lanterns stay lit every night for free.':'')+'</p>';
   const on=funded(w),nights=Math.min(w.fuel,Math.floor(w.purse/nightly(w)));
   h+='<h3>'+keeperName+' · '+(on?nights+(nights===1?' night':' nights')+' covered':w.keeper?'Off duty':'Keeper')+'</h3>'+
     '<p>Each night costs '+nightly(w)+' mon and 1 wood. '+(!w.keeper?'Hire Tamsin to welcome travellers.':!on?'Restock to reopen.':'')+'</p>'+

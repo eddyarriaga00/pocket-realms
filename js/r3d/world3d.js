@@ -4315,10 +4315,10 @@ export async function createR3D(G) {
     if(!w)return null;
     if(q.w!==w||q.day!==c.day||q.night!==c.night||q.order!==stats.timberWrit||
        q.visit!==w.visit||q.stage!==w.stage||q.policy!==w.policy||q.steward!==w.steward||
-       q.fuel!==w.fuel||q.purse!==w.purse||q.keeper!==w.keeper||q.title!==w.title){
+       q.fuel!==w.fuel||q.purse!==w.purse||q.keeper!==w.keeper||q.title!==w.title||q.crossing!==w.crossing){
       Object.assign(q,{w,visit:w.visit,day:c.day,night:c.night,order:stats.timberWrit,stage:w.stage,
         policy:w.policy,steward:w.steward,fuel:w.fuel,purse:w.purse,keeper:w.keeper,
-        title:w.title,view:wayhouseView(stats,c.day,c.night)});
+        title:w.title,crossing:w.crossing,view:wayhouseView(stats,c.day,c.night)});
     }
     return q.view;
   }
@@ -4370,7 +4370,9 @@ export async function createR3D(G) {
     }
     const state=houseState(G.P.stats,G.clock);
     const y=gy(p.x*TS,p.z*TS);
-    wayhut.frame(p,y,state);
+    wayhut.frame(p,y,state,G.clock.night);
+    // One warm pool on the apron, using the existing capped light budget.
+    if(state?.lamps&&G.clock.night)lightAt(p.x,y+2.73,p.z+2.08,0xffae59,3+state.lamps*2,5.6);
     if(!state){visitor=null;return}
     if(state.visit||visitor)showVisitor(state,p,y,dt);
     const t=G.time;

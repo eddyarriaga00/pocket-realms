@@ -9,7 +9,7 @@ import {checkpoint} from '../js/checkpoint.js';
 import {slotWriter} from '../js/save-guard.js';
 import {genWorld,FLOORS,N,T} from '../js/world.js';
 import {forestTrails} from '../js/eclipse/trails.js';
-import {trailProfile} from '../js/map.js';
+import {trailProfile,findRoute} from '../js/map.js';
 import {parcel,onParcel,wayhouseSolid} from '../js/eclipse/wayhouse-site.js';
 
 const adult=(extra={})=>({inv:{coin:200,wood:80},stats:{lostForest:{campaign:true,step:20,away:true,age:18,mode:'standard',...extra}}});
@@ -189,6 +189,25 @@ const crossing=run('crossing');way.settle(crossing.stats,4);
 for(const key of ['lantern','tide'])assert.equal(rank(crossing,key),rank(plain,key));
 way.settle(crossing.stats,5);
 for(const key of ['lantern','tide'])assert.equal(rank(crossing,key),rank(plain,key)+1);
+// Lanterns follow paid crossing nights, then stay. Older saves already carry the count.
+const lamps=q=>way.wayhouseView(q.stats,9,true).lamps;
+const lit=run('crossing'),entrance=()=>way.board(lit,2,false,local());
+assert.equal(lamps(lit),0);assert.match(entrance(),/Entrance lanterns · 0 of 3/);
+for(const [day,count] of [[3,1],[4,2],[5,3]]){
+  way.settle(lit.stats,day);
+  assert.equal(lamps(lit),count);assert.equal(lamps(loaded(lit)),count);
+}
+const paid=JSON.stringify(lit.inv);
+assert.ok(way.act(lit,'resign',5));assert.ok(way.act(lit,'dismiss',5));
+assert.deepEqual([lamps(lit),JSON.stringify(lit.inv)],[3,paid]);
+assert.match(entrance(),/Entrance lanterns · 3 of 3/);
+assert.equal(lamps(loaded(lit)),3,'resigned lanterns survive reload');
+lit.stats.wayhouse.crossing=40;assert.equal(lamps(lit),3);
+for(const bad of [undefined,-1,'2',1.5,NaN]){lit.stats.wayhouse.crossing=bad;assert.equal(lamps(lit),0,String(bad))}
+for(const policy of ['low','guard']){const q=run(policy);way.settle(q.stats,9);assert.equal(lamps(q),0)}
+const unpaid=run('crossing');assert.ok(way.act(unpaid,'withdraw',2));assert.ok(way.act(unpaid,'pay',2));
+assert.equal(way.settle(unpaid.stats,40),2);assert.equal(lamps(unpaid),2,'idle nights hang nothing');
+
 assert.ok(way.act(crossing,'resign',5));refused(crossing,'resign',5);refused(crossing,'low',5);
 assert.equal(way.wayhouseView(crossing.stats,5,false).policy,'none');
 assert.equal(crossing.stats.wayhouse.stage,3);
@@ -347,6 +366,10 @@ for(let j=Math.floor(pad.z-2);j<=pad.z+2;j++)for(let i=Math.floor(pad.x-3);i<=pa
   assert.ok(world.tiles[k]>=2&&!world.lot[k]&&!world.road[k],'ground '+i+','+j);
   assert.ok(!world.grid[k].some(o=>!o.gone&&o.solid),'prop '+i+','+j);
 }
+const pin=way.routePin(pad);
+assert.ok(way.atSite(press,pin.x*T,pin.y*T,T)&&!solid(pin.x,pin.y,.375));
+assert.ok(Math.hypot(pin.x-press.x/T,pin.y-press.y/T)>2.2,'not already arrived at the Press');
+assert.ok(findRoute(route,press.x/T|0,press.y/T|0,pin.x|0,pin.y|0)?.length>1,'walkable route');
 assert.ok(way.atSite(press,pad.x*T,pad.z*T,T)&&way.atSite(press,pad.x*T,(pad.z+2)*T,T));
 assert.equal(way.atSite(press,press.x,press.y,T),false);
 assert.equal(way.atSite(undefined,press.x,press.y,T),false);
@@ -367,6 +390,7 @@ const code=cut('// The Press notice never pauses the road.','// Cache the waitin
   'function useHouse(useOk){'+cut('{ const house=wayNear();','\n  if(tale){')+'}'+
   'function dispatch(a){'+cut('if(a.wayhouse){','\n  if(a.roadStop){')+'}'+
   'this.panel=()=>({open:writOpen,page:writPage});';
+const marks=cut('function markOf() {','\nfunction mapBase(');
 function panel(hero,width=640,height=435){
   const on={},out={saves:0},edge=[];
   let now=1000,inside=true;
@@ -380,8 +404,8 @@ function panel(hero,width=640,height=435){
     ROOM:{get inside(){return inside},view:()=>({L:{press:true,people:[]}}),action:()=>({act:{do:'writ'}})},
     $:q=>q==='#writ'?box:use,document:{},performance:{now:()=>now},innerWidth:width,innerHeight:height,
     addEventListener:(type,fn)=>on[type]=fn,requestAnimationFrame:fn=>fn(),
-    closeTalk(){},sfx(){},toast(){},jlog(){},renderInv(){},give(){},save:()=>out.saves++};
-  runInNewContext(code,c);
+    closeTalk(){},retiredPlace:/^$/,inTale:()=>true,MAP:{},gpsT:0,wayPlot:()=>pad,sfx(){},toast(){},jlog(){},renderInv(){},give(){},save:()=>out.saves++};
+  runInNewContext(marks+code,c);
   const tap=(name,value,wait=400)=>{
     now+=wait;
     assert.ok(box.innerHTML.includes('data-'+name+'="'+value+'"'),value+' is on the page');
@@ -407,6 +431,19 @@ for(const size of [[640,435],[435,640]]){
   tap('way','page:notice');
   assert.match(box.innerHTML,/Copperleaf Crossing/);
   tap('way','page:ledger');
+  // The ledger sets and clears the player's own pin, at no cost.
+  const coin=P.inv.coin;
+  P.stats.marks={1:{field:'grave',x:16,y:15}};
+  c.confirm=()=>false;tap('way','route');
+  assert.ok(c.panel().open&&P.stats.marks[1].field==='grave','cancel keeps the earlier marker');
+  c.confirm=()=>true;tap('way','route');
+  assert.equal(JSON.stringify(P.stats.marks[1]),JSON.stringify(way.routePin(pad)));
+  assert.ok(!c.panel().open);
+  c.roomWrit('writ',{id:writ.PRESS});tap('way','page:ledger');
+  assert.match(box.innerHTML,/Clear route/);
+  tap('way','route');
+  assert.deepEqual([P.stats.marks[1],P.inv.coin],[null,coin]);
+  c.roomWrit('writ',{id:writ.PRESS});tap('way','page:ledger');
   v.leave();
   assert.ok(!c.panel().open&&box.hidden);
   v.enter();c.roomWrit('writ',{id:writ.PRESS});
@@ -467,6 +504,39 @@ for(const f of [undefined,{away:true,done:true,age:30},{campaign:false,done:true
 }
 const hard=panel(built(1,1,{mode:'hardcore'}));hard.walk();
 assert.equal(hard.c.useHouse(()=>true).sub,'Wayhouse');
+// The real GPS tick: arrival, story detours and the quest it temporarily covers.
+{
+  const P={x:press.x,y:press.y,stats:{marks:{1:way.routePin(pad)},trackedQuest:'s1'}},toasts=[];
+  let chapter=false;
+  const c={P,T,way,writ,writDoor:()=>press,FLOOR:1,MAP:{},ROOM:{inside:false},HOME:{inside:false},G3:{indoor:false,storm:false},SET:{guidance:true},RACE:{on:false},
+    qtCache:{x:pad.x*T+40*T,y:pad.z*T},qtT:0,traveling:false,historyTrail:{record(){}},grave:null,errands:{reach:2},gpsT:0,gpsKey:'',
+    retiredPlace:/^$/,inTale:()=>true,inForestChapter:()=>chapter,mobility:()=>'Walk',directMode:()=>false,routeTolerance:()=>1,
+    navigationProfile:()=>route,findRoute,joinRoute:r=>r,advanceRoute:()=>false,save(){},sfx(){},toast:t=>toasts.push(t)};
+  runInNewContext(marks+cut('function mapRoute(dt) {','\nconst mapMetres'),c);
+  const tick=()=>c.mapRoute(1),pin=()=>P.stats.marks[1]?.field;
+  tick();
+  assert.ok(!c.MAP.guide.quest&&c.MAP.route.length>1&&pin()==='wayhouse');
+  P.x=pad.x*T;P.y=(pad.z+3.5)*T;tick();
+  assert.equal(pin(),'wayhouse','a player on the road still needs guidance to Tend');
+  chapter=true;P.x=pad.x*T;P.y=(pad.z+2.1)*T;tick();
+  assert.ok(pin()==='wayhouse'&&c.MAP.guide.quest,'a story chapter keeps its own guidance and the stored pin');
+  chapter=false;c.G3.indoor=true;tick();assert.equal(pin(),'wayhouse','no arrival indoors');
+  c.G3.indoor=false;tick();
+  assert.deepEqual([P.stats.marks[1],toasts],[null,['Arrived: Copperleaf wayhouse']]);
+  tick();
+  assert.ok(c.MAP.guide.quest&&P.stats.trackedQuest==='s1','the tracked quest leads again');
+}
+// The scene's cached view follows a new lantern, even with wages and wood unchanged.
+{
+  const world3d=readFileSync('js/r3d/world3d.js','utf8'),a=world3d.indexOf('function houseState('),b=world3d.indexOf('// Pose the traveller',a);
+  assert.ok(a>=0&&b>a);
+  const c={wayhouseView:way.wayhouseView,lastHouse:{}};
+  runInNewContext(world3d.slice(a,b),c);
+  const q=built(3),clock={day:2,night:true};
+  assert.equal(c.houseState(q.stats,clock).lamps,0);
+  q.stats.wayhouse.crossing=1;
+  assert.equal(c.houseState(q.stats,clock).lamps,1);
+}
 // No road stop or street object can be in reach from the wayhouse zone.
 for(let x=pad.x-4;x<=pad.x+4;x+=.25)for(let z=pad.z-3;z<=pad.z+4;z+=.25){
   if(!way.atSite(press,x*T,z*T,T))continue;

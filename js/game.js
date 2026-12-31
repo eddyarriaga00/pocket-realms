@@ -13183,6 +13183,15 @@ function wayClick(deed){
   if(!writOpen||performance.now()-writAt<350)return;
   if(!writHeld()||!way.eligible(P.stats.lostForest)){closeWrit();return}
   if(deed.startsWith('page:')){showWrit(deed.slice(5));return}
+  if(deed==='route'){
+    const pad=wayPlot();
+    if(writPage!=='ledger'||!pad||!way.record(P.stats))return;
+    const clear=markOf()?.field==='wayhouse';
+    if(!clear&&markOf()&&!confirm('Replace your map mark with the wayhouse?'))return;
+    setMark(clear?null:way.routePin(pad));closeWrit();sfx('page');
+    toast(clear?'Route cleared':'Wayhouse marked. Step outside and follow your map.',3200);
+    return;
+  }
   // Deeds change hands only at the Press.
   if(writPage==='house'&&(deed==='lease'||deed==='buyout'))return;
   writAt=performance.now();
@@ -14038,6 +14047,14 @@ function collectPins() {
       out.push(['goal',...tt(o.door),stop[0]+' · '+note,2,o.tint]);
     }else if(!trail)out.push([o.shop==='smith'?'tune':'goal',...tt(o.door),o.name,2,o.tint]);
   }
+  // A lease is proof of discovery, even before walking west from the Press.
+  if(trail&&FLOOR===1&&way.eligible(P.stats.lostForest)&&way.record(P.stats)){
+    const pad=wayPlot();
+    if(pad){
+      const pin=way.routePin(pad);
+      out.push(['goal',pin.x,pin.y,pin.label,3,'#efbf73',pin.field]);
+    }
+  }
   if(raid?.watch)out.push(['trial',...tt(raid.at),'Defend '+watch.location(raid.watch.id),5,'#f39774']);
   // Only chart discoveries after the player has interacted. Pin the walkable
   // side of each light, so the route never ends inside the mesh.
@@ -14178,7 +14195,9 @@ function mapRoute(dt) {
     MAP.route=MAP.goal=null;
     return;
   }
-  if (!m.quest && !m.job && m.field!=='roadStory' && Math.hypot(px - m.x, py - m.y) < 2.2) { setMark(null); if(m.field!=='storyRoad')toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
+  // Don't announce the wayhouse from the road before Tend is in reach.
+  if (!m.quest && !m.job && m.field!=='roadStory' &&
+      (m.field==='wayhouse'?way.atSite(writDoor(writ.PRESS),P.x,P.y,T):Math.hypot(px - m.x, py - m.y) < 2.2)) { setMark(null); if(m.field!=='storyRoad')toast(m.label ? `Arrived: ${m.label}` : 'Marker reached'); sfx('quest'); return; }
   const mode = mobility();
   if (MAP.mode !== mode) { MAP.mode = mode; MAP.profile = null; gpsKey=''; gpsT=0; MAP.route = null; MAP.routeAt = null; MAP.routeT = 0; }
   if (directMode(mode)) { MAP.route=[[px,py],[m.x,m.y]]; MAP.goal={...m,floor:FLOOR}; return; }
@@ -14531,7 +14550,12 @@ function mapCard(pin) {
     MAP.view=fitPath(pts,c.clientWidth,c.clientHeight); mapAt=0;
   };
   $('#mzMe').addEventListener('click', () => { MAP.view.x = P.x / T; MAP.view.y = P.y / T; sfx('ui'); });
-  $('#mcard').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.warp) { warpTo(t.dataset.warp); return; } if (t.dataset.mark) { const [a, b] = t.dataset.mark.split(',').map(Number); setMark({ x: a, y: b, label:MAP.sel?.[3] }); MAP.sel = null; mapRoute(1); toast('Tracking: follow the glowing path'); sfx('pickup'); }
+  $('#mcard').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.warp) { warpTo(t.dataset.warp); return; } if (t.dataset.mark) { const [a, b] = t.dataset.mark.split(',').map(Number);
+      const toHouse=MAP.sel?.[0]==='goal'&&MAP.sel[6]==='wayhouse';
+      if(toHouse&&markOf()&&markOf().field!=='wayhouse'&&!confirm('Replace your map mark with the wayhouse?'))return;
+      const pin={x:a,y:b,label:MAP.sel?.[3]};
+      if(toHouse)pin.field='wayhouse';
+      setMark(pin); MAP.sel = null; mapRoute(1); toast('Tracking: follow the glowing path'); sfx('pickup'); }
     else if ('unmark' in t.dataset) { setMark(null); MAP.sel = null; mapRoute(1); sfx('ui'); } mapCard(); });
 }
 

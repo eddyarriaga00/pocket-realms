@@ -1,4 +1,5 @@
 // BASE=http://127.0.0.1:48252 SHOTS=/tmp/loft node tools/sunwheel-touch.cjs
+// Append --lights for paid crossing nights, map search and walking the last stretch.
 // Append --guest for both answers at the full wayhouse, overnight and on reload.
 // Append --holding for the deed, repairs, payroll and council hearing.
 // Append --orders to walk the flood order, lodge receipt, appeal and reload.
@@ -13,7 +14,8 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
     const guest=process.argv.includes('--guest');
-    const holding=guest||process.argv.includes('--holding');
+    const lights=process.argv.includes('--lights');
+    const holding=lights||guest||process.argv.includes('--holding');
     const orders=holding||process.argv.includes('--orders');
     const sweep=process.argv.includes('--doors');
     for(const width of sweep?[640]:[640,435]){
@@ -87,6 +89,66 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
             return b.scrollWidth<=b.clientWidth+1&&(a.bottom<=u.top||a.right<=u.left)&&a.top>=0&&a.bottom<=innerHeight;
           }),'Notice covers Use or exceeds the viewport');
         };
+        if(lights){
+          await page.evaluate(()=>{
+            const g=__game;
+            g.P.stats.wayhouse={v:1,day:5,title:5,settled:6,keeper:1,stage:3,fuel:3,purse:12,
+              policy:'',steward:6,log:[],worked:0,low:0,guard:0,crossing:0,till:0};
+          });
+          const route=()=>page.evaluate(()=>__game.P.stats.marks?.[1]?.field);
+          const act=async k=>{
+            const button=page.locator('[data-way="'+k+'"]');
+            await button.evaluate(b=>b.scrollIntoView({block:'center'}));
+            await page.waitForTimeout(220);
+            await action('[data-way="'+k+'"]');
+          };
+          await notice();await act('page:ledger');await shot('deeds');
+          await act('route');assert.equal(await route(),'wayhouse');
+          await use();await act('page:ledger');await act('route');assert.equal(await route(),undefined);
+          await use();await act('page:ledger');await act('crossing');await shut();await leave(8);
+          const approach=()=>page.evaluate(()=>{
+            const g=__game,o=g.world.sites.find(o=>o.type==='relay'&&o.id===2);
+            Object.assign(g.P,{x:o.door.x-5.15*16,y:o.door.y+6*16,angle:-Math.PI/2,face:'up'});
+            g.clock.t=.83;__r3.stage(-Math.PI/2,true,.06);
+          });
+          await approach();await page.waitForTimeout(850);
+          await page.keyboard.press('m');await action('#mFind');
+          await page.fill('#mQuery','wayhouse');
+          await action('[data-place="0"]');await shot('map');
+          await action('#mcard [data-mark]');await page.keyboard.press('m');
+          assert.equal(await route(),'wayhouse');
+          await page.waitForFunction(()=>__game.G3.route()?.pts?.length>1);
+          const lamps=()=>page.evaluate(()=>{
+            const mesh=__r3.scene.getObjectByName('Crossing lamps'),w=__game.P.stats.wayhouse;
+            return [mesh?.count,mesh?.visible,w.purse,w.fuel,w.crossing];
+          });
+          for(let i=0;i<4;i++){
+            await page.evaluate(n=>{__game.clock.day=6+n;__game.clock.t=.83},i);
+            await shot('lamps'+i,i?1450:1000);
+            assert.deepEqual(await lamps(),[i,i>0,12-4*i,3-i,i]);
+          }
+          assert.equal(await route(),'wayhouse');
+          await page.keyboard.down('w');
+          try{await page.waitForFunction(()=>!__game.P.stats.marks[1],null,{timeout:6500})}
+          finally{await page.keyboard.up('w')}
+          await shot('arrived');await use();
+          assert.equal(await page.locator('#writ h3').filter({hasText:'Entrance lanterns · 3 of 3'}).count(),1);
+          await act('resign');await shut();
+          await approach();await shot('resigned',1400);
+          assert.deepEqual(await lamps(),[3,true,0,0,3]);
+          await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+          await page.reload();await page.tap('#start.ready #tapGo');
+          await page.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
+          await shot('restored',1500);
+          assert.deepEqual(await lamps(),[3,true,0,0,3]);
+          const colour=()=>page.evaluate(()=>__r3.scene.getObjectByName('Crossing lamps').material.color.getHex());
+          const night=await colour();
+          await page.evaluate(()=>{__game.clock.day++;__game.clock.t=.24});
+          await shot('sunrise',1200);
+          assert.deepEqual(await lamps(),[3,true,0,0,3]);
+          assert.notEqual(await colour(),night);
+          assert.deepEqual(errors,[]);await page.close();continue;
+        }
         if(guest){
           // Day 7 normally has two travellers. One bed is finished.
           await page.evaluate(()=>{

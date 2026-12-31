@@ -13,7 +13,10 @@ export function buildWayhouse(){
     transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(rx,ry,rz);
     transform.updateMatrix();(parts[part]??=[]).push([transform.matrix.clone(),c]);
   };
-  let stage=-1;
+  // Crossing beacons belong to the public road. Their paper stays lit even
+  // when the keeper has run out of fuel and the windows have gone dark.
+  const beacon=new T.MeshBasicMaterial({toneMapped:false});
+  let stage=-1,roofParts=0,perLamp=0;
   const batches={};
   function build(level){
     for(const mesh of Object.values(batches)){root.remove(mesh);mesh.dispose()}
@@ -116,9 +119,41 @@ export function buildWayhouse(){
       add('floor',b.x+.61,.385,b.z,.25,.1,.51,'#ece2c9');
       for(const d of [-.195,.195])add('floor',b.x+.61,.388,b.z+d,.254,.105,.043,'#925347');
     }
+    // Copper-capped watch lights. Put the tallest over the centre aisle,
+    // then add one to each side on the next two paid crossing nights.
+    // Mount the brackets on the pitched roof, clear of the walkable path.
+    // The lamp frames are the last repeated pieces of the roof batch.
+    // Reveal one more with its instance count, without rebuilding the house.
+    roofParts=parts.roof.length;
+    if(hearth)for(let i=0;i<3;i++){
+      const x=i===0?0:i===1?-.84:.84,z=1.12,mid=i===0?3.29:2.99;
+      const w=i===0?.52:.427,h=i===0?.72:.55;
+      const base=mid-h/2,top=mid+h/2;
+      add('roof',x,(base+2.26)/2,z,.152,base-2.26,.152,ink);
+      add('roof',x,2.43,z,.31,.11,.35,oak,.41);
+      add('roof',x,base-.13,z,.228,.05,.228,gold);
+      add('beacons',x,mid,z,w,h,w,'#ffca65');
+      for(const dx of [-1,1])for(const dz of [-1,1])
+        add('roof',x+dx*w/2,mid,z+dz*w/2,.043,h,.043,ink);
+      for(const sign of [-1,1]){
+        add('roof',x,mid+sign*(h/2-.087),z,w+.02,.025,w+.02,scar);
+        add('roof',x,mid+sign*h/2,z,w+.094,.071,w+.094,ink);
+        add('roof',x,mid+sign*(h/2+.04),z,w+.104,.018,w+.104,gold);
+        for(const [size,c] of [[.18,scar],[.097,gold]])
+          add('roof',x,mid,z+sign*(w/2+(c===gold?.023:.01)),size,size,.014,c,0,0,Math.PI/4);
+      }
+      add('roof',x,top+.089,z,w+.21,.065,w+.21,iron);
+      add('roof',x,top+.148,z,w,.068,w,scar);
+      add('roof',x,top+.206,z,.23,.067,.23,ink);
+      add('roof',x,top+.282,z,.093,.113,.093,gold,0,.785);
+    }
+    perLamp=(parts.roof.length-roofParts)/3;
     for(const [k,list] of Object.entries(parts)){
-      const m=batches[k]=new T.InstancedMesh(box,k.endsWith('Light')?paper:wood,list.length);
+      const m=batches[k]=new T.InstancedMesh(box,k==='beacons'?beacon:k.endsWith('Light')?paper:wood,list.length);
+      if(k==='beacons')m.name='Crossing lamps';
       list.forEach(([mat,col],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,empty.set(col))});
+      // Include future lamps in the culling bounds before reducing count.
+      if(k==='beacons'||k==='roof')m.computeBoundingSphere();
       root.add(m);delete parts[k];
     }
   }
@@ -139,9 +174,15 @@ export function buildWayhouse(){
     }
     s.cloth.visible=true;
   }
-  function frame(pad,y,state){
+  function frame(pad,y,state,night){
     const level=state?.stage??0,lit=!!state?.lit;
+    const count=state?.lamps||0;
     if(stage!==level)build(level);
+    if(batches.beacons){
+      batches.roof.count=roofParts+count*perLamp;
+      batches.beacons.count=count;
+      beacon.color.set(night?'#fffbe3':'#ad876e');
+    }
     root.position.set(pad.x,y,pad.z);root.visible=true;
     for(const s of wool)if(s?.cloth)s.cloth.visible=false;
     paper.color.set(lit?'#fff9e9':'#483e45');
@@ -160,6 +201,7 @@ export function buildWayhouse(){
     const k=T.MathUtils.clamp(-(u*dx+v*dz)/(dx*dx+dz*dz||1),0,1);
     const between=inside||Math.abs(u+k*dx)<2.27&&Math.abs(v+k*dz)<1.65;
     show('roof',!between);
+    if(batches.beacons)batches.beacons.visible=!between&&batches.beacons.count>0;
     show('front',!between);
     show('west',!between||cx> -2&&u> -2);
     show('east',!between||cx<2&&u<2);
