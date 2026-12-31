@@ -1,4 +1,4 @@
-// node tools/offline-manifest.mjs          write offline-files.json (after every release edit)
+// node tools/offline-manifest.mjs          write offline-files.json and offline-version.json (after every release edit)
 // node tools/offline-manifest.mjs --check  fail if it is stale
 // Cache keys come from sw.js itself, so the pack and the worker cannot disagree.
 import {createHash} from 'node:crypto';
@@ -39,17 +39,24 @@ export function buildManifest(root) {
     files.map(f => JSON.stringify(f)).join(',\n') + '\n]}\n';
 }
 
+// A few bytes an installed copy can ask for on every launch.
+export const buildMarker = manifest => JSON.stringify({version:1, id:JSON.parse(manifest).id}) + '\n';
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const out = join(root, 'offline-files.json'), next = buildManifest(root);
+  const next = buildManifest(root);
+  const outputs = [['offline-files.json', next], ['offline-version.json', buildMarker(next)]];
   if (process.argv.includes('--check')) {
-    if (!existsSync(out) || readFileSync(out, 'utf8') !== next) {
-      console.error('offline-files.json is stale: run node tools/offline-manifest.mjs');
-      process.exit(1);
+    for (const [name, body] of outputs) {
+      const out = join(root, name);
+      if (!existsSync(out) || readFileSync(out, 'utf8') !== body) {
+        console.error(name + ' is stale: run node tools/offline-manifest.mjs');
+        process.exit(1);
+      }
     }
-    console.log('offline-files.json is current');
+    console.log('offline-files.json and offline-version.json are current');
   } else {
-    writeFileSync(out, next);
+    for (const [name, body] of outputs) writeFileSync(join(root, name), body);
     const {files, bytes, id} = JSON.parse(next);
     console.log(id, files.length, 'files', (bytes / 1e6).toFixed(1), 'MB');
   }

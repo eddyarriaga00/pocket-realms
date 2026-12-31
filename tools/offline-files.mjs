@@ -8,10 +8,12 @@ import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = path => readFileSync(root + path, 'utf8');
-const listed = new Set(JSON.parse(read('offline-files.json')).files.map(f => f[0]));
+const manifest = JSON.parse(read('offline-files.json'));
+assert.equal(JSON.parse(read('offline-version.json')).id, manifest.id, 'version marker does not match the file list');
+const listed = new Set(manifest.files.map(f => f[0]));
 const RUNTIME = 'js|mjs|wasm|css|html|json|webmanifest|glb|mp3|ogg|png|jpg|webp|svg|woff2';
 // Not part of play: tools, notes, work-in-progress captures, the old archive page and its pictures.
-const OUTSIDE = /^(tools|docs)\/|^anim_|^at\.png$|^archive\.html$|^css\/site\.css$|^shots\/(?!eclipse\/)|^offline-files\.json$|^sw\.js$/;
+const OUTSIDE = /^(tools|docs)\/|^anim_|^at\.png$|^archive\.html$|^css\/site\.css$|^shots\/(?!eclipse\/)|^offline-(files|version)\.json$|^sw\.js$/;
 
 const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'],
   {cwd:root, encoding:'utf8'}).split('\n').filter(p => new RegExp('\\.(' + RUNTIME + ')$').test(p));

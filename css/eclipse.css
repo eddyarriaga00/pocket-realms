@@ -3746,3 +3746,6 @@ body #subs .line.waiting.waiting{display:none}
 #options .offlineGame progress {width:100%;accent-color:#e4bc89;height:9px}
 #options .offlineGame button {width:100%;padding:9px 6px;margin:10px 0;color:#ffe6b8;border-color:#debc85a6;background:#dab07912}
 #options .offlineGame button:disabled {opacity:.65}
+#options .offlineGame label[hidden] {display:none}
+#options .offlineGame label {border-top:1px solid #debc8544;font-size:.94em}
+#options .offlineGame label small {margin-top:3px}

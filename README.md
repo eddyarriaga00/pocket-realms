@@ -19,7 +19,7 @@ A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocke
 
 While connected, open **Play offline** on the title screen and choose **Download game**. Keep the game open until it says **Ready offline**. Pause and resume from the same menu. Open the game from the same browser or installed Home Screen app you used for the download. Each may have its own storage.
 
-Local journeys work without signing in. Reconnect for sign-in, live chat and updates. Return to **Play offline** to update or repair the download. Browsers can reclaim storage, so keep a backup of important saves before clearing site data.
+Local journeys work without signing in. Reconnect for sign-in, live chat and updates. After the first installation, opening the game on a detected Wi-Fi connection updates just changed or missing files. Data Saver pauses automatic updates. If your browser hides the connection type, **Play offline → Automatic updates** allows background updates on those connections, which may use cellular data. Keep that switch off for manual approval. Return to **Play offline** to update or repair the download. Browsers can reclaim storage, so keep a backup of important saves before clearing site data.
 
 ## How to play
 
@@ -102,7 +102,7 @@ Trees, bushes, rocks, ferns, flowers and mushrooms (`models/nature.glb`), the to
 
 ## Regression checks
 
-After changing any shipped game files, run `node tools/offline-manifest.mjs` and include the updated `offline-files.json` in the same release. The regression suite checks for stale entries. With Playwright installed, run `node tools/offline-world.cjs` and `BROWSER=chromium node tools/offline-world.cjs` for a disconnected playthrough.
+After changing any shipped game files, run `node tools/offline-manifest.mjs` and include the updated `offline-files.json` and `offline-version.json` in the same release. The regression suite checks for stale entries. With Playwright installed, run `node tools/offline-world.cjs` and `BROWSER=chromium node tools/offline-world.cjs` for a disconnected playthrough. Run `node tools/offline-launch.cjs` and `BROWSER=chromium node tools/offline-launch.cjs` to check the title screen, network changes and update permissions. Run `node tools/offline-pack.cjs` for file reuse, storage errors and updates with other game tabs open.
 
 Run `node tools/regression.mjs` from the repository root with Node 24. It runs each suite in a fresh process and reports all failures. It skips art and story generators.
 

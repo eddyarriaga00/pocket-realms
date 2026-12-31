@@ -66,98 +66,214 @@ export function installOptions(settings, version, persist, sound) {
     content.replaceChildren(form);
   }
 
-  // Keep the job and its progress when the player closes and reopens the panel.
-  // Load the installer only on demand, so it never gates a normal start.
+  // The menu and automatic updater share a single installer. Title and game
+  // startup never wait for a network request or for offline storage.
   const installedKey = 'pocketrealms.offlineVersion';
   const shortcut = document.querySelector('#landing [data-options="offline"]');
-  // A hint only. Never claim readiness from a preference that can outlive the files.
+  const connection = navigator.connection;
+  const unknown = () => !connection?.type || connection.type === 'unknown';
+  const allowed = () => navigator.onLine !== false && !connection?.saveData &&
+    (connection?.type === 'wifi' || (unknown() && settings.offlineAny === true));
+  const label = text => { if (shortcut) shortcut.textContent = text; };
+  const format = bytes => bytes < 1e6 ? Math.ceil(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(1) + ' MB';
+  let instance, job, checking, view, paused = false, seq = 0, lastCheck = -Infinity;
+  function installer() {
+    return instance ??= import('./offline-pack.js').then(m => m.createOfflinePack()).catch(e => {
+      instance = null;
+      throw e;
+    });
+  }
+  function render(s) {
+    const update = s.state === 'update';
+    const partial = s.state === 'partial';
+    label(update ? 'Update offline' : partial ? 'Resume download' : 'Play offline');
+    if (!view) return;
+    const {status, hint, size, action, bar} = view;
+    action.hidden = false;
+    bar.hidden = true;
+    status.textContent = update ? 'Update available' : s.offlineReady ? 'Ready offline' : partial ? 'Download paused' : 'Take the world with you';
+    hint.textContent = update ? 'Your offline copy stays playable until the new files are ready.' :
+      s.offlineReady ? 'All chapters are saved here. Reopen after an update to use the new files.' :
+      'Save every chapter, voice and song here. Keep the game open while downloading.';
+    size.textContent = update && Number.isFinite(s.updateBytes) ? 'Changes · ' + format(s.updateBytes) :
+      s.totalBytes ? 'Full game · ' + format(s.totalBytes) : '';
+    action.textContent = update ? 'Download update' : s.offlineReady ? 'Check and repair' : partial ? 'Resume download' : 'Download game';
+    action.disabled = false;
+    if (s.state === 'unsupported') {
+      status.textContent = 'Storage unavailable';
+      hint.textContent = 'Open the secure game link in a browser that allows offline storage.';
+      action.hidden = true;
+    }
+  }
+  function progress() {
+    if (!view || !job) return;
+    const {status, hint, action, bar, size} = view;
+    const p = job.progress;
+    status.textContent = job.auto ? 'Updating offline copy…' : !p || p.phase === 'checking' ? 'Checking files…' : 'Saving the game…';
+    hint.textContent = job.auto ? 'You can keep playing. Only new or changed files need downloading.' :
+      'Keep the game open. You can pause and resume here.';
+    action.hidden = false;
+    action.textContent = 'Pause';
+    action.disabled = job.controller.signal.aborted;
+    bar.hidden = false;
+    if (p?.totalBytes) {
+      bar.max = p.totalBytes;
+      bar.value = p.doneBytes;
+      size.textContent = p.fetchedBytes != null && job.auto
+        ? format(p.fetchedBytes) + ' downloaded · ' + Math.floor(100 * p.doneBytes / p.totalBytes) + '% checked'
+        : format(p.doneBytes) + ' of ' + format(p.totalBytes) + ' checked';
+    } else {
+      bar.removeAttribute('value');
+      size.textContent = '';
+    }
+  }
+  async function run(auto, previouslyInstalled = false) {
+    if (job || (auto && (!allowed() || paused))) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    job = {controller, auto};
+    seq++;
+    progress();
+    let next = 0;
+    try {
+      const pack = await installer();
+      if (signal.aborted) throw signal.reason;
+      const opts = {signal, previouslyInstalled, onProgress(p) {
+        if (signal.aborted || performance.now() < next) return;
+        next = performance.now() + 120;
+        job.progress = p;
+        if (auto) label('Updating…');
+        progress();
+      }};
+      let saved = auto ? await pack.update(opts) : await pack.download(opts);
+      if (saved.deferred) {
+        label('Update offline');
+        if (view) {
+          view.status.textContent = 'Update waiting';
+          view.hint.textContent = 'Close older game tabs, then reopen the game to update safely.';
+          view.bar.hidden = view.action.hidden = true;
+          view.size.textContent = '';
+        }
+        return;
+      }
+      if (saved.result === 'busy' || saved.result === 'none') {
+        if (!view) return;
+        saved = await pack.status({check:false});
+      }
+      if (saved?.offlineReady && saved.state === 'ready') {
+        try { localStorage.setItem(installedKey,current); } catch {}
+      }
+      render(saved);
+    } catch (e) {
+      const stopped = signal.aborted || e?.code === 'cancelled';
+      if (auto) label('Update offline');
+      if (view) {
+        view.status.textContent = stopped ? 'Download paused' : 'Download incomplete';
+        view.hint.textContent = stopped ? 'Resume when you’re ready. Finished files will be reused.' : e.message;
+        view.bar.hidden = true;
+        view.size.textContent = '';
+        view.action.textContent = stopped ? 'Resume download' : 'Try again';
+        view.action.disabled = false;
+      }
+    } finally {
+      job = null;
+      // Wi-Fi can return before a previous request has finished cancelling.
+      if (auto && signal.aborted && !paused && allowed()) setTimeout(automatic, 0);
+    }
+  }
+  async function automatic() {
+    if (!allowed()) {
+      if (job?.auto) job.controller.abort();
+      return;
+    }
+    if (checking || job || paused || document.hidden) return;
+    checking = true;
+    try {
+      // Fresh players and partially downloaded first installs stay manual.
+      let previouslyInstalled = false;
+      try { previouslyInstalled = !!localStorage.getItem(installedKey); } catch {}
+      if (previouslyInstalled || await caches.match('pack-active.json',{cacheName:'pocketrealms-pack-meta'})) {
+        lastCheck = performance.now();
+        await run(true, previouslyInstalled);
+      }
+    } catch { /* Offline storage may be unavailable. Local play is independent. */ }
+    finally { checking = false; }
+  }
   try {
     const installed = localStorage.getItem(installedKey);
-    if (shortcut && installed && installed !== current) shortcut.textContent = 'Update offline';
+    if (installed && installed !== current) label('Update offline');
   } catch {}
-  let pack, job, panel;
+  // A change event can also mean a slight variation in connection speed.
+  let eligible = allowed();
+  function networkChanged() {
+    view?.network();
+    const ok = allowed();
+    if (ok === eligible) return;
+    eligible = ok;
+    automatic();
+  }
+  addEventListener('online', networkChanged);
+  addEventListener('offline', networkChanged);
+  connection?.addEventListener?.('change', networkChanged);
+  // Returning to a Home Screen app may restore a page without a fresh launch.
+  const resume = () => { if (!document.hidden && performance.now() - lastCheck > 60000) automatic(); };
+  document.addEventListener('visibilitychange', resume);
+  addEventListener('pageshow', e => { if (e.persisted) resume(); });
+  automatic();
+
   async function offline() {
-    if (job) return content.replaceChildren(panel);
-    const view = document.createElement('section');
-    panel = view;
-    view.className = 'offlineGame';
-    view.innerHTML = `
+    const panel = document.createElement('section');
+    panel.className = 'offlineGame';
+    panel.innerHTML = `
       <h3 role="status">Checking this device…</h3>
       <p></p>
-      <progress aria-label="Offline download" hidden></progress>
+      <progress aria-label="Offline files" hidden></progress>
       <div></div>
       <button disabled>Download game</button>
-      <p>Download in the browser or Home Screen app you play from. Each can have its own saves.</p>
-      <p>Sign-in, live chat and updates need a connection. Clearing site data removes the download and can erase local saves.</p>`;
-    content.replaceChildren(view);
-    const [status, hint, bar, size, action] = view.children;
-    const mb = bytes => (bytes / 1e6).toFixed(1) + ' MB';
-    function show(s) {
-      const ready = s.offlineReady;
-      const update = s.state === 'update';
-      const partial = s.state === 'partial';
-      if (shortcut) shortcut.textContent = update ? 'Update offline' : partial ? 'Resume download' : 'Play offline';
-      status.textContent = update ? 'Update available' : ready ? 'Ready offline' : partial ? 'Download paused' : 'Take the world with you';
-      hint.textContent = update ? 'Your saved copy is playable while you update.' :
-        ready ? 'You can play all chapters here without a connection. Reopen the game to use the latest download.' :
-        'Save all chapters, voices and music on this device. Use Wi-Fi and keep the game open until the download finishes.';
-      size.textContent = s.totalBytes ? 'Full game · ' + mb(s.totalBytes) : '';
-      action.textContent = update ? 'Download update' : ready ? 'Check and repair' : partial ? 'Resume download' : 'Download game';
-      action.disabled = false;
-      if (s.state === 'unsupported') {
-        status.textContent = 'Storage unavailable';
-        hint.textContent = 'Open the secure game link in a browser that allows offline storage.';
-        action.hidden = true;
-      }
+      <p class="network"></p>
+      <label><span>Automatic updates<small>May use cellular data.</small></span>
+        <input type="checkbox" role="switch"></label>
+      <p>Sign-in and chat need internet. Clearing site data can erase saves.</p>`;
+    content.replaceChildren(panel);
+    const [status, hint, bar, size, action, note, permission] = panel.children;
+    const toggle = permission.querySelector('input');
+    function network() {
+      permission.hidden = !unknown();
+      toggle.checked = settings.offlineAny === true;
+      note.textContent = connection?.saveData ? 'Data Saver has paused automatic updates.' :
+        unknown() ? 'This browser can’t tell Wi-Fi from cellular.' :
+        'Updates run on Wi-Fi when you open the game. Data Saver pauses them.';
     }
+    view = {status, hint, bar, size, action, network};
+    network();
+    toggle.onchange = () => {
+      settings.offlineAny = toggle.checked;
+      networkChanged();
+      if (!persist()) note.textContent = 'This choice applies for this session only.';
+    };
+    action.onclick = () => {
+      if (job) {
+        paused = true;
+        action.disabled = true;
+        job.controller.abort();
+      } else {
+        paused = false;
+        run(false);
+      }
+    };
+    if (job) return progress();
+    const request = ++seq;
     try {
-      pack ??= (await import('./offline-pack.js')).createOfflinePack();
-      show(await pack.status());
+      const s = await (await installer()).status();
+      if (seq === request) render(s);
     } catch {
+      if (seq !== request) return;
       status.textContent = 'Couldn’t check this device';
       hint.textContent = 'Check your connection and allow site storage.';
       action.disabled = false;
       action.textContent = 'Try again';
       action.onclick = offline;
-      return;
     }
-    action.onclick = async () => {
-      if (job) {
-        job.abort();
-        action.disabled = true;
-        return;
-      }
-      job = new AbortController();
-      status.textContent = 'Preparing offline play…';
-      hint.textContent = 'Keep the game open. You can pause and resume here.';
-      action.textContent = 'Pause';
-      bar.hidden = false;
-      bar.removeAttribute('value');
-      let next = 0;
-      try {
-        const saved = await pack.download({signal:job.signal, onProgress(p) {
-          if (!p.totalBytes || performance.now() < next) return;
-          next = performance.now() + 120;
-          status.textContent = p.phase === 'checking' ? 'Checking files…' : 'Saving the game…';
-          bar.max = p.totalBytes;
-          bar.value = p.doneBytes;
-          size.textContent = mb(p.doneBytes) + ' of ' + mb(p.totalBytes);
-        }});
-        if (!saved.offlineReady) throw Error('This browser couldn’t keep the files. Allow site storage and check for free space.');
-        show(saved);
-        try { localStorage.setItem(installedKey,current); } catch {}
-      } catch (e) {
-        const paused = job.signal.aborted || e.code === 'cancelled';
-        status.textContent = paused ? 'Download paused' : 'Download incomplete';
-        hint.textContent = paused ? 'Resume when you’re ready. Existing files will be reused.' : e.message;
-        size.textContent = '';
-        action.textContent = paused ? 'Resume download' : 'Try again';
-      } finally {
-        action.disabled = false;
-        bar.hidden = true;
-        job = null;
-      }
-    };
   }
 
   function release(row, expanded) {
@@ -237,6 +353,7 @@ export function installOptions(settings, version, persist, sound) {
   });
   dialog.addEventListener('close',()=>{
     if (dialog.open) return;
+    view = null;
     content.replaceChildren();
     sound?.('menuBack');
     if (opener?.isConnected && !document.querySelector('dialog[open]')) opener.focus({preventScroll:true});

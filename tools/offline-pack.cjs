@@ -9,13 +9,17 @@ const assert = require('node:assert/strict');
 const engines = require('playwright');
 
 (async () => {
-  const {buildManifest} = await import(pathToFileURL(join(__dirname, 'offline-manifest.mjs')));
+  const {buildManifest, buildMarker} = await import(pathToFileURL(join(__dirname, 'offline-manifest.mjs')));
   const root = mkdtempSync(join(tmpdir(), 'pack-'));
   const put = (path, body) => {
     mkdirSync(dirname(join(root, path)), {recursive:true});
     writeFileSync(join(root, path), body);
   };
-  const publish = () => put('offline-files.json', buildManifest(root));
+  const publish = () => {
+    const manifest = buildManifest(root);
+    put('offline-files.json', manifest);
+    put('offline-version.json', buildMarker(manifest));
+  };
   for (const path of ['sw.js', 'js/offline-pack.js']) put(path, readFileSync(join(__dirname, '..', path)));
   put('index.html', '<!doctype html><title>Home</title>');
   put('play.html', '<!doctype html><title>Play</title><link rel="stylesheet" href="css/game.css">');
@@ -27,12 +31,13 @@ const engines = require('playwright');
   publish();
 
   const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json'};
-  const net = {offline:false, broken:'', wrong:'', slow:'', seen:[]};
+  const net = {offline:false, broken:'', wrong:'', slow:'', seen:[], meta:[]};
   const server = createServer((req, res) => {
     if (net.offline) return req.socket.destroy();
     const url = new URL(req.url, 'http://x');
     let path = url.pathname.replace('/pocket-realms/', '') || 'index.html';
     if (url.searchParams.has('pack')) net.seen.push(path);
+    if (/^offline-(files|version)\.json$/.test(path)) net.meta.push(path);
     if (path === net.broken) { res.writeHead(503); return res.end(); }
     let body;
     try { body = readFileSync(join(root, path)); }
@@ -56,7 +61,7 @@ const engines = require('playwright');
       if (options?.cancel) setTimeout(() => controller.abort(), options.cancel);
       try {
         const status = name === 'status' ? await pack.status()
-          : await pack.download({signal:controller.signal, onProgress:p => progress.push(p)});
+          : await pack[name]({signal:controller.signal, onProgress:p => progress.push(p)});
         return {...status, progress};
       } catch (error) { return {error:error.code, file:error.file}; }
     }, [name, options]);
@@ -218,6 +223,181 @@ const engines = require('playwright');
     saved = await stored();
     assert.equal(Object.keys(saved).filter(n => /^pocketrealms-pack-(?!meta)/.test(n)).length, 2, 'older copies pile up');
     console.log('eviction, cancel and quota passed');
+
+    // Automatic updates of an installed copy, in a clean profile.
+    const fresh = await browser.newContext();
+    page = await fresh.newPage();
+    Object.assign(net, {offline:false, broken:'', wrong:'', slow:''});
+    await page.goto(base + 'index.html');
+    const update = async options => {
+      net.seen = [];
+      net.meta = [];
+      const result = await call('update', options);
+      return {...result, meta:net.meta, seen:net.seen.filter(p => p !== 'js/offline-pack.js')};
+    };
+    const MARKER = 'offline-version.json', LIST = 'offline-files.json';
+    const release = changes => {
+      for (const [path, body] of Object.entries(changes)) put(path, body);
+      publish();
+    };
+    const assets = async () => ((await stored())['pocketrealms-assets-v1'] || []).sort();
+    const packs = async () => Object.keys(await stored()).filter(n => /^pocketrealms-pack-(?!meta)/.test(n));
+
+    let result = await update();
+    assert.deepEqual([result.result, result.seen, result.meta], ['none', [], []]);
+    assert.deepEqual(await packs(), []);
+    release({'sounds/gone.mp3':'retired later'});
+    net.broken = 'sounds/step0.mp3';
+    assert.equal((await call('download')).error, 'server');
+    net.broken = '';
+    result = await update();
+    assert.deepEqual([result.result, result.seen], ['none', []], 'an unfinished first download is not installed');
+    assert.equal((await call('download')).state, 'ready');
+    result = await update();
+    assert.deepEqual([result.result, result.state, result.seen, result.progress], ['current', 'ready', [MARKER], []]);
+    assert.deepEqual(result.meta, [MARKER]);
+    console.log('no-op and current passed');
+
+    // One changed file. Unchanged large files are neither fetched nor read back.
+    release({'sounds/voice/cast/leo.mp3':'voice-three'});
+    await page.evaluate(() => {
+      window.read = [];
+      window.realMatch = Cache.prototype.match;
+      Cache.prototype.match = function(key, options) {
+        read.push(String(key.url || key));
+        return realMatch.call(this, key, options);
+      };
+    });
+    result = await update();
+    assert.deepEqual([result.result, result.seen], ['updated', [MARKER, LIST, 'sounds/voice/cast/leo.mp3']]);
+    assert.deepEqual([result.progress.at(-1).fetchedFiles, result.progress.at(-1).fetchedBytes], [1, 11]);
+    assert.deepEqual(await page.evaluate(() => {
+      Cache.prototype.match = realMatch;
+      return read.filter(url => /\/(models|sounds\/(step0|gone))/.test(url));
+    }), []);
+    console.log('changed-only update passed');
+
+    // Interrupted, then resumed: the saved list and finished files are not fetched again.
+    release({'models/car.glb':'car-four', 'sounds/voice/cast/leo.mp3':'voice-four'});
+    net.broken = 'sounds/voice/cast/leo.mp3';
+    result = await update();
+    assert.deepEqual([result.error, result.seen.filter(p => p === 'models/car.glb').length], ['server', 1]);
+    await offlineGame('two', 'car-three', 'voice-three');
+    net.offline = false;
+    net.broken = '';
+    await page.goto(base + 'index.html');
+    result = await update();
+    assert.deepEqual([result.result, result.seen], ['updated', [MARKER, 'sounds/voice/cast/leo.mp3']]);
+    console.log('resumed update passed');
+
+    // A new cache key over the same bytes costs no file request and no second copy.
+    const worker = readFileSync(join(root, 'sw.js'), 'utf8');
+    release({'sw.js':worker.replace("'?speech=233'", "'?speech=999'")});
+    result = await update();
+    assert.deepEqual([result.result, result.seen], ['updated', [MARKER, LIST]]);
+    assert.deepEqual((await assets()).filter(p => p.includes('leo')), ['sounds/voice/cast/leo.mp3?speech=999']);
+    console.log('cache key change reused bytes');
+
+    // Removed files stay for one more update, then go.
+    rmSync(join(root, 'sounds/gone.mp3'));
+    release({'js/chapter.js':'export default "five"'});
+    assert.equal((await update()).result, 'updated');
+    assert.ok((await assets()).includes('sounds/gone.mp3'));
+    release({'js/chapter.js':'export default "six"'});
+    assert.equal((await update()).result, 'updated');
+    assert.ok(!(await assets()).includes('sounds/gone.mp3'));
+    console.log('removed files cleared');
+
+    // A partial update superseded by a newer release leaves no bucket or orphan behind.
+    release({'models/extra.glb':'short lived', 'models/car.glb':'car-seven', 'sounds/voice/cast/leo.mp3':'voice-seven'});
+    net.broken = 'sounds/voice/cast/leo.mp3';
+    assert.equal((await update()).error, 'server');
+    net.broken = '';
+    assert.equal((await packs()).length, 3);
+    rmSync(join(root, 'models/extra.glb'));
+    release({'sounds/voice/cast/leo.mp3':'voice-eight'});
+    result = await update();
+    assert.deepEqual([result.result, result.seen], ['updated', [MARKER, LIST, 'sounds/voice/cast/leo.mp3']]);
+    assert.equal((await packs()).length, 2);
+    assert.ok(!(await assets()).some(p => p.includes('extra')));
+    console.log('abandoned update reclaimed');
+
+    // Eviction is repaired from the saved list.
+    await page.evaluate(async () => {
+      await (await caches.open('pocketrealms-assets-v1')).delete('models/car.glb', {ignoreSearch:true});
+    });
+    result = await update();
+    assert.deepEqual([result.result, result.seen], ['updated', [MARKER, 'models/car.glb']]);
+    // Evicted code is repaired too, although the marker has not moved.
+    await page.evaluate(async () => {
+      for (const name of await caches.keys()) if (name.startsWith('pocketrealms-pack-'))
+        await (await caches.open(name)).delete('css/game.css');
+    });
+    result = await update();
+    assert.deepEqual([result.result, result.offlineReady, result.meta], ['updated', true, [MARKER]]);
+
+    release({'models/car.glb':'car-nine'});
+    net.slow = 'models/car.glb';
+    const began = Date.now();
+    assert.equal((await update({cancel:500})).error, 'cancelled');
+    assert.ok(Date.now() - began < 2000, 'abort was slow');
+    assert.equal((await call('status')).offlineReady, true);
+    net.slow = '';
+    await page.evaluate(() => {
+      window.realPut = Cache.prototype.put;
+      Cache.prototype.put = async function(key, value) {
+        if (String(key).includes('car.glb')) throw new DOMException('full', 'QuotaExceededError');
+        return realPut.call(this, key, value);
+      };
+    });
+    assert.equal((await update()).error, 'quota');
+    assert.equal((await call('status')).offlineReady, true);
+    await page.evaluate(() => { Cache.prototype.put = realPut; });
+
+    // Another tab holding the lock, then the player taking over an automatic update.
+    await page.evaluate(() => new Promise(held => navigator.locks.request('pocketrealms-pack',
+      () => new Promise(release => { window.unlock = release; held(); }))));
+    result = await update();
+    assert.deepEqual([result.result, result.seen], ['busy', []]);
+    await page.evaluate(() => unlock());
+    net.slow = 'models/car.glb';
+    assert.deepEqual(await page.evaluate(async () => {
+      const automatic = new AbortController();
+      const first = pack.update({signal:automatic.signal}), manual = pack.download();
+      const during = (await pack.update()).result;
+      automatic.abort();
+      return [during, (await manual).state, (await first).result];
+    }), ['busy', 'ready', 'updated']);
+    net.slow = '';
+    console.log('repair, abort, quota and locks passed');
+
+    // An offline tab keeps its copy through later releases; the second update waits for it.
+    const long = await browser.newContext();
+    page = await long.newPage();
+    await page.goto(base + 'index.html');
+    release({'js/chapter.js':'export default "A"', 'sounds/old.mp3':'kept for A'});
+    assert.equal((await call('download')).state, 'ready');
+    const tab = await long.newPage();
+    net.offline = true;
+    await tab.goto(base + 'play.html');
+    net.offline = false;
+    rmSync(join(root, 'sounds/old.mp3'));
+    release({'js/chapter.js':'export default "B"'});
+    assert.equal((await update()).result, 'updated');
+    release({'js/chapter.js':'export default "C"'});
+    result = await update();
+    assert.deepEqual([result.result, result.deferred, result.offlineReady, result.meta],
+      ['busy', true, true, [MARKER, LIST]]);
+    result = await update();
+    assert.deepEqual([result.deferred, result.meta], [true, [MARKER]]);
+    net.offline = true;
+    assert.equal(await tab.evaluate(async () => (await import('./js/chapter.js')).default), 'A');
+    assert.equal(await tab.evaluate(async () => (await fetch('sounds/old.mp3')).text()), 'kept for A');
+    net.offline = false;
+    await tab.close();
+    result = await update();
+    assert.deepEqual([result.result, result.meta], ['updated', [MARKER]]);
+    console.log('open offline tab deferred the second update');
   } finally {
     await browser.close();
     server.close();

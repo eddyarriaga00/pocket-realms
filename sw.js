@@ -261,5 +261,23 @@ self.addEventListener('fetch', event => {
   else event.respondWith(heavy ? asset(event) : networkFirst(event, own));
 });
 self.addEventListener('message', event => {
-  if (event.data?.type === 'pack-protocol') event.ports[0]?.postMessage({protocol:1});
+  if (event.data?.type === 'pack-protocol') event.ports[0]?.postMessage({protocol:1, verify:true});
+  // Exercise both stores from the worker before the page can close. In
+  // ephemeral WebKit a page-only cache can disappear with its last tab.
+  if (event.data?.type === 'pack-verify') event.waitUntil((async () => {
+    let id = null;
+    try {
+      const pending = await caches.match(new URL('pack-pending.json', self.location.href), {cacheName:PACK_META});
+      const expected = (await pending.json()).id;
+      const files = await caches.match(new URL('pack-files.json', self.location.href),
+        {cacheName:'pocketrealms-pack-' + expected});
+      if ((await files.json()).id === expected) id = expected;
+    } catch { /* Storage unavailable. Leave the old copy active. */ }
+    event.ports[0]?.postMessage({id});
+  })());
+  // Which saved copies open pages are still running from.
+  if (event.data?.type === 'pack-pins') event.waitUntil((async () => {
+    const pages = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+    event.ports[0]?.postMessage({buckets:await Promise.all(pages.map(page => pinOf(page.id)))});
+  })());
 });
