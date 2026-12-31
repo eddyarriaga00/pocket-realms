@@ -35,7 +35,7 @@ import {streamOutlands} from './outlands.js';
 import {approach,surveyCaves} from '../eclipse/cave-map.js';
 import {caveView,quartz} from './cave-view.js';
 import {caveRock} from './cave-rock.js';
-import {CameraClearance,TRUNK_SLACK as SLACK} from './camera-clearance.js';
+import {CameraClearance,CameraHandoff,TRUNK_SLACK as SLACK} from './camera-clearance.js';
 import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers,trailX} from '../eclipse/forest.js';
 import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
@@ -1214,6 +1214,8 @@ export async function createR3D(G) {
   }
   // the small things: loose stones, ferns, reeds, mushrooms, and (from the kit) flowers and broad-leaved plants
   const clearance=new CameraClearance();
+  const handoff=new CameraHandoff(),passage=new CameraClearance();
+  const stillness=matchMedia('(prefers-reduced-motion: reduce)');
   const obstacleHeight={cottage:5.6,college:12,arlen:7,infirmary:7,beacon:2.6,post:1.7,
     still:1.45,spring:1.56,resin:1.65,chimes:2.1,loom:1.65,oath:1.95};
   const ruinHeight=[1.5,1.2,.8,.6,.95,.5];
@@ -8287,6 +8289,7 @@ export async function createR3D(G) {
   const stCam = { id: 0, pos: new T.Vector3() }, stLook = new T.Vector3(); const bcLook = new T.Vector3();
   // cutscene shots: where the lens goes for a named camera move between two actors (positions in px, h = how big they are)
   const cutPos = new T.Vector3(), cutLook = new T.Vector3(); let cutShot = null, cutBase = 0, pageK = -1, pageT = 0;
+  const handLook=new T.Vector3();
   const OCC = { tree: 0.55, lamppost: 0.3, tlight: 0.3, pillar: 0.45, block: 0.55, stall: 0.9, rock: 0.5, furn: 0.6, shrine: 0.8, well: 0.6, gate: 0.6, car: 1.5 }; let occ = [], cutSide = 1;
   function occAt(f0) { // how far along look→lens (0..1) the first pole, tree or wall stands in the way; 1 if the view is clear
     const lx = cutLook.x, lz = cutLook.z, vx = cutPos.x - lx, vz = cutPos.z - lz, L2 = vx * vx + vz * vz || 1; let best = 1;
@@ -8502,7 +8505,7 @@ export async function createR3D(G) {
 
   let restCover;
   function render() {
-    if(insertFrame(G.gentle))return;
+    if(insertFrame(G.gentle)){handoff.reset();return}
     if(compiling)return;
     // First-frame foliage, actors and lights are expensive on a cold WebKit
     // profile. Link that view on the next guarded frame without rebuilding it.
@@ -8728,6 +8731,7 @@ export async function createR3D(G) {
     // Clear queued swipes too, so a flick cannot spin through the facade.
     const space=interior?.key ?? (home?'property':shop?'mart':null);
     const transfer=space!==followSpace;
+    let cameraCut=transfer;
     const leavingWindow=!space&&G.leavingWindow;
     const walked=transfer&&G.doorCross!==doorSeen;
     doorSeen=G.doorCross;
@@ -8769,6 +8773,7 @@ export async function createR3D(G) {
     // the terrain follower or uneven frame times make a stationary lens bob.
     // College wings reuse the same coordinates as the hall.
     if (first || transfer&&!(walked&&cottageFloor!==null) || Math.hypot(px - followX, pzT - followZ) > 12) {
+      cameraCut=true;
       // A room transfer cuts the follow target. Release the old shot on
       // the same frame or the indoor lens looks back across the world.
       storyK=0;storyShot=null;storyId='';storyOff=0;
@@ -8931,6 +8936,7 @@ export async function createR3D(G) {
     }
     if((storyShot?.springReturn||storyShot?.action==='ferry'||storyShot?.action==='morningTea'||storyShot?.action==='firstMeal'||storyShot?.action==='admission'||storyShot?.action==='supper'||storyShot?.action==='winterCare'||storyShot?.action==='arrival'||storyShot?.action==='cart'||storyShot?.action==='crossing'||storyShot?.action==='splint'||storyShot?.action==='steady')&&!storyCamera){
       // Cut back from staged positions. A blend from the page or ridge can lose the player.
+      cameraCut=true;
       storyK=0;storyShot=null;storyId='';storyOff=0;
     }
     if(fordProps)fordProps.visible=false;
@@ -9109,39 +9115,38 @@ export async function createR3D(G) {
     // Extend the existing sightline fade up the foreground trunk so it doesn't
     // end in midair over the hero. Keep normal shading for authored shots.
     TREE_VERTICAL.value=slimTrees?.36:1;
-    if(orbit){
-      const lens=camera.position;
-      clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect,slimTrees?SLACK:0);
-      const reach=clearance.range+1, wild=FL===1&&inClearing(chapter);
+    // Everything solid under the arm, or under a camera handoff.
+    const gather=(rig,reach,slim)=>{
+      const wild=FL===1&&inClearing(chapter);
       if(westModel?.visible){
         const {x,y,z}=westModel.position;
-        clearance.box(x-1.54,z,.44,.43,y,2.45);
-        clearance.box(x+1.54,z,.44,.43,y,2.45);
-        clearance.box(x,z,1.85,.47,y+2.3,2);
+        rig.box(x-1.54,z,.44,.43,y,2.45);
+        rig.box(x+1.54,z,.44,.43,y,2.45);
+        rig.box(x,z,1.85,.47,y+2.3,2);
       }
       if(forestGroup.visible){
         const sites=city?wardSites:landmarks;
         for(let i=0;i<sites.length;i++){
           const site=sites[i],name=site[0],x=site[1]+(name==='oath'?2.75:0),z=site[2];
           if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
-          if(name==='font')clearance.well(x,z,hRaw(x,z));
-          else clearance.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
+          if(name==='font')rig.well(x,z,hRaw(x,z));
+          else rig.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
         }
         if(!city&&woodWorld(chapter)&&pz>190&&pz<250){
           for(const p of woodBounds){
             if(p.rail&&chapter.woods?.corvinFled===true)continue;
-            if(Math.abs(px-p.x)<reach+p.w&&Math.abs(pz-p.z)<reach+p.d)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+            if(Math.abs(px-p.x)<reach+p.w&&Math.abs(pz-p.z)<reach+p.d)rig.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
           }
         }
         if(!city&&woodWorld(chapter)&&pz>222&&pz<246){
-          for(const p of hollowBounds)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+          for(const p of hollowBounds)rig.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
         }
         if(!city&&chapter.campaign&&!chapter.done&&pz>235&&pz<266){
           // The thin pasture rails are open above the knee. Pulling the
           // camera against one during a crossing hides both boots.
-          for(const p of meadowFootprints)if(!p.rail)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+          for(const p of meadowFootprints)if(!p.rail)rig.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
         }
-        if(city&&!chapter.away)for(const x of gatePiers)clearance.box(x,211,1.56,1.56,hRaw(x,211),8);
+        if(city&&!chapter.away)for(const x of gatePiers)rig.box(x,211,1.56,1.56,hRaw(x,211),8);
       }
       // The roadside shops use coast geometry even when the Classic city
       // grid is absent. Leave room below the projecting tiled eaves.
@@ -9149,12 +9154,12 @@ export async function createR3D(G) {
         const x=o.x/TS,z=o.y/TS;
         if(Math.abs(x-px)>reach+3.2||Math.abs(z-pz)>reach+2.7||inDoorway(x,z,px,pz))continue;
         const bottom=hRaw(x,z);
-        clearance.box(x,z,2.55,1.63,bottom,2.85);
-        clearance.box(x,z+.25,3.18,2.38,bottom+2.86,1.34);
+        rig.box(x,z,2.55,1.63,bottom,2.85);
+        rig.box(x,z+.25,3.18,2.38,bottom+2.86,1.34);
       }
       if(wild)for(const site of outposts){
         const p=site.stand;
-        if(p&&Math.abs(p.x-px)<reach+2&&Math.abs(p.z-pz)<reach+2)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+        if(p&&Math.abs(p.x-px)<reach+2&&Math.abs(p.z-pz)<reach+2)rig.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
       }
       if(wild)for(const cell of cameraDistricts){
         if(Math.abs(cell.x-px)>reach+11||Math.abs(cell.z-pz)>reach+11)continue;
@@ -9163,9 +9168,9 @@ export async function createR3D(G) {
           if(inDoorway(x,z,px,pz))continue;
           for(let i=0;i<walls.length;i++){
             const wall=walls[i];
-            clearance.box(x+wall[0],z+wall[1],wall[2],wall[3],base,site.ruin?ruinHeight[i]:3.85);
+            rig.box(x+wall[0],z+wall[1],wall[2],wall[3],base,site.ruin?ruinHeight[i]:3.85);
           }
-          if(!site.ruin)clearance.box(x,z,2.55,2.33,base+2.46,1.45);
+          if(!site.ruin)rig.box(x,z,2.55,2.33,base+2.46,1.45);
         }
       }
       // Only visit cells under the arm. Ignore harvested and replaced props.
@@ -9174,23 +9179,23 @@ export async function createR3D(G) {
       // Sweep to the full tested endpoint, including room for the lens behind
       // a trunk. Grid entries live in their centre cell. The widest is a .64
       // wall half-tile (rocks are at most 9/16 and trunks .145).
-      const margin=slimTrees?.64+clearance.pad:1.6;
-      const endX=tgt.x+clearance.dx,endZ=tgt.z+clearance.dz;
-      const x0=Math.max(0,Math.floor(Math.min(tgt.x,endX)-margin)),x1=Math.min(N-1,Math.ceil(Math.max(tgt.x,endX)+margin));
-      const z0=Math.max(0,Math.floor(Math.min(tgt.z,endZ)-margin)),z1=Math.min(N-1,Math.ceil(Math.max(tgt.z,endZ)+margin));
+      const margin=slim?.64+rig.pad:1.6;
+      const endX=rig.x+rig.dx,endZ=rig.z+rig.dz;
+      const x0=Math.max(0,Math.floor(Math.min(rig.x,endX)-margin)),x1=Math.min(N-1,Math.ceil(Math.max(rig.x,endX)+margin));
+      const z0=Math.max(0,Math.floor(Math.min(rig.z,endZ)-margin)),z1=Math.min(N-1,Math.ceil(Math.max(rig.z,endZ)+margin));
       for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
         const id=j*N+i,wall=blocks&&blocks[id];
         if(wall&&!(lot&&i>=lot[0]&&i<lot[0]+lot[2]&&j>=lot[1]&&j<lot[1]+lot[3]))
-          clearance.box(i+.5,j+.5,.64,.64,hRaw(i+.5,j+.5),wall);
+          rig.box(i+.5,j+.5,.64,.64,hRaw(i+.5,j+.5),wall);
         const objects=world.grid[id];
         for(let n=0;n<objects.length;n++){
           const o=objects[n],tree=o.type==='tree';
           if((!tree&&o.type!=='rock')||o.gone||o.down||(!city&&woodWorld(chapter)&&(woodClutter(o)||hollowClutter(o)))||(!city&&chapter?.campaign&&!chapter.done&&meadowClutter(o))||city&&wardClutter(o)||wild&&(clearingClutter(o)||outlandClutter(o)))continue;
           const x=o.x/TS,z=o.y/TS,r=tree?.145:Math.max(.25,o.r/TS||0);
           // Reject cells beside a diagonal sweep before sampling the terrain.
-          if(slimTrees&&clearance.misses(x,z,r))continue;
-          if(tree&&slimTrees)clearance.trunk(x,z,hRaw(x,z));
-          else clearance.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
+          if(slim&&rig.misses(x,z,r))continue;
+          if(tree&&slim)rig.trunk(x,z,hRaw(x,z));
+          else rig.box(x,z,r,r,hRaw(x,z),tree?2.9:r*2);
         }
       }
       // Generated village buildings can extend well beyond their grid cell.
@@ -9202,18 +9207,23 @@ export async function createR3D(G) {
           const x=o.x/TS,z=o.y/TS;
           if(Math.abs(x-px)<reach+1&&Math.abs(z-pz)<reach+1){
             const ns=Math.abs(m.rotation.y)>1;
-            clearance.box(x,z,ns?.115:.51,ns?.51:.115,hRaw(x,z),o.type==='wall'?1.72:.91);
+            rig.box(x,z,ns?.115:.51,ns?.51:.115,hRaw(x,z),o.type==='wall'?1.72:.91);
           }
         }else if((o.type==='house'||o.kiln&&o.type==='bldg')&&o.rect&&!blocks){
           const [i,j,w,d]=o.rect,x=i+w*.5,z=j+d*.5;
           if(Math.abs(x-px)<reach+w*.5&&Math.abs(z-pz)<reach+d*.5)
-            clearance.box(x,z,w*.5,d*.5,hRaw(x,z),4.2);
+            rig.box(x,z,w*.5,d*.5,hRaw(x,z),4.2);
         }else if(o.type==='stall'||o.type==='furn'&&o.kind==='vend'){
           const x=o.x/TS,z=o.y/TS,stall=o.type==='stall';
           if(Math.abs(x-px)<reach+1&&Math.abs(z-pz)<reach+1)
-            clearance.box(x,z,stall?1:.35,stall?.78:.35,hRaw(x,z),stall?2.2:1.8);
+            rig.box(x,z,stall?1:.35,stall?.78:.35,hRaw(x,z),stall?2.2:1.8);
         }
       }
+    };
+    if(orbit){
+      const lens=camera.position;
+      clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect,slimTrees?SLACK:0);
+      gather(clearance,clearance.range+1,slimTrees);
       clearance.apply(lens,dt);
     }else if(!roomOrbit)clearance.reset();
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
@@ -9509,6 +9519,50 @@ export async function createR3D(G) {
     if(rest)look=restCamera(camera,talkAim,rest,restFloor,G.gentle);
     if(G.sleep||sleeper.k)look=sleepCamera(sleeper,camera,look,G.sleep,dt,building?{x0:building.x+.4,x1:building.x+(shop?11.6:13.6),z0:building.y+.5,z1:building.y+19}:null);
     if(sleeper.k)tgt.lerp(sleeper.shot.look,sleeper.k);
+    // Authored cuts stay cuts. Only a short, clear change of owner travels.
+    const walking=storyCamera?.id==='walk'||storyCamera?.id==='seq';
+    const [shotKind,shotKey]=registerView?['register','']:G.cut&&cutRequest?['cut',cutRequest.id]
+      :rest?['rest','']:inspect?['inspect',inspect]:G.watchman?['watch',G.watchman]
+      :cutRequest?['page',cutRequest.id]:bc?['burst','']:air?['stunt','']
+      :storyCamera?.walkIn?['approach',storyCamera.id]
+      :storyCamera&&!walking?['story',storyCamera.id??storyCamera.action+'/'+(storyCamera.page??storyCamera.post??'')]
+      :G.cine?['talk','']:['play',''];
+    const framing=()=>({x:camera.position.x,y:camera.position.y,z:camera.position.z,lx:look.x,ly:look.y,lz:look.z,
+      fov:camera.getEffectiveFOV(),aspect:camera.aspect});
+    const wanted=framing(),drawn=handoff.apply(wanted,shotKind,shotKey,cam.drag||cam.pinch||cam.tid!=null?dt*3:dt,{
+      cut:cameraCut||show||G.gentle||stillness.matches||G.studio||!!api.dbgCam||[shotKind,handoff.kind].some(k=>k==='register'||k==='rest'||k==='stunt')||
+        shotKind==='story'&&handoff.kind!=='story'&&handoff.kind!=='approach'&&!!storyCamera.snap,
+      hold:document.body.classList.contains('menu-open'),
+      safe:(from,to)=>{
+        const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z,span=dx*dx+dy*dy+dz*dz;
+        // Never travel through the hero's or the speaker's head.
+        for(const who of [P,G.cine]){
+          if(!who)continue;
+          const x=who.x/TS,y=gy(who.x,who.y)+1.4*PS,z=who.y/TS;
+          const k=clamp(((x-from.x)*dx+(y-from.y)*dy+(z-from.z)*dz)/(span||1));
+          if(k>.05&&k<.95&&Math.hypot(from.x+dx*k-x,from.y+dy*k-y,from.z+dz*k-z)<.4)return false;
+        }
+        if(!ind)for(let i=1;i<12;i++){
+          const k=i/12;
+          if(from.y+dy*k<Math.max(hRaw(from.x+dx*k,from.z+dz*k),WL)+.25)return false;
+        }
+        for(const [a,b] of [[from,to],[to,from]]){
+          passage.begin(a,b,camera.near,camera.fov,camera.aspect);
+          if(!ind)gather(passage,passage.range+1,false);
+          else if(interior)for(const [kind,x,z,w,d] of interior.L.pieces){
+            if(kind==='shelf'||kind==='locker'||kind==='fridge')
+              passage.box(interior.x+x,interior.y+z,w/2,d/2,roomY(interior),kind==='shelf'?2:1.9);
+          }
+          if(passage.limit<1)return false;
+        }
+        return true;
+      }});
+    if(drawn!==wanted){
+      camera.position.set(drawn.x,drawn.y,drawn.z);
+      look=handLook.set(drawn.lx,drawn.ly,drawn.lz);
+      camera.fov=Math.atan(Math.tan(drawn.fov*Math.PI/360)*camera.zoom)*360/Math.PI;
+      camera.updateProjectionMatrix();
+    }
     caverns?.update(camera.position,tgt,api.inCave?(P.y/TS|0)*N+(P.x/TS|0):-1,dt);
     if(wayhut?.root.visible)wayhut.cut(camera.position,P.x/TS,P.y/TS);
     camera.lookAt(look); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
@@ -9528,6 +9582,7 @@ export async function createR3D(G) {
     }else if(mealFit){
       mealFit=null;releaseFirstMeal(camera);
     }
+    handoff.rendered({...framing(),lx:look.x,ly:look.y,lz:look.z});
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
     const outdoorFill=storyCamera?.action==='keepsakeChoice'?1.92:

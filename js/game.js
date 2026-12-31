@@ -14,6 +14,7 @@ import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
+import {meeting,approach,advanceMeeting,walkInShot} from './eclipse/walk-in.js';
 import {makeStaging,headingFor,validView} from './eclipse/staging.js';
 import {DEEDS,graveState,atLintel,deedPose,inviteWalk,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
 import {jarMark,jarLine,jarStep,jarPrompt,cricketClearing,freedLanding} from './eclipse/cricket-jar.js';
@@ -15957,6 +15958,13 @@ function childEnter(resuming = false, atLandmark = false){
   { const was=CH.el, near=was&&b.elias&&!b.at&&CH.elAge===b.age&&Math.hypot(was.x-b.elias[0],was.y-b.elias[1])<14;
     CH.el=b.elias?(near?was:{x:b.elias[0],y:b.elias[1]}):null;CH.elVia=near?{x:b.elias[0],y:b.elias[1]}:null;CH.elAge=b.age;CH.elV=near?CH.elV||0:0;
     CH.elTo=b.eliasTo?{x:b.eliasTo[0],y:b.eliasTo[1]}:null; CH.sat=0; CH.stepWalk=null; CH.elSit=0; CH.wait=0; CH.barkT=6; if(CH.dark){CH.dark=0;lanternDark(0)} if(P.sit&&P.sit.step)P.sit=null; }
+  // A follower's initial mark belongs to the start of the walk. A save
+  // near the far end must bring him back on the same side of the child.
+  if(resuming&&earlyTrail(f)&&CH.el&&(b.eastBank||b.leadHome)&&
+      Math.hypot(P.x/T-CH.el.x,P.y/T-CH.el.y)>4){
+    CH.el={x:P.x/T+(b.leadHome?1.3:-1.3),y:P.y/T+(b.leadHome?.45:-.9)};
+    CH.elVia=null;CH.elV=0;
+  }
   if(b.lantern&&b.eliasTo){
     // Never inherit the mounted escort's last position or walk back to
     // the rail after a reload. Face the guide once, then leave orbit free.
@@ -16424,6 +16432,26 @@ function childUse(handsDone){
     else open();
     return;
   }
+  if(earlyTrail(f)&&CH.el&&!SET.reduceMotion&&!SET.calm&&!P.riding&&(b.key==='lamp'||b.eastBank||b.leadHome)){
+    const mark=meeting(b,b.key==='lamp'?lacePlace():null);
+    if(mark){
+      const walk=approach(mark,P.x/T,P.y/T,P.angle,CH.el);
+      cottageWalk({to:[mark.x,mark.y]},c,()=>childConversation(b,c));
+      walk.beat=c.beat;
+      CH.cottageWalk.approach=walk;
+      // A reverse angle cannot track through the two actors. Close the
+      // picture on the old side and reopen on the first moving step.
+      const lens=r3?.camera?.matrixWorld.elements;
+      if(lens&&Math.cos(Math.atan2(lens[8],lens[10])-walkInShot(walk,innerWidth>gameHeight).yaw)<.42){
+        walk.shade=document.createElement('div');
+        walk.shade.className='turnShade';
+        document.body.append(walk.shade);
+        walk.turn=-.14;
+      }
+      document.body.classList.add('storyApproach');
+      return;
+    }
+  }
   childConversation(b,c);
 }
 // A repair counts once his hands have done it. He steps up to the fixture
@@ -16652,6 +16680,33 @@ function cottagePlace(w){
   P.y=(w.y+w.dy*u)*T;
 }
 function cottageStep(w,dt){
+  if(w.approach){
+    const a=w.approach;
+    const valid=P.stats.lostForest?.child===w.c&&w.c.beat===a.beat&&childActive()&&CH.el&&!P.dead;
+    if(valid){
+      if(a.shade){
+        const entering=a.turn<0;
+        a.turn+=Math.min(.04,dt);
+        if(entering&&a.turn>=0)a.turn=0;
+        const u=clamp(a.turn<0?1+a.turn/.14:1-a.turn/.23,0,1);
+        a.shade.style.opacity=u*u*(3-2*u);
+        if(entering)return;
+        if(a.turn>=.23){a.shade.remove();a.shade=null}
+      }
+      const done=advanceMeeting(a,dt);
+      P.x=a.child.x*T;P.y=a.child.y*T;
+      P.moving=a.moving;faceStep(a.angle);
+      CH.el.x=a.keeper.x;CH.el.y=a.keeper.y;
+      if(a.foot>.52){a.foot-=.52;sfx('step')}
+      if(!done)return;
+    }
+    P.moving=false;releaseControls();
+    CH.cottageWalk=null;
+    a.shade?.remove();
+    document.body.classList.remove('cottageWalk','storyApproach');
+    if(valid)w.done();
+    return;
+  }
   const [kx,ky]=readKeys();
   const stick=clamp((kx+input.x)*(w.sill ? .45 : -.55)-(ky+input.y),-1,1);
   const pace=w.auto?1:Math.abs(stick)>.08?stick:0;
@@ -16697,7 +16752,10 @@ function childConversation(b,c,part=''){
   if(!part&&b.snd&&b.mid!=='mark')sfx(b.snd);
   if(CH.par&&CH.par[0]){const q=CH.par[0];P.angle=Math.atan2(q.y*T-P.y,q.x*T-P.x);P.face=faceAngle(P.angle);P.moving=false}
   const fin=b.inside?()=>{if(!CH.in){childNext();return}paused=true;storyFade('',()=>{childIndoors(false);paused=overlayOpen();resetTiming();childNext()})}:childNext; /* supper over: back out to the step */
-  if(b.key==='lamp')stageLace();
+  if(b.key==='lamp'){
+    stageLace();
+    if(CH.lace&&!part)CH.lace.walkedIn=true;
+  }
   if(b.mare&&CH.el){
     // If the child beat Elias to the rail, or loaded the conversation
     // directly, his walking start would block the camera beside Kasumi.
@@ -16710,18 +16768,15 @@ function childConversation(b,c,part=''){
   const bank=b.eastBank&&earlyTrail(P.stats.lostForest);
   // The flat line above the water runs north to south. Across the slope
   // the uphill foot would be at knee height during the whole lesson.
-  if(bank)forestPlace(471.75*T,208.7*T);
   const welcome=b.leadHome&&earlyTrail(P.stats.lostForest);
-  if(welcome){
-    // Use the same side of the latch on a cold return as on arrival.
-    forestPlace((b.to[0]-.53)*T,(b.to[1]+.15)*T);
-  }
+  const mark=(bank||welcome)&&meeting(b);
+  if(mark)forestPlace(mark.x*T,mark.y*T);
   if(b.eastBank||b.leadHome){
     P.moving=false;P.vx=P.vy=0;
-    P.angle=bank?Math.PI/2:b.eastBank?0:welcome?.08:-Math.PI/2;P.face=faceAngle(P.angle);
+    P.angle=mark?mark.face:b.eastBank?0:-Math.PI/2;P.face=faceAngle(P.angle);
     if(CH.el){
-      CH.el.x=P.x/T+(bank?0:b.eastBank?-.25:1.25);
-      CH.el.y=P.y/T+(bank?.47:b.eastBank?-1.25:.18);
+      CH.el.x=mark?mark.ex:P.x/T+(b.eastBank?-.25:1.25);
+      CH.el.y=mark?mark.ey:P.y/T+(b.eastBank?-1.25:.18);
       CH.elV=0;CH.elVia=null;
     }
     sfx(b.eastBank?'brook':'rustle');
@@ -18675,6 +18730,7 @@ const G3 = {
     if(!started)return null;
     if(globalThis.__camOverride)return globalThis.__camOverride; /* test hook: a fixed shot for screenshots */
     if(STUDIO)return STUDIO.cam||null;
+    if(CH.cottageWalk?.approach&&!(CH.cottageWalk.approach.turn<0))return walkInShot(CH.cottageWalk.approach,innerWidth>gameHeight);
     if(childActive()&&CH.work){
       // Side on, so the hands and what they touch share the frame.
       const h=CH.work,[x,y]=h.spot.stand,[u,v,z]=h.spot.at,wide=innerWidth>gameHeight;

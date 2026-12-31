@@ -3751,3 +3751,21 @@ body #subs .line.waiting.waiting{display:none}
 #options .offlineGame label[hidden] {display:none}
 #options .offlineGame label {border-top:1px solid #debc8544;font-size:.94em}
 #options .offlineGame label small {margin-top:3px}
+
+/* Let the picture close in as the actors find their marks. The first
+   spoken page takes over both mattes without delaying its audio. */
+body.storyApproach #hud,body.storyApproach #ui{
+  opacity:0!important;pointer-events:none!important;transition:opacity .18s ease-out;
+}
+body.storyApproach::before,body.storyApproach::after{
+  content:"";position:fixed;inset:0 0 auto;height:calc(var(--st,0px) + 7vh);
+  z-index:53;pointer-events:none;background:#050508;transform-origin:top;
+  animation:approachMatte .42s cubic-bezier(.25,.65,.25,1) both;
+}
+body.storyApproach::after{inset:auto 0 0;transform-origin:bottom;height:calc(var(--sb,0px) + 7vh)}
+@keyframes approachMatte{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){
+  body.storyApproach::before,body.storyApproach::after{animation:none}
+}
+
+.turnShade{position:fixed;inset:0;z-index:54;opacity:0;background:#050508;pointer-events:none}

@@ -105,8 +105,12 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
   const x=mix(s.post.x,s.elias.x,walk),z=mix(s.post.y,s.elias.y,walk)+(s.step>0?0:.02);
   const face=B['DEF-head'].getWorldPosition(touch);
   at.copy(knot).lerp(face,listen);
+  // Continue from his walking grip. Turn to the glass and lift the
+  // handle first, then let the wiping hand meet it. A reload is posed.
+  const arriving=!s.step&&s.walkedIn&&!gentle;
+  const raise=arriving?ease(s.time,0,.54):1;
   const elias=play(keeperActor,x,z,mix(.58,east,walk),{height:keeperActor.height,
-    still:walk===0||walk===1,snap:40,kneel,
+    still:walk===0||walk===1,snap:arriving?7:40,kneel,
     look:s.step===0?at.set(s.post.x+.16,floor+.77,s.post.y+.25):at});
   const keeper=elias.ch,K=keeper.bones;
   if(kneel){
@@ -123,11 +127,11 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
   // The post is much too tall to touch. He cleans the lantern he carries.
   const wipe=1-ease(p,.03,.58);
   if(wipe){
-    const phase=gentle?1:ease(s.wipeTime||0,.1,1.8);
+    const phase=gentle?1:ease(s.wipeTime||0,arriving?.75:.1,arriving?2.35:1.8);
     at.set(s.post.x+.215,floor+1.01,s.post.y+.25);
-    holdAt(keeper,'L',at,gripL,pole.set(-.1,-.4,-1),wipe,.8);
+    holdAt(keeper,'L',at,gripL,pole.set(-.1,-.4,-1),wipe*raise,.8);
     at.set(s.post.x+.132+.075*phase,floor+.74+.052*Math.sin(phase*Math.PI*2),s.post.y+.34);
-    holdAt(keeper,'R',at,gripR,pole.set(-.5,-.3,.6),wipe,.29);
+    holdAt(keeper,'R',at,gripR,pole.set(-.5,-.3,.6),wipe*(arriving?ease(s.time,.21,.74):1),.29);
   }
 
   // Down with the lantern before the lace; up with it after.

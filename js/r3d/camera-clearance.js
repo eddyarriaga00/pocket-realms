@@ -160,3 +160,55 @@ export function carvingCover(root,hero,ux,uy,uz){
 // One frame of the thinning. A long gap (slow frame, or a post coming back into
 // view) counts as 33ms, so no single frame moves more than 30% of the way.
 export const carvingStep=(value,goal,ms)=>value+(goal-value)*Math.min(33,Math.max(0,ms))*.009;
+
+// Bridges a change of camera owner (controls, talk page, directed shot) from
+// the framing last drawn. Edits inside one sequence stay the cuts they were.
+export class CameraHandoff {
+  constructor(){this.reset()}
+  reset(){this.last=this.from=this.goal=null;this.kind=this.key=''}
+  // A pose is {x,y,z,lx,ly,lz,fov,aspect}. Returns the pose to draw.
+  apply(pose,kind,key,dt,{cut=false,hold=false,safe}={}){
+    const last=this.last,owner=kind!==this.kind,edit=!owner&&key!==this.key;
+    this.kind=kind;this.key=key;
+    if(cut||!last||edit||Math.abs(last.aspect-pose.aspect)>.001)this.from=null;
+    else if(owner){
+      this.from=null;
+      const m=measure(last,pose);
+      // Nothing to bridge, or too far round to travel without a whip.
+      if((m.move>.15||m.turn>.045||m.zoom>1.5)&&m.move<=9&&m.turn<=1.25&&m.zoom<=25&&(!safe||safe(last,pose))){
+        this.from={...last};this.clear={...pose};this.t=0;
+        this.span=.32+.38*Math.max(m.move/9,m.turn/1.25);
+      }
+    }else if(this.from){
+      const m=measure(this.goal,pose); // the destination itself teleported
+      if(m.move>1.5||m.turn>.6)this.from=null;
+      // It can also drift behind something, as when returning at a walk.
+      else if(safe&&measure(this.clear,pose).move>.2){
+        if(safe(this.from,pose))this.clear={...pose};else this.from=null;
+      }
+    }
+    this.goal=this.from?{...pose}:null;
+    if(!this.from)return pose;
+    if(!hold)this.t+=dt;
+    const u=Math.min(1,this.t/this.span);
+    if(u===1){this.from=this.goal=null;return pose}
+    return mix(this.from,pose,u*u*u*(u*(u*6-15)+10));
+  }
+  // Call with what was finally drawn, after any late refit of the lens.
+  rendered(pose){this.last=pose}
+}
+function ray(p){
+  const x=p.lx-p.x,y=p.ly-p.y,z=p.lz-p.z,d=Math.hypot(x,y,z)||1;
+  return [x/d,y/d,z/d,d];
+}
+function measure(a,b){
+  const p=ray(a),q=ray(b);
+  return {move:Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z),zoom:Math.abs(b.fov-a.fov),
+    turn:Math.acos(Math.max(-1,Math.min(1,p[0]*q[0]+p[1]*q[1]+p[2]*q[2])))};
+}
+function mix(a,b,k){
+  const l=(u,v)=>u+(v-u)*k,p=ray(a),q=ray(b),x=l(a.x,b.x),y=l(a.y,b.y),z=l(a.z,b.z);
+  // Turn the aim itself, so a near and a far focus do not skew the pan.
+  const dx=l(p[0],q[0]),dy=l(p[1],q[1]),dz=l(p[2],q[2]),s=l(p[3],q[3])/(Math.hypot(dx,dy,dz)||1);
+  return {x,y,z,lx:x+dx*s,ly:y+dy*s,lz:z+dz*s,fov:l(a.fov,b.fov),aspect:b.aspect};
+}
