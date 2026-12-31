@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {makeStaging,headingFor,validView} from '../js/eclipse/staging.js';
+import {windowImpact,windowRelease} from '../js/eclipse/director.js';
 import {makeStickFollow} from '../js/r3d/touch-look.js';
 
 // The first leg of the path wins over the straight line, however short it is.
@@ -204,14 +205,19 @@ for(const end of ['landed','dead','replaced']){
   const gone=end!=='landed';
   const f={},env={released:0,cancelled:0,P:{stats:{lostForest:f},dead:end==='dead',buf:1,dashBuf:.2,artBufT:.2}};
   const left=new Function('env',`
-    const {P}=env,dt=.1,windowImpact=.47,windowRelease=1.64,sfx=()=>{},buzz=()=>{},burst=()=>{};
+    const {P,windowImpact,windowRelease}=env,dt=.1,sfx=()=>{},buzz=()=>{},burst=()=>{};
     const document={body:{classList:{remove(){}}}},forestGoal=()=>null,renderQuest=()=>{},renderUsePrompt=()=>{};
     const releaseControls=()=>env.released++,cancelStrike=()=>env.cancelled++,defence={cancel(){}};
     ${between('function dropQueuedActions(','function releaseControls()')}
-    let windowLanding={forest:env.replaced?{}:P.stats.lostForest,t:1.6,hit:true},qtCache,useMoreT,holdAtk=true,mouseAtk=true;
-    (()=>{${landing}})();
+    let windowLanding={forest:env.replaced?{}:P.stats.lostForest,t:windowRelease-.15,hit:true},qtCache,useMoreT,holdAtk=true,mouseAtk=true;
+    const frame=()=>{${landing}};
+    frame();
+    if(!P.dead&&!env.replaced){
+      if(!windowLanding||env.cancelled||env.released)throw Error('early release');
+      frame();
+    }
     return {windowLanding,holdAtk,mouseAtk};
-  `)(Object.assign(env,{replaced:end==='replaced'}));
+  `)(Object.assign(env,{windowImpact,windowRelease,replaced:end==='replaced'}));
   assert.equal(left.windowLanding,null);
   assert.equal(env.released,gone?1:0);
   if(!gone){

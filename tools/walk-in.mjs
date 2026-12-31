@@ -53,3 +53,33 @@ for(const replaced of [true,false]){
     P,CH,()=>released++,{body:{classList:{remove(){}}}});
   assert.deepEqual([CH.cottageWalk,P.moving,released,removed],[null,false,1,1]);
 }
+
+// Approach the sword from the old checkpoint and either side of the road.
+// Check every footfall, including the bend around the lip, at mobile rates.
+import {swordLip,swordApproach,shadeRush} from '../js/eclipse/walk-in.js';
+import {springRoute} from '../js/eclipse/spring-walk.js';
+import {forestHit} from '../js/eclipse/forest.js';
+for(const [x,z] of [[441.9,215.7],[441,217],[441.6,217.6]]){
+  const path=springRoute(x,z,(x,z)=>!forestHit(x,z,.25),swordLip);
+  assert.ok(path);
+  for(const fps of [20,30,60,120]){
+    const mark=swordApproach(path),w=approach(mark,x,z,1.32,null);
+    for(let i=0;i<fps*4;i++){
+      const {x:px,y:pz}=w.child;
+      const done=advanceMeeting(w,1/fps);
+      assert.ok(Math.hypot(w.child.x-px,w.child.y-pz)<=1.951/fps);
+      assert.ok(!forestHit(w.child.x,w.child.y,.249));
+      if(done)break;
+    }
+    near(w.child.x,swordLip.x);near(w.child.y,swordLip.z);
+    near(Math.cos(w.angle-mark.face),1);
+    for(const wide of [true,false]){
+      const shot=walkInShot(w,wide),end=wide?mark.wide:mark.shot;
+      near(shot.dist,end.dist);near(shot.yaw,end.yaw);assert.deepEqual(shot.at,end.at);
+    }
+  }
+}
+near(shadeRush(0),1.17);
+assert.ok(shadeRush(.3)<shadeRush(.2)&&shadeRush(.52)<0);
+assert.equal(shadeRush(.64),0);
+console.log('Sword paths, framing and shade recovery passed.');

@@ -4,6 +4,7 @@ import {replyStart,replyGap} from './thread.js';
 import {hallHint,hallStation,fieldStop} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
 import {breachWarning} from './night-carry.js';
+import {walkToSeal,sealMark,sealYaw} from './breach-walk.js';
 // Station coordinates are local to chapterLayout. Zero dwell points take
 // walkers around furniture. Only story memories are serialized.
 const routes={
@@ -51,6 +52,8 @@ export function populate(L,f,lastSeal=false,morning=false){
     if(h.alarm){
       if(h.mem.escape)h.escape=h.mem.escape;
       h.next=1.1;
+      // A resumed vigil is already in place; only the live binding walks there.
+      if(h.mem.thread===3&&h.people[0]?.name==='Elias')Object.assign(h.people[0],{...sealMark,yaw:sealYaw,work:'brace'});
     }
     if(f.step===8){
       h.recovery=true;h.rested=!!f.seen?.rest||f.edition!==1;add('Daniel','latch');h.people[0].seated=true;
@@ -285,13 +288,18 @@ export function tickHouse(L,dt,x,z){
       a.facing=true;a.beat+=dt;continue;
     }
     if(a.seated){a.beat+=dt;continue}
-    if(h.alarm&&h.mem.thread===3)a.work='brace';
+    if(h.alarm&&h.mem.thread===3){
+      if(a.name==='Elias'&&walkToSeal(a,dt,x,z)){
+        a.work=null;a.facing=false;a.beat+=dt;continue;
+      }
+      a.work='brace';
+    }
     if(a.talking&&!(h.departure&&a.name==='Elias')){
       if(h.alarm)a.beat+=dt;
       continue;
     }
     if(h.alarm&&h.mem.thread===3){
-      a.yaw=Math.atan2(6.91-a.x,4.38-a.z);
+      if(a.name!=='Elias')a.yaw=Math.atan2(6.91-a.x,4.38-a.z);
       a.beat+=dt;continue;
     }
     if(a.wait>0){

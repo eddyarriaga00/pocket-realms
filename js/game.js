@@ -14,7 +14,7 @@ import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
 import {currentInsert} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
-import {meeting,approach,advanceMeeting,walkInShot} from './eclipse/walk-in.js';
+import {meeting,approach,advanceMeeting,walkInShot,swordLip,swordApproach,shadeRush} from './eclipse/walk-in.js';
 import {makeStaging,headingFor,validView} from './eclipse/staging.js';
 import {DEEDS,graveState,atLintel,deedPose,inviteWalk,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
 import {jarMark,jarLine,jarStep,jarPrompt,cricketClearing,freedLanding} from './eclipse/cricket-jar.js';
@@ -25,6 +25,7 @@ import {walkable as walkDoor,heading as doorHeading,approaching as nearDoor,atTh
 import {stormEntry,doorRoute,newEntry,yields,stepEntry,threshold,mat} from './eclipse/door-entry.js';
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
+import {newSillWalk,stepSillWalk} from './eclipse/breach-walk.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
 import {createHudLayout} from './hud-layout.js';
 import {watchViewport} from './game-viewport.js';
@@ -4034,7 +4035,7 @@ async function chatWith(name,greeting){
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
 }
 function useMore(first) {
-  if(CH.cottageWalk||first.entry)return [];
+  if(CH.cottageWalk||first.entry||first.sillWalk)return [];
   const out=nearbyActions(first);
   if((first.meadow||first.woods||first.hollow||first.lampId||first.roadStory)&&out.length>=2)return out.slice(0,2);
   if(first.care&&out.length>=2&&out.some(a=>a.woods||a.hollow||a.lampId||a.roadStory))return out.slice(0,2);
@@ -4571,6 +4572,7 @@ const storyTargets={
 };
 function useAction() {
   if(doorEntry)return {k:'Wait…',entry:true};
+  if(sillWalk)return {k:'Wait',sillWalk:true};
   if(CH.cottageWalk)return CH.in&&!CH.cottageWalk.auto?{k:'Walk',sub:CH.cottageWalk.sill?'To window':'To Elias',aisle:true}:{k:'Eat'};
   // The wet plank, fish trap and bridge clues can be inspected on the
   // return walk. Do not offer them underneath the live escape prompt.
@@ -4848,6 +4850,48 @@ function stopAtDoor(){
   P.moving=false;
   P.stance='';P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=0;
 }
+let sillWalk=null;
+function sillWalkTick(dt){
+  const w=sillWalk,f=P.stats.lostForest;
+  if(f!==w.f||f.step!==1||P.dead||!ROOM.escaping||ROOM.view().L.house!==w.house){
+    sillWalk=null;P.moving=false;document.body.classList.remove('breachFarewell');return;
+  }
+  w.house.plantTime=(w.house.plantTime||0)+dt;
+  const s=stepSillWalk(w,P.x/T-w.x,P.y/T-w.z,dt,P.angle);
+  P.x=(w.x+s.x)*T;P.y=(w.z+s.z)*T;P.moving=s.moving;
+  const turn=s.yaw-P.angle;
+  P.angle+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-9*dt,9*dt);
+  P.face=faceAngle(P.angle);
+  if(s.footfall)playerStep();
+  if(s.done){sillWalk=null;P.moving=false;dropQueuedActions();startSill(w.house);renderUsePrompt()}
+}
+function startSill(house){
+  const f=P.stats.lostForest;
+  house.climb=.001;
+  // A completed signal survives an interruption on the sill. The player
+  // still climbs out manually and the outside checkpoint waits for landing.
+  const resolved=typeof f.dawn?.sillReply==='boolean';
+  const replyTime=G3.gentle?1.15:.72,answerTime=G3.gentle?2.65:2.35;
+  if(f.dawn?.sillReply===true)house.replySpan=answerTime;
+  house.farewellTime=house.replySpan??(resolved ? replyTime : 1.9);
+  if(f.dawn?.sillReply===true)chat('Elias','There you are. Now go.','sillCall');
+  if(f.dawn&&!resolved){
+    chat('Elias',sillPrompt(f.dawn),'sillCall');
+    let once=false;
+    sillCue=sceneCue('Knock',()=>{
+      house.knockAt=house.farewellTime;sfx('cord');buzz(12);
+      if(!once){once=true;return 'Again'}
+      f.dawn.sillReply=true;save(true);
+      chat('Elias','There you are. Now go.','sillCall');
+      sfx('answerCord');
+      // Even the last valid knock gets the whole reply.
+      // Carry his current reach into the reply. The new clock starts
+      // on the second knock, so the child's wrist never has negative time.
+      house.reachScale=house.farewellTime/answerTime;
+      house.knockAt=house.farewellTime=house.replySpan=answerTime;
+    },()=>!paused&&!lost&&!document.hidden&&!failures&&house.farewellTime>0);
+  }
+}
 function startDoorEntry(){
   const path=doorRoute(P.x/T,P.y/T,(x,z)=>blocked(x*T,z*T,4));
   if(!path){toast('Step closer to the cottage door.');return}
@@ -5015,7 +5059,7 @@ function openDoorway(){
 function use(a0) {
   // A second Enter tap occupies the same spot as Leave. A deliberate
   // touch on a separate response, such as Freeze, is safe immediately.
-  if(doorEntry||ROOM.inside&&performance.now()<doorTapGuard&&!a0?.job)return;
+  if(sillWalk||doorEntry||ROOM.inside&&performance.now()<doorTapGuard&&!a0?.job)return;
   if(CH.cottageWalk){
     if(!paused&&CH.in&&!CH.cottageWalk.auto){CH.cottageWalk.auto=true;renderUsePrompt()}
     return;
@@ -5220,36 +5264,15 @@ function use(a0) {
     if(a.story===1){
       // Keep the saved checkpoint on the sill until the actual crossing.
       releaseControls();P.moving=false;P.vx=P.vy=0;
-      const house=ROOM.view().L.house;
-      if(house.climb)return;
-      house.climb=.001;
+      const room=ROOM.view(),house=room.L.house;
+      if(house.climb||sillWalk)return;
       renderHearthVoice(null);
       setStance('');
       document.getElementById('siteBanner')?.remove();
-      // A completed signal survives an interruption on the sill. The player
-      // still climbs out manually and the outside checkpoint waits for landing.
-      const resolved=typeof f.dawn?.sillReply==='boolean';
-      const replyTime=G3.gentle?1.15:.72,answerTime=G3.gentle?2.65:2.35;
-      if(f.dawn?.sillReply===true)house.replySpan=answerTime;
-      house.farewellTime=house.replySpan??(resolved ? replyTime : 1.9);
-      if(f.dawn?.sillReply===true)chat('Elias','There you are. Now go.','sillCall');
       document.body.classList.add('breachFarewell');
-      if(f.dawn&&!resolved){
-        chat('Elias',sillPrompt(f.dawn),'sillCall');
-        let once=false;
-        sillCue=sceneCue('Knock',()=>{
-          house.knockAt=house.farewellTime;sfx('cord');buzz(12);
-          if(!once){once=true;return 'Again'}
-          f.dawn.sillReply=true;save(true);
-          chat('Elias','There you are. Now go.','sillCall');
-          sfx('answerCord');
-          // Even the last valid knock gets the whole reply.
-          // Carry his current reach into the reply. The new clock starts
-          // on the second knock, so the child's wrist never has negative time.
-          house.reachScale=house.farewellTime/answerTime;
-          house.knockAt=house.farewellTime=house.replySpan=answerTime;
-        },()=>!paused&&!lost&&!document.hidden&&!failures&&house.farewellTime>0);
-      }
+      // Walk to the knock mark first, so the farewell never pulls the child there.
+      sillWalk={...newSillWalk(P.x/T-room.x,P.y/T-room.y),f,house,x:room.x,z:room.y};
+      renderQuest();
       useMoreT=0;renderUsePrompt();return;
     }
     // Share meal immediately stages the washhouse again. Do not play
@@ -5437,6 +5460,13 @@ function use(a0) {
       if(f.step===6)f.defeated=false;
       if(f.step===13&&f.seen?.safeRoad)f.age=15;
       if(f.step===14)f.cuts=0;
+      // Only Draw can start this approach. Re-enter the normal action after
+      // planting both feet. No new weapon, chapter or save on interruption.
+      if(f.step===2&&f.seen?.farewell&&f.dawn&&earlyTrail(f)&&!G3.gentle&&
+         Math.hypot(P.x/T-swordLip.x,P.y/T-swordLip.z)>.055){
+        const path=springRoute(P.x/T,P.y/T,(x,z)=>!blocked(x*T,z*T,4),swordLip);
+        if(path)return beginApproach(f,swordApproach(path),null,()=>use(a));
+      }
       f.step++;f.line=0;
       if(pendingTea(f)&&!G3.gentle&&!P.mount&&!P.sit&&!P.swim){
         // The gift is committed before the motion. A cold return starts
@@ -10098,6 +10128,7 @@ function update(dt) {
     }
     return;
   }
+  if(sillWalk){sillWalkTick(dt);return}
   if(birchSignal){
     const beat=birchSignal,f=beat.forest;
     if(P.stats.lostForest===f&&f.step===2&&f.household.escape==='outside'&&!P.dead){
@@ -10115,6 +10146,7 @@ function update(dt) {
     const h=ROOM.view().L.house;
     if(h.windowLesson&&!h.climb)return; // Stay at the sill until the practice vault.
     if(h.climb){
+      if(h.plantTime!=null)h.plantTime+=dt;
       // Visual vault only. Never feed the height to fall damage or save
       // the temporary indoor coordinates as the outdoor return point.
       if(h.farewellTime>0){
@@ -16347,7 +16379,7 @@ function childUse(handsDone){
         save();renderUsePrompt();
       };
       childScene([['home','You',L[3]]],bannerChoices,answer=>{
-        if(answer==='tuck')workStart('banner',()=>keep(answer));
+        if(answer==='tuck')walkToWork('banner',c,()=>workStart('banner',()=>keep(answer)));
         else if(answer)keep(answer);
       },b.age);
       return;
@@ -16387,10 +16419,10 @@ function childUse(handsDone){
     // unless the child already chose what to do with it.
     const hands=b.asElias&&b.chapterDay===2&&!b.graves?['glass','striker'][index]:b.homeTrail&&index===2&&!c.said?.banner?'banner':null;
     if(hands&&!handsDone){
-      workStart(hands,()=>{
+      walkToWork(hands,c,()=>workStart(hands,()=>{
         if(hands==='banner')(c.said??={}).banner='tuck';
         childUse(true);
-      });
+      }));
       return;
     }
     sfx(b.snd||'ui');
@@ -16435,22 +16467,18 @@ function childUse(handsDone){
   if(earlyTrail(f)&&CH.el&&!SET.reduceMotion&&!SET.calm&&!P.riding&&(b.key==='lamp'||b.eastBank||b.leadHome)){
     const mark=meeting(b,b.key==='lamp'?lacePlace():null);
     if(mark){
-      const walk=approach(mark,P.x/T,P.y/T,P.angle,CH.el);
-      cottageWalk({to:[mark.x,mark.y]},c,()=>childConversation(b,c));
-      walk.beat=c.beat;
-      CH.cottageWalk.approach=walk;
-      // A reverse angle cannot track through the two actors. Close the
-      // picture on the old side and reopen on the first moving step.
-      const lens=r3?.camera?.matrixWorld.elements;
-      if(lens&&Math.cos(Math.atan2(lens[8],lens[10])-walkInShot(walk,innerWidth>gameHeight).yaw)<.42){
-        walk.shade=document.createElement('div');
-        walk.shade.className='turnShade';
-        document.body.append(walk.shade);
-        walk.turn=-.14;
-      }
-      document.body.classList.add('storyApproach');
+      beginApproach(c,mark,CH.el,()=>childConversation(b,c));
       return;
     }
+  }
+  if(b.mare)return walkToWork('kasumi',c,()=>childConversation(b,c));
+  if(earlyTrail(f)&&!G3.gentle&&b.cast&&b.deeds?.[2]==='child'&&CH.par?.length===2){
+    // Leave a forearm's reach to both parents rather than starting the
+    // handover wherever the player happened to hit Take him.
+    const mother=CH.par[0],x=447.94,y=292.82;
+    const face=Math.atan2(mother.y-y,mother.x-x);
+    const shot={at:{x:447.96,y:293.12},yaw:-2.16,pitch:.14,y:1.04,dist:2.98};
+    return beginApproach(c,{id:'parents',x,y,face,shot,wide:{...shot,dist:3.42}},null,()=>childConversation(b,c));
   }
   childConversation(b,c);
 }
@@ -16649,6 +16677,24 @@ function countAtSupper(b,c,seated){
 // The door action carries the last stride to the latch. Inside, the player
 // walks the diagonal between the rug and the bench, or taps Walk to follow it.
 // Persist distance along the aisle, never the room's temporary coordinates.
+// Only the approach is transient. Opening the interaction is still the one
+// place that owns progress, voices, hand input and checkpoint changes.
+function beginApproach(c,mark,guide,done){
+  const walk=approach(mark,P.x/T,P.y/T,P.angle,guide);
+  cottageWalk({to:[mark.x,mark.y]},c,done);
+  walk.beat=c.beat;walk.index=c.i;
+  CH.cottageWalk.approach=walk;
+  // A reverse angle cannot track through the two actors. Close the
+  // picture on the old side and reopen on the first moving step.
+  const lens=r3?.camera?.matrixWorld.elements;
+  if(lens&&Math.cos(Math.atan2(lens[8],lens[10])-walkInShot(walk,innerWidth>gameHeight).yaw)<.42){
+    walk.shade=document.createElement('div');
+    walk.shade.className='turnShade';
+    document.body.append(walk.shade);
+    walk.turn=-.14;
+  }
+  document.body.classList.add('storyApproach');
+}
 function cottageWalk(b,c,done){
   releaseControls();
   P.stance='';P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=P.jT=P.jz=0;
@@ -16682,7 +16728,10 @@ function cottagePlace(w){
 function cottageStep(w,dt){
   if(w.approach){
     const a=w.approach;
-    const valid=P.stats.lostForest?.child===w.c&&w.c.beat===a.beat&&childActive()&&CH.el&&!P.dead;
+    const f=P.stats.lostForest;
+    const valid=!P.dead&&(a.mark?.id==='sword'
+      ? f===w.c&&f.step===2&&f.line==null&&!f.away&&!f.done
+      : f?.child===w.c&&w.c.beat===a.beat&&w.c.i===a.index&&childActive()&&(!a.keeper||CH.el));
     if(valid){
       if(a.shade){
         const entering=a.turn<0;
@@ -16696,7 +16745,7 @@ function cottageStep(w,dt){
       const done=advanceMeeting(a,dt);
       P.x=a.child.x*T;P.y=a.child.y*T;
       P.moving=a.moving;faceStep(a.angle);
-      CH.el.x=a.keeper.x;CH.el.y=a.keeper.y;
+      if(a.keeper){CH.el.x=a.keeper.x;CH.el.y=a.keeper.y}
       if(a.foot>.52){a.foot-=.52;sfx('step')}
       if(!done)return;
     }
@@ -16922,6 +16971,34 @@ const HANDS={
   glass:{stand:[446.2,289.22],face:ROADSIDE.lantern,at:[...ROADSIDE.lantern,.16],sound:'lastBreath',finish:'latch'},
   knock:{stand:CHILD.find(b=>b.repairs).stands[2],face:CHILD.find(b=>b.repairs).pts[2],at:[...CHILD.find(b=>b.repairs).pts[2].slice(0,2),.05],sound:'rustle',finish:'latch',walkAway:true}
 };
+function workView(h,wide,gentle){
+  const [x,y]=h.spot.stand,[u,v,z]=h.spot.at;
+  const staged=workShot(h,h.spot,wide,gentle);
+  if(staged)return staged;
+  const reach=h.id==='kasumi'?.55:.5;
+  return {id:'hands-'+h.id,at:{x:x+(u-x)*reach,y:y+(v-y)*reach},yaw:h.id==='striker'?1.15:Math.atan2(u-x,v-y)+1.3,
+    pitch:.12,dist:h.id==='kasumi'?(wide?2.5:3):h.id==='banner'?(wide?2.4:2.7):(wide?1.9:2.2),
+    y:z+(h.id==='banner'?.18:.12),snap:true};
+}
+// Approach from the open side of the rail or the banner. Plan once on
+// the tap. No clock or input handler for the deed exists while walking.
+function walkToWork(id,c,done){
+  const f=P.stats.lostForest;
+  if(!earlyTrail(f)||G3.gentle||CH.in||P.riding)return done();
+  const spot=HANDS[id],[x,y]=spot.stand;
+  const clear=(u,v)=>!forestHit(u,v,.23)&&
+    (id!=='kasumi'||Math.hypot(u-MARE[0],v-MARE[1])>.52);
+  const path=springRoute(P.x/T,P.y/T,clear,{x,z:y});
+  const start={...startWork(id),spot};
+  const mark={id,x,y,path,mareYaw:spot.mareYaw,face:Math.atan2(spot.face[1]-y,spot.face[0]-x),
+    shot:workView(start,false,false),wide:workView(start,true,false)};
+  const guide=id==='kasumi'?CH.el:null;
+  if(guide){
+    [mark.ex,mark.ey]=childBeat().eliasTo;
+    mark.guidePath=springRoute(guide.x,guide.y,(u,v)=>clear(u,v)&&Math.hypot(u-x,v-y)>.48,{x:mark.ex,z:mark.ey});
+  }
+  beginApproach(c,mark,guide,done);
+}
 function workStart(id,done){
   if(CH.work)return;
   const h=HANDS[id];
@@ -18059,11 +18136,11 @@ function showForest(pickup){
   }
   // Dialogue pauses forestTick. Stage the same combatant for both a
   // page turn and a cold resume on the second shot.
-  function stageGrip(){
+  function stageGrip(fresh=false){
     if(!inForestChapter()||!awakening(f))return;
     if(f.line===1){
       stageForestEnemy(f);
-      shadeTake={pageStart:performance.now(),visibleTime:0,x:P.x/T,z:P.y/T};
+      shadeTake={rush:fresh&&earlyTrail(f),pageStart:performance.now(),visibleTime:0,x:P.x/T,z:P.y/T};
     }
     else {P.angle=-Math.PI/2;P.face=faceAngle(P.angle)}
   }
@@ -18071,7 +18148,7 @@ function showForest(pickup){
   const meal=f.edition===1&&f.dawn&&f.age===12?
     (f.step===10?firstMeal():f.campaign&&f.step===5?morningTea():undefined):undefined;
   forestScene(f,finishPage,()=>{
-    stageGrip();
+    stageGrip(true);
     if(f.edition===1&&f.step===1&&f.line===2)sfx('bell');
     save();
   },undefined,P.look.avatar,SET.calm||SET.reduceMotion,meal);
@@ -18482,6 +18559,11 @@ const G3 = {
     return {work:page.bladeWork,
       beat:this.gentle?2:trailSeconds(page)};
   },
+  get shadeOffset(){
+    if(!shadeTake?.rush||shadeTake.cut!=null||this.gentle)return 0;
+    const blade=this.bladeScene;
+    return blade?.work==='shadeGrip'?shadeRush(blade.beat):0;
+  },
   get shadeGrace(){return time<shadeGraceUntil},
   get bracingBlade(){
     return !!shadeTake&&shadeTake.cut==null&&!paused&&!P.moving&&awakening(P.stats.lostForest);
@@ -18733,13 +18815,7 @@ const G3 = {
     if(CH.cottageWalk?.approach&&!(CH.cottageWalk.approach.turn<0))return walkInShot(CH.cottageWalk.approach,innerWidth>gameHeight);
     if(childActive()&&CH.work){
       // Side on, so the hands and what they touch share the frame.
-      const h=CH.work,[x,y]=h.spot.stand,[u,v,z]=h.spot.at,wide=innerWidth>gameHeight;
-      const staged=workShot(h,h.spot,wide,this.gentle);
-      if(staged)return staged;
-      const reach=h.id==='kasumi'?.55:.5;
-      return {id:'hands-'+h.id,at:{x:x+(u-x)*reach,y:y+(v-y)*reach},yaw:h.id==='striker'?1.15:Math.atan2(u-x,v-y)+1.3,
-        pitch:.12,dist:h.id==='kasumi'?(wide?2.5:3):h.id==='banner'?(wide?2.4:2.7):(wide?1.9:2.2),
-        y:z+(h.id==='banner'?.18:.12),snap:true};
+      return workView(CH.work,innerWidth>gameHeight,this.gentle);
     }
     const page=sceneDialog();
     // Hear each parent face to face. Cut to the side view for the actual exchange.
@@ -19340,7 +19416,7 @@ const G3 = {
     return w&&!w.walking?{id:w.id,t:w.t,at:{x:w.at[0],y:w.at[1],h:{latch:.72,hook:.86,plank:.05}[w.id]}}:null;
   },
   get voiceFrame(){return CH.voice?.motion()||replyMotion()},
-  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1]}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{freed:CH.catch?CH.catch.freed:c0.i>=b.pts.length?freedSpot(c0):null,n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,jumps:c0.jumps||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar(c0):null}},
+  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1],turn:CH.cottageWalk?.approach?.mark.id==='kasumi'?CH.cottageWalk.approach:null}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{freed:CH.catch?CH.catch.freed:c0.i>=b.pts.length?freedSpot(c0):null,n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,jumps:c0.jumps||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar(c0):null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
   storageLoot,

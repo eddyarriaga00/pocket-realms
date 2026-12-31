@@ -5108,7 +5108,10 @@ export async function createR3D(G) {
       return;
     }
     const x=m.x,z=m.y,d=Math.hypot(G.P.x/TS-x,G.P.y/TS-z),want=d<4?Math.atan2(G.P.x/TS-x,G.P.y/TS-z)+.9:mare.yaw;
-    mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
+    if(m.turn){
+      const a=m.turn,delta=a.mark.mareYaw-(a.mareFrom??=mare.yaw);
+      mare.yaw=a.mareFrom+Math.atan2(Math.sin(delta),Math.cos(delta))*T.MathUtils.smoothstep(a.t,0,a.duration*.9);
+    }else mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
     mareHead+=((d<3.5?0:.55+.45*Math.sin(t*.35))-mareHead)*Math.min(1,dt*2);
     mare.root.visible=true;
     if(collegeShot?.action==='rideEnd'){
@@ -5917,19 +5920,23 @@ export async function createR3D(G) {
         const greet=!h.lastSeal&&keeperPet&&a.name==='Elias';
         const yaw=greet?Math.atan2(keeperPet.pose.x*TS-x,keeperPet.pose.z*TS-y):a.facing&&!a.seated?Math.atan2(P.x-x,P.y-y):a.yaw;
         // Through the farewell Elias stays on the seal. A kept answer lifts his eyes, then settles his weight.
+        // He lowers to the boards while the child approaches the window.
+        // Keep both hands down through the vault, after the reply ends.
+        const planting=a.name==='Elias'&&h.plantTime!=null;
+        const weight=planting?T.MathUtils.smoothstep(h.plantTime,0,.64):0;
         const last=a.name==='Elias'&&h.farewellTime>0;
         const reply=last&&keeperReply(h.replySpan!=null?h.replySpan-h.farewellTime:null,G.gentle);
         const beat=last?(h.replySpan!=null?reply.ack*.5:Math.min(1,1-h.farewellTime*(h.reachScale??1)/1.9)):0;
         const keeper=person(actor,actor.look,x,y,last?a.yaw:yaw,dt,{always:true,house:true,height:actor.height,snap:5,seated:a.seated,
           // The cottage rig is drawn larger, so match her stride to the floor.
-          jog:v.L.morningTea&&a.pace?a.pace/PS*.8/actor.height/1.39:0,splint:a.seated&&actor===daniel,alt:a.seated?(actor===leo ? .21 : -.342):last?-.5:0,
-          kneel:last?1:0,pitch:last?.16:0,
+          jog:v.L.morningTea&&a.pace?a.pace/PS*.8/actor.height/1.39:0,splint:a.seated&&actor===daniel,alt:a.seated?(actor===leo ? .21 : -.342):-.5*weight,
+          kneel:weight,pitch:.16*weight,
           look:reply.ack>.05?lookPoint.set(v.x+sill.x,WL+1.15,v.y+sill.z):null,
           talk:!G.gentle&&(a.talking||reply.ack>.6),listening:a.facing&&!a.talking,
-          chore:last?{work:'lastReach',beat}:
+          chore:planting?{work:'lastReach',beat}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
             greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
-        if(last)keeperHands(keeper.ch,x/TS,roomY(G.room),y/TS,a.yaw,Math.sin(Math.PI*Math.max(0,beat))**2,reply.press);
+        if(weight)keeperHands(keeper.ch,x/TS,roomY(G.room),y/TS,a.yaw,Math.sin(Math.PI*Math.max(0,beat))**2,reply.press||0,weight);
       }
       return;
     }
@@ -7320,13 +7327,14 @@ export async function createR3D(G) {
         e.kind==='boar'&&e.state==='scrape'?Math.PI/2-e.la:
         e.kind==='shade'&&(e.sw>0||e.sd>0)?Math.PI/2-e.sa:
         choir?Math.atan2(G.P.x-e.x,G.P.y-e.y):undefined;
-      const actor=beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y-(e.returnOffset||0),dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.hunter?pursuitFade(e):e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
+      const stride=e.forestShade&&e.kind==='shade'?G.shadeOffset:0;
+      const actor=beast(e,()=>mk(v?v.c:tint[e.kind]),e.x,e.y-(e.returnOffset||0)-stride*TS,dt,t,{gentle:G.gentle,scale:e.hunter ? .94 : scale,fade:e.hunter?pursuitFade(e):e.fade,yaw:e.great&&e.state!=='idle'?Math.PI/2-e.la:aim,lift:e.great?(e.air||0)*1.7:0});
       if(actor?.outer.visible&&!G.indoor&&contacts.count<contacts.instanceMatrix.count&&e.kind!=='drone'&&e.kind!=='ember'&&
          !(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<15*TS){
         const pos=actor.outer.position;
         const width=scale*1.58*(e.air>0?.7:1);
         contactMatrix.makeScale(width,1,width);
-        contactMatrix.setPosition(pos.x,gy(e.x,e.y)+.028,pos.z);
+        contactMatrix.setPosition(pos.x,gy(e.x,e.y-stride*TS)+.028,pos.z);
         contacts.setMatrixAt(contacts.count++,contactMatrix);
       }
       if(!e.hunter&&!(e.fade<.5)&&Math.hypot(e.x-G.P.x,e.y-G.P.y)<24*TS)elMark(e,scale,e.kind==='ember'&&actor?scale*(actor.cr.root.position.y-.5):0);
@@ -8962,6 +8970,13 @@ export async function createR3D(G) {
       const span=Math.min((cam.dist-ZMIN)/(9-ZMIN),(ZMAX-cam.dist)/(ZMAX-9));
       dist+=9*PS*bossWide*clamp(span);
     }
+    // Start with an over-shoulder view, clear of the planter and the
+    // sill. Give the player back their own zoom as they leave the wall.
+    if(leavingWindow&&!ind&&!show){
+      const near=1-T.MathUtils.smoothstep(Math.hypot(px-442.15,pz-202.94),.35,3.8);
+      dist+=(Math.min(dist,2.74)-dist)*near;
+      pitch+=(Math.min(pitch,.22)-pitch)*near;
+    }
     { /* story shots from G.storyCam: wide orbits for title cards, two-shots at the table, a tight low chase */
       const sc = storyCamera || null; if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; storyOff = 0; if (sc.snap) storyK = 1; /* a cut, not a glide: used behind a fade */
         if (sc.seek && sc.at) { /* a shot that must not fail: swing round the subject to the first side with no slope in the way */ const ty = gy(P.x, P.y) + (sc.y || 1) * PS, cyy = ty + Math.sin(sc.pitch || 0) * sc.dist; let bestR = 1e9;
@@ -8977,6 +8992,14 @@ export async function createR3D(G) {
         }
         if (s.pitch != null) pitch += (s.pitch - pitch) * e;
         if (s.yaw != null) { if (s.orbit) storyYaw += s.orbit * dt; const want = s.orbit ? storyYaw : s.yaw + (s.seek ? storyOff : 0); yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * e; } } }
+    // Curve inside the barrel and the stair rail on the return arc.
+    if(storyCamera?.id==='window-drop'){
+      const k=storyCamera.k;
+      const arc=16*k*k*(1-k)*(1-k);
+      dist-=1.37*arc;
+      pitch+=.17*arc;
+      tgt.y+=.15*arc;
+    }
     // Keep the gesture clear of the HUD without changing the player’s camera settings.
     // Story, door and combat shots own the lens as soon as they take over.
     if(care.entry||careLens){
@@ -9111,7 +9134,11 @@ export async function createR3D(G) {
     const orbit=!show&&!ind&&!framed&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio&&!P.car?.air&&!G.burstCine;
     const buildingOrbit=building&&!storyShot&&!G.cine&&!G.cut&&!api.dbgCam&&!G.studio;
     const roomOrbit=buildingOrbit&&interior;
-    const slimTrees=orbit&&FL===1&&chapter?.campaign&&chapter.mode==='standard';
+    // The free camera shortens against the porch wall. Blend that
+    // correction in during the last part of the turn, so control returns
+    // at exactly the same lens position on both sides of the handoff.
+    const landingClear=storyCamera?.id==='window-drop'?1-T.MathUtils.smoothstep(storyCamera.k,0,.38):0;
+    const slimTrees=(orbit||landingClear>0)&&FL===1&&chapter?.campaign&&chapter.mode==='standard';
     // Extend the existing sightline fade up the foreground trunk so it doesn't
     // end in midair over the hero. Keep normal shading for authored shots.
     TREE_VERTICAL.value=slimTrees?.36:1;
@@ -9130,6 +9157,13 @@ export async function createR3D(G) {
           const site=sites[i],name=site[0],x=site[1]+(name==='oath'?2.75:0),z=site[2];
           if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
           if(name==='font')rig.well(x,z,hRaw(x,z));
+          else if(leavingWindow&&(name==='post'||name==='beacon'||name==='loom')){
+            // These narrow frames fade when they cross the player. Keep
+            // the lens out of the wood without collapsing the camera arm
+            // when the child runs between the loom and lamp.
+            const foot=hRaw(x,z);
+            rig.part(x,z,site[3],site[4],foot,foot+obstacleHeight[name],true);
+          }
           else rig.box(x,z,site[3],site[4],hRaw(x,z),obstacleHeight[name]);
         }
         if(!city&&woodWorld(chapter)&&pz>190&&pz<250){
@@ -9220,11 +9254,16 @@ export async function createR3D(G) {
         }
       }
     };
-    if(orbit){
-      const lens=camera.position;
+    if(orbit||landingClear>0){
+      const lens=camera.position,{x,y,z}=lens;
       clearance.begin(tgt,lens,camera.near,camera.fov,camera.aspect,slimTrees?SLACK:0);
       gather(clearance,clearance.range+1,slimTrees);
       clearance.apply(lens,dt);
+      if(!orbit){
+        lens.x=x+(lens.x-x)*landingClear;
+        lens.y=y+(lens.y-y)*landingClear;
+        lens.z=z+(lens.z-z)*landingClear;
+      }
     }else if(!roomOrbit)clearance.reset();
     const floorY = Math.max(hRaw(camera.position.x, camera.position.z), WL) + 0.6; if (camera.position.y < floorY) camera.position.y = floorY;
     roomHeading=null;

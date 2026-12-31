@@ -78,6 +78,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           }else{await tap('Skip');await tap('Skip')}
           await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.gear.baby?.visible);
           await tap('Continue');
+          await tap('Continue'); // mother's reply after Elias asks when they'll meet again
           await p.waitForFunction(()=>__game.P.stats.lostForest.child.beat===11&&!__game.paused);
           await p.waitForTimeout(1300);assert.ok(await face()>.9,'face the escape');
         }

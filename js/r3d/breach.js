@@ -84,7 +84,16 @@ export function breach(scene,ground,center){
   }
   fissure.closePath();
   const fracture=new T.ShapeGeometry(fissure);
-  const lip=mesh(fracture,0xffc899,crack),voidMesh=mesh(fracture,0x080614,crack);
+  // The raised boards end before the window. Drape the two outer
+  // wings down to the soil instead of extending a glowing sheet at
+  // head height across the escape route. Bake only when built.
+  const split=fracture.clone(),edge=split.attributes.position;
+  for(let i=0;i<edge.count;i++){
+    const x=edge.getX(i),z=-edge.getY(i);
+    const drop=T.MathUtils.smoothstep(Math.abs(x),.92,1.73);
+    if(drop)edge.setZ(i,drop*(ground((440.5+x)*16,(202+z)*16)+.045-crack.position.y));
+  }
+  const lip=mesh(split,0xffc899,crack),voidMesh=mesh(split,0x080614,crack);
   lip.rotation.x=voidMesh.rotation.x=-Math.PI/2;
   voidMesh.position.y=.008;
   lip.scale.set(1.035,1.16,1);
@@ -317,7 +326,7 @@ export function breach(scene,ground,center){
       if(!e)return;
       const cut=e.severAt==null?-1:G.time-e.severAt;
       if(!awakening(f)&&(cut<0||cut>=.63||G.gentle))return;
-      const u=e.x/16,v=e.y/16,h=ground(e.x,e.y)+1.27,k=ground(P.x,P.y)+.56;
+      const u=e.x/16,v=e.y/16-G.shadeOffset,h=ground(e.x,v*16)+1.27,k=ground(P.x,P.y)+.56;
       const beat=G.bladeScene?.beat??2;
       const reach=T.MathUtils.smoothstep(beat,0,.43);
       if(cut<.46)bind(u,v,h,x,z,k,t*3+Math.min(beat,2)*4,reach,cut);

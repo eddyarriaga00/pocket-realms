@@ -95,6 +95,13 @@ const assert=require('node:assert/strict');
      await reload();assert.equal((await read()).cuts,3);
    }else{
     if(id==='wrist'){
+     await act('Draw');
+     await p.waitForFunction(()=>document.body.classList.contains('storyApproach')&&__game.P.moving);
+     await shot('stride');
+     await reload();
+     assert.equal(await p.locator('.storyApproach,#forestScene[open]').count(),0);
+     assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.step),2);
+     console.log('Reload during approach stays on Draw');
      await act('Draw');await p.waitForSelector('#forestScene[open]');
      assert.equal(await p.evaluate(()=>__game.G3.bladeScene?.work),'drawSteel');
      await p.waitForFunction(()=>document.querySelector('#forestScene')?.voiceLine?.time===0);

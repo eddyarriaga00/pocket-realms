@@ -150,7 +150,7 @@ function block(start,end){
   assert.ok(i>=0&&j>i,'game.js moved: '+start);
   return source.slice(i,j+end.length);
 }
-const press=block('    if(a.story===1){','useMoreT=0;renderUsePrompt();return;\n    }');
+const press=block('function startSill(house){','\n}');
 const tick=block('      if(h.farewellTime>0){','        return;\n      }');
 const {sceneCue}=await import('../js/eclipse/hunt.js');
 function scene({gentle=false,sillReply}={}){
@@ -163,7 +163,8 @@ function scene({gentle=false,sillReply}={}){
     renderHearthVoice:nothing,setStance:nothing,chat:nothing,sfx:nothing,buzz:nothing,save:()=>saves++,
     sillPrompt:()=>'',renderUsePrompt:nothing,paused:false,lost:false,failures:0,CH:{in:false}};
   const run=new Function(...Object.keys(env),`let sillCue=null,useMoreT=0;
-    (()=>{${press}})();
+    ${press}
+    startSill(house);
     return dt=>{const h=house;${tick}};`)(...Object.values(env));
   return {house,f,get cue(){return button},get saves(){return saves},
     tap(){const b=button;b?.onclick({preventDefault(){},stopPropagation(){}})},

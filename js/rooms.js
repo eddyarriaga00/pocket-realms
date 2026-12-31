@@ -249,7 +249,7 @@ export function initRooms(api) {
     if(room.resumeQuestion&&cur.house?.alarm&&!cur.house.escape){
       // Rebuild the conversation on clear floor by Elias. Never deserialize
       // indoor coordinates, a camera transform or the proposed answer.
-      const spot=px(7,4.7);
+      const spot=px(7,5.35);
       P.x=spot.x;P.y=spot.y;
       interact(cur,P.stats.lostForest,{job:'answer'});
     }else if(cur.house?.escape){

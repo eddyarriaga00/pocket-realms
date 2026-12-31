@@ -42,14 +42,14 @@ function bend(ch,name,angle){
 }
 
 // Folded over the seal on straight arms. `free` lifts the thread hand to reach or reply.
-export function keeperHands(ch,x,floor,z,yaw,free,press){
-  const fx=Math.sin(yaw),fz=Math.cos(yaw),lean=1.7+.12*press;
+export function keeperHands(ch,x,floor,z,yaw,free,press,weight=1){
+  const fx=Math.sin(yaw),fz=Math.cos(yaw),lean=(1.7+.12*press)*weight;
   axis.set(fz,0,-fx);
-  bend(ch,'spine001',lean*.55);bend(ch,'spine002',lean*.45);bend(ch,'neck',-lean*.48-.44*free);bend(ch,'head',-.2*free);
+  bend(ch,'spine001',lean*.55);bend(ch,'spine002',lean*.45);bend(ch,'neck',-lean*.48-.44*free*weight);bend(ch,'head',-.2*free*weight);
   if(yaw!==gripYaw){gripYaw=yaw;grip=gripFrame(fx,0,fz,0,-1,0)}
   for(let s=1;s>=-1;s-=2){
     const side=s===1?'L':'R',up=s===1?free:0;
     contact.set(x+fx*.47+fz*.16*s,floor+.085+.5*up,z+fz*.47-fx*.16*s);
-    holdAt(ch,side,contact,grip,pole.set(fz*s-fx*.3,.2,-fx*s-fz*.3),1,.2);
+    holdAt(ch,side,contact,grip,pole.set(fz*s-fx*.3,.2,-fx*s-fz*.3),weight,.2);
   }
 }

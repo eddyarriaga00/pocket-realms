@@ -32,7 +32,7 @@ function world(f){
       getElementById:()=>null,querySelector:s=>s.split(',').some(q=>r.open.has(q))?element():null},
     P:{x:0,y:0,angle:0,stats:{lostForest:f},look:{}},T:16,CH:{},G3:{},SET:{},clock:{},CH3_AT:99,
     BOOT:{done:true},started:true,paused:false,lost:false,failures:0,had:true,npcs:[],
-    windowLanding:null,teaWalk:null,springWalk:null,birchSignal:null,sillCue:null,sleeping:false,doorEntry:null,keeperOpen:false,
+    sillWalk:null,windowLanding:null,teaWalk:null,springWalk:null,birchSignal:null,sillCue:null,sleeping:false,doorEntry:null,keeperOpen:false,
     chronicleActive:false,photoOn:false,CUTS:null,CV:null,BOND:null,resumeView:null,resumeCellarQuestion:false,classic:false,
     QS:new URLSearchParams(),childOpening:null,staging:{observe(){},arm(){},cover(){}},inTale:()=>false,onForestPath:()=>false,
     ROOM:{inside:false},HUNT:{held:()=>false,busy:()=>false},

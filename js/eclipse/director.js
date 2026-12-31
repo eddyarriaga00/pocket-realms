@@ -26,8 +26,11 @@ export function gripShot(x,z,hold,cut,wide=false) {
   const u=Math.max(0,Math.min(1,cut/.6));
   const spring=u*u*(3-2*u);
   const blend=Math.max(0,Math.min(1,(cut-.24)/.67));
+  // From the lip of the sword stone the old reverse angle shoots
+  // through the rock. Stay on the draw side for the whole struggle.
+  const side=x>441.52&&z>215&&z<218.7?-1.15:1.22;
   return {id:'cine-bound',snap:true,gnd:true,at:{x,y:z-.72},
-    yaw:1.22-.115*closing-.1*spring,dist:(wide?4.98:4.53)-.47*closing+.49*spring,
+    yaw:side-.115*closing-.1*spring,dist:(wide?4.98:4.53)-.47*closing+.49*spring,
     y:(wide?1.02:1.16)+.11*closing,pitch:.16+.03*closing+.09*spring,
     k:1-blend*blend*(3-2*blend)};
 }
@@ -572,7 +575,7 @@ export function westRoadShot(f,image,index,seconds,still,wide,focus=false){
 export function sillFall(seconds){return Math.min(1,Math.max(0,seconds/windowImpact))}
 // One clock for boot contact, sound and the lens. Ease the camera out
 // of the fall over the last few inches instead of stopping it on a frame.
-export const windowImpact=.47, windowRelease=1.64;
+export const windowImpact=.47, windowRelease=2.07;
 export function sillWeight(t){
   const rise=(a,b)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
   return rise(windowImpact,windowImpact+.21)-rise(.81,1.52);
@@ -581,9 +584,12 @@ export function dropShot(ground,t,wide){
   const drop=sillFall(t),height=1.26*(1-drop*drop);
   const v=Math.max(0,Math.min(1,(t-windowImpact)/(windowRelease-windowImpact))),out=v*v*(3-2*v);
   const follow=drop*drop*(3-2*drop);
-  return {id:'window-drop',snap:true,gnd:true,
+  // Begin the turn as the child pushes up, finishing on the free
+  // camera before the stick unlocks. No second swing after release.
+  const turn=Math.min(1,Math.max(0,(t-.62)/(windowRelease-.62)));
+  return {id:'window-drop',snap:true,gnd:true,k:1-turn*turn*(3-2*turn),
     at:{x:ground.x,y:ground.z-.96*(1-drop)+.16*out},
-    yaw:.86-.14*follow-.34*out,dist:(wide?2.83:2.59)+1.92*out,
+    yaw:.86-.14*follow-.34*out,dist:(wide?2.83:2.59)+.38*out,
     pitch:.13+.075*follow+.145*out,y:1+1.18*(1-follow)/.64-.18*sillWeight(t)-.13*out,
     lift:height,rim:4.7-3.6*out};
 }

@@ -12,6 +12,10 @@ for(const wide of [false,true]){
   assert.equal(sillFall(-.1),0);
   assert.equal(sillFall(.47),1);
   assert.equal(feet.lift,0);
+  assert.equal(feet.k,1);
+  assert.equal(falling(windowRelease).k,0);
+  assert.ok(gripShot(442.15,216.94,0,-1,wide).yaw<0);
+  assert.ok(gripShot(440.5,214.4,0,-1,wide).yaw>0);
   assert.equal(sillWeight(windowImpact),0);
   assert.equal(sillWeight(.7),1);
   assert.equal(sillWeight(windowRelease),0);
