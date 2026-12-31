@@ -56,6 +56,7 @@ import {woodBounds,woodClutter,woodPath,roadStumps} from '../eclipse/woodland-la
 import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
 import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
+import {lodgeRise} from '../eclipse/sunwheel.js';
 import {Meadow,GrassWindow,forestBed,bedAt,clearingCache,plantMatrix,grassFade} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
@@ -88,6 +89,7 @@ import {flow, safeCross, follow, sidewalk, trafficReport} from '../citylife.js';
 import {townWalk,townLoopLength} from '../town-walk.js';
 import {roadPath} from '../settlements.js';
 import { coastLights } from './coast.js';
+import { relayDoors } from './doorways.js';
 // PocketRealms 3D: the world renderer. The game still runs as it always did (positions in pixels on a flat map);
 // this module reads that state every frame and draws it as a third-person 3D scene with Three.js.
 // Game (x, y) in pixels becomes (x / 16, height, y / 16); 16 px (one tile) is one unit, and a person is about 1.7 units tall.
@@ -304,13 +306,18 @@ export async function createR3D(G) {
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
   const land = new T.Group(); scene.add(land);
   const lights = coastLights(); scene.add(lights.group);
+  const doors = relayDoors(); scene.add(doors.group);
   const hRaw = (x, z) => { x = clamp(x, 0, N - 0.001); z = clamp(z, 0, N - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, n1 = N + 1; return (H[j * n1 + i] * (1 - u) + H[j * n1 + i + 1] * u) * (1 - v) + (H[(j + 1) * n1 + i] * (1 - u) + H[(j + 1) * n1 + i + 1] * u) * v; };
   /* the stream bridge on the logging road is a real deck: feet stand on the planks, with the stone steps as a ramp at each end */
   const deckY=(x,z)=>{
     if(FL!==1||!G.eclipseTerrain||Math.abs(z-ford.z)>3.12||Math.abs(x-ford.x)>1.32)return 0;
     return deckLift(x-ford.x,z-ford.z,G.P?.stats.lostForest?.rescue==='bridge');
   };
-  const gy = (px, py) => { const b = Math.max(hRaw(px / TS, py / TS), WL + 0.04), k = deckY(px / TS, py / TS); return k ? Math.max(b, b + (hRaw(440.5, 222) + .425 - b) * k) : b; }; // where feet stand: the ground, or just over the water on a bridge
+  let loftView=null;
+  const gy = (px, py) => {
+    if(loftView&&px>=loftView.x*TS&&px<=(loftView.x+14)*TS&&py>=loftView.y*TS&&py<=(loftView.y+10)*TS)
+      return WL+.04+lodgeRise(px/TS-loftView.x,py/TS-loftView.y);
+    const b = Math.max(hRaw(px / TS, py / TS), WL + 0.04), k = deckY(px / TS, py / TS); return k ? Math.max(b, b + (hRaw(440.5, 222) + .425 - b) * k) : b; }; // where feet stand: the ground, or just over the water on a bridge
   globalThis.__heightAt = (x, z) => [hRaw(x, z), deckY(x, z), gy(x * TS, z * TS), FL, !!G.eclipseTerrain];
   const NAT = {}, natMat = tree => {
     const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide });
@@ -909,6 +916,7 @@ export async function createR3D(G) {
     }
     yield .8;
     lights.rebuild(world.coast,hRaw,world.sites);
+    doors.rebuild(world.sites,hRaw);
     if(world.town?.garden)land.add(roseCourt(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.prism)land.add(meridian(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.harbour)land.add(tideLanding(world.spawn.x/TS,world.spawn.y/TS,hRaw));
@@ -2035,7 +2043,18 @@ export async function createR3D(G) {
     buildPending=false;
     const v=aheadView;
     if(!v||G.room||G.roomSoon!==v)return;
-    rooms.prepare(roomKeyOf(v),v);
+    const ready=rooms.prepare(roomKeyOf(v),v);
+    // Only a newly built destination needs its materials linked. Use the
+    // approach's idle slot and never retain a second reference to the room.
+    if(ready&&v.L.lodging!=null&&!compiling&&!R.getContext().isContextLost()){
+      const prev=R.getRenderTarget();
+      try{
+        R.setRenderTarget(post?.on?post.main:null);
+        R.compile(ready,camera,scene);
+      }catch(error){
+        console.warn('Room preparation deferred to entry',error);
+      }finally{R.setRenderTarget(prev)}
+    }
   }
   function roomAhead(){
     const v=G.roomSoon;
@@ -6853,6 +6872,9 @@ export async function createR3D(G) {
   let bossWide = 0, bossSide = 0, bossLift = 0;
   let roomHeading = null;
   let camLift = 0, followHeight = 0, followX = 0, followZ = 0, followSpace = null;
+  // A walked doorway keeps the view and the stick; only the arm eases to the new space.
+  let doorSeen=0, doorGlide=null, doorway=null;
+  const lastShot={yaw:0,pitch:.46,dist:9};
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, flatM('#7be08f')), b = new T.Mesh(G_DISC, flatM('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, flatM('#ff8a3a')));
@@ -7566,6 +7588,7 @@ export async function createR3D(G) {
     stickFollow.reset();
   };
   api.resetHeading = stickFollow.reset;
+  const inDoorway=(x,z,px,pz)=>!!doorway&&Math.abs(doorway.x-x)<.1&&Math.abs(doorway.z-z)<.1&&Math.abs(px-x)<1&&pz-z<2.3;
   function camInput(dt) {
     const now = performance.now(), lk = G.padLook ? G.padLook() : null, yaw0 = cam.yaw;
     if (lk) { cam.yaw -= lk[0] * dt * 2.8 * sens(); cam.pitch = clamp(cam.pitch + lk[1] * dt * 1.7 * sens() * invY(), CAM_PMIN, CAM_PMAX); cam.manualAt = now; cam.follow = 0; cam.yawTo = cam.pitchTo = null; }
@@ -7573,6 +7596,10 @@ export async function createR3D(G) {
     { const f = 1 - Math.exp(-dt * 30), ay = cam.pY * f, ap = cam.pP * f; cam.pY -= ay; cam.pP -= ap; cam.yaw += ay; cam.pitch = clamp(cam.pitch + ap, CAM_PMIN, CAM_PMAX); } // ~35 ms of easing
     if (cam.spin && !cam.drag) { cam.yaw += cam.spin * dt; cam.spin *= Math.exp(-dt * 6); if (Math.abs(cam.spin) < 0.05) cam.spin = 0; cam.manualAt = now; }
     const manual = cam.yaw - yaw0, foot = G.started ? G.touchFollow() : null;
+    if(cam.held!=null){
+      cam.held+=manual;
+      if(Math.hypot(...G.moveRaw())<.02)cam.held=null;
+    }
     if (!foot && stickFollow.heading !== null) stickFollow.reset();
     if (foot) {
       // The meadow walking shot sets pitch and distance. Only a directed
@@ -8158,8 +8185,10 @@ export async function createR3D(G) {
     }
     // camera: orbit the player
     camInput(dt);
-    const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);
+    doorway=G.started?G.doorway:null;
     const interior=G.started&&G.room;
+    loftView=interior?.L?.loft?interior:null;
+    const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);
     const home=G.started&&G.home, shop=G.started&&G.kon;
     const building=interior||home||shop;
     // All these entrances are on the south face. Cut on the threshold,
@@ -8168,8 +8197,28 @@ export async function createR3D(G) {
     const space=interior?.key ?? (home?'property':shop?'mart':null);
     const transfer=space!==followSpace;
     const leavingWindow=!space&&G.leavingWindow;
-    if(transfer){
+    const walked=transfer&&G.doorCross!==doorSeen;
+    doorSeen=G.doorCross;
+    if(walked){
       followSpace=space;
+      if(G.doorTurn){
+        cam.held=(cam.held??stickFollow.heading??cam.yaw)+G.doorTurn;
+        cam.yaw+=G.doorTurn;
+        lastShot.yaw+=G.doorTurn;
+        stickFollow.reset();
+      }
+      doorGlide=G.gentle?null:{t:0,...lastShot};
+      const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw)),kept=building?clamp(angle,-.58,.58):angle;
+      // Only a narrowed view needs the old bearing remembered for the held stick.
+      if(!G.doorTurn&&kept!==angle)cam.held=stickFollow.heading??cam.yaw;
+      if(doorGlide&&building)doorGlide.yaw=clamp(Math.atan2(Math.sin(doorGlide.yaw),Math.cos(doorGlide.yaw)),-.58,.58);
+      cam.yaw=kept;cam.pY=cam.pP=cam.spin=cam.vY=cam.follow=0;
+      cam.yawTo=cam.pitchTo=null;
+      camLift=cineK=0;cineN=null;
+      clearance.reset();
+    }else if(transfer){
+      followSpace=space;
+      cam.held=doorGlide=null;
       cam.yaw=cam.pY=cam.pP=cam.spin=cam.vY=cam.follow=0;
       cam.yawTo=cam.pitchTo=null;
       cam.pitch=building ? .34 : .31;
@@ -8190,7 +8239,7 @@ export async function createR3D(G) {
       // A room transfer cuts the follow target. Release the old shot on
       // the same frame or the indoor lens looks back across the world.
       storyK=0;storyShot=null;storyId='';storyOff=0;
-      stickFollow.reset(); // a warp or a doorway takes a new bearing
+      if(!walked)stickFollow.reset(); // a warp or a tapped door takes a new bearing
       followX=px;followZ=pzT;followHeight=py;first=false;
     } else {
       // A thrust covers four tiles in .18s. Keep the shoulder in frame even
@@ -8403,6 +8452,13 @@ export async function createR3D(G) {
       }
     }
     if (api.dbgCam) { const d = api.dbgCam, pc = chars.get(P); yaw = pc ? pc.yaw + d.yaw : d.yaw; dist = d.dist; pitch = d.pitch; tgt.y = gy(P.x, P.y) + (d.y || 1.1) * PS; } // a fixed test camera, for screenshots
+    if(doorGlide){
+      doorGlide.t+=dt;
+      const u=Math.min(1,doorGlide.t/.45),k=u*u*(3-2*u);
+      yaw=lerpAng(doorGlide.yaw,yaw,k);pitch=doorGlide.pitch+(pitch-doorGlide.pitch)*k;dist=doorGlide.dist+(dist-doorGlide.dist)*k;
+      if(u===1)doorGlide=null;
+    }
+    lastShot.yaw=yaw;lastShot.pitch=pitch;lastShot.dist=dist;
     { const g = G.P.riding && !G.P.mount ? G.P.gallopK || 0 : 0, f0 = camera.userData.fov0 || (camera.userData.fov0 = camera.fov); camera.userData.gk = (camera.userData.gk || 0) + (g - (camera.userData.gk || 0)) * Math.min(1, 1 / 60 * 4); const want = f0 + camera.userData.gk * 7; if (Math.abs(camera.fov - want) > .05) { camera.fov = want; camera.updateProjectionMatrix(); } } /* the world opens out a little at a gallop */
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
@@ -8494,7 +8550,7 @@ export async function createR3D(G) {
       // grid is absent. Leave room below the projecting tiled eaves.
       if(FL===1&&G.eclipseTerrain&&chapter?.away)for(const o of world.sites){
         const x=o.x/TS,z=o.y/TS;
-        if(Math.abs(x-px)>reach+3.2||Math.abs(z-pz)>reach+2.7)continue;
+        if(Math.abs(x-px)>reach+3.2||Math.abs(z-pz)>reach+2.7||inDoorway(x,z,px,pz))continue;
         const bottom=hRaw(x,z);
         clearance.box(x,z,2.55,1.63,bottom,2.85);
         clearance.box(x,z+.25,3.18,2.38,bottom+2.86,1.34);
@@ -8507,6 +8563,7 @@ export async function createR3D(G) {
         if(Math.abs(cell.x-px)>reach+11||Math.abs(cell.z-pz)>reach+11)continue;
         for(const plot of cell.plots){
           const {x,z,walls,site}=plot,base=hRaw(x,z);
+          if(inDoorway(x,z,px,pz))continue;
           for(let i=0;i<walls.length;i++){
             const wall=walls[i];
             clearance.box(x+wall[0],z+wall[1],wall[2],wall[3],base,site.ruin?ruinHeight[i]:3.85);
@@ -9205,7 +9262,8 @@ export async function createR3D(G) {
       const warm=chapter.hollow?.seen===2;
       lightAt(shelterSite.x+.57,gy(shelterSite.x*TS,shelterSite.z*TS)+.91,shelterSite.z-.78,warm?0xffaa59:0x98bbd3,warm?3.65:1.59,3.65);
     }
-    drawOutlands(FL===1&&!G.indoor&&inClearing(chapter),P.x/TS,P.y/TS,orbit?null:camera.position,chapter,G.gentle?0:t,lightAt);
+    drawOutlands(FL===1&&!G.indoor&&inClearing(chapter),P.x/TS,P.y/TS,orbit?null:camera.position,chapter,G.gentle?0:t,lightAt,doorway,dt);
+    doors.update(dt,G.gentle?0:t,P.x/TS,P.y/TS,doorway,!!chapter?.campaign,G.gentle);
     const rayX = P.x / TS - lensX, rayZ = P.y / TS - lensZ;
     const rayLen2 = rayX * rayX + rayZ * rayZ || 1;
     if(keepersDraw)keepersDraw(G,dt);
@@ -9288,6 +9346,7 @@ export async function createR3D(G) {
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
         }
+        if(obj.userData.homeDoor)obj.userData.homeDoor(doorway,dt,G.gentle,chapter.away&&!chapter.done);
         if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle,storyCamera?.roofAge);
         if(storyCamera?.id==='falling-house'&&obj.userData.home){
@@ -9598,7 +9657,7 @@ export async function createR3D(G) {
     const dz = -V.z; V.applyMatrix4(camera.projectionMatrix); return [(V.x * 0.5 + 0.5) * W, (0.5 - V.y * 0.5) * Hh, dz];
   }
   function inView(x, y, m = 40) { if (Math.hypot(x / TS - tgt.x, y / TS - tgt.z) > 22) return false; const s = toS(x, y, 16), W = innerWidth * G.DPR, Hh = G.viewportHeight * G.DPR; return s[0] > -m * 2 && s[0] < W + m * 2 && s[1] > -m * 2 && s[1] < Hh + m * 4; }
-  const rot = (ix, iy) => { const a = stickFollow.heading ?? roomHeading ?? cam.yaw, c = Math.cos(a), s = Math.sin(a); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
+  const rot = (ix, iy) => { const a = cam.held ?? stickFollow.heading ?? roomHeading ?? cam.yaw, c = Math.cos(a), s = Math.sin(a); return [ix * c + iy * s, -ix * s + iy * c]; }; // stick or keys, turned to follow the camera
   function pick(cx, cy) { // the ground under a point on the screen, in world pixels
     V.set(cx / innerWidth * 2 - 1, 1 - cy / G.viewportHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize(); let y0 = gy(G.P.x, G.P.y), hx = 0, hz = 0;
     for (let k = 0; k < 3; k++) { if (V.y > -0.01) return [G.P.x, G.P.y]; const u = (y0 - camera.position.y) / V.y; hx = camera.position.x + V.x * u; hz = camera.position.z + V.z * u; y0 = Math.max(hRaw(hx, hz), WL); }

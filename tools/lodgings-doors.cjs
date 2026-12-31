@@ -82,18 +82,21 @@ const enterButton=page=>page.locator('#bUse:has-text("Enter"), #useMore button:h
 async function heldAndReload({page,resume}){
   await stand(page,village);
   await enterButton(page).waitFor();
-  await page.keyboard.down('KeyW');
-  await page.waitForTimeout(300);
-  // The held key walks the hero off the step, so stand and take the prompt in one frame.
-  await page.evaluate(d=>{__game.P.x=d.x;__game.P.y=d.y;probe.take(probe.offers().find(a=>a.k==='Enter'))},village);
+  // A deliberate tap still releases a held direction. Dispatch in one frame
+  // so a walk through the automatic threshold cannot race the tap.
+  await page.evaluate(()=>{
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'w',code:'KeyW',bubbles:true}));
+    probe.take(probe.offers().find(a=>a.k==='Enter'));
+  });
   await page.waitForTimeout(800);
   assert.ok(await page.evaluate(()=>__game.room.inside&&Math.abs(__game.P.y-(__game.room.exitPoint.y-12.8))<1),'held up stays on the mat');
   await page.keyboard.up('KeyW');
   await stand(page,await page.evaluate(()=>{const e=__game.room.exitPoint;return {x:e.x,y:e.y-14}}));
   await page.keyboard.down('KeyS');
   await page.waitForFunction(()=>!__game.room.inside,null,{timeout:6000});
-  await page.waitForTimeout(500);
-  assert.ok(await page.evaluate(d=>Math.hypot(__game.P.x-d.x,__game.P.y-d.y)<1,village),'held down stops at the doorstep');
+  // A walking exit carries the hero past the doorstep, without bouncing back.
+  await page.waitForFunction(d=>!__game.room.inside&&__game.P.y>d.y+2,village,{timeout:4000});
+  assert.ok(await page.evaluate(d=>Math.abs(__game.P.x-d.x)<5,village),'walked out in the doorway lane');
   await page.keyboard.up('KeyS');
   await stand(page,village);
   await enterButton(page).tap();

@@ -24,8 +24,12 @@ export function drawInterior(ctx,size,player,tile,view,home,storage,playerMark){
     for(const [x,y,right,bottom] of HRECTS)ctx.fillRect(x,y,right-x,bottom-y);
   }else{
     for(const [kind,x,y,w,h,o] of view.L.pieces){
-      if(!o.walk && !o.wall && kind!=='stool')ctx.fillRect(x-w/2,y-h/2,w,h);
+      if(!o.walk && !o.wall && (kind!=='stool'||view.L.loft))ctx.fillRect(x-w/2,y-h/2,w,h);
     }
+  }
+  if(view.L?.loft){
+    ctx.fillStyle='#f0c782';
+    for(let i=0;i<7;i++)ctx.fillRect(6.2,3.55+i*.61,1.6,.22);
   }
   // One gold pip per container, even if both stacks remain.
   ctx.fillStyle='#ffcf67';

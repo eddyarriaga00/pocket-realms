@@ -27,7 +27,7 @@ export function coastLights() {
         for(const z of [-1.47,1.47])for(const y of [.32,2.74])piece(0,y,z,4.96,.14,.1,dark);
         for(const x of [-2.47,2.47])for(const y of [.32,1.3,2.74])piece(x,y,0,.1,.13,2.98,dark);
         piece(0,1.22,1.5,1.9,1.9,.07,dark);
-        piece(-.46,1.22,1.55,.86,1.72,.04,paper,0,0,0,true);piece(.46,1.22,1.55,.86,1.72,.04,'#4a383c');
+        /* the two sliding leaves live in doorways.js */
         for(let i=-2;i<=2;i++)piece(i*.37,2.02,1.62,.34,.52,.03,i%2?tint:auto?'#2c3a5c':'#7f2f3a');
         piece(0,2.3,1.62,1.95,.07,.07,dark);
         for(const side of [-1,1]){
@@ -62,7 +62,20 @@ export function coastLights() {
         }else if(q.id===2){
           for(let i=0;i<4;i++)piece(-1.6,.715+i*.095,2.12,1.26-i*.08,.085,.36,i%2?'#bf8550':'#936539',0,.08*i);
           for(const x of [-1.96,-1.25])piece(x,.89,2.12,.065,.41,.4,iron);
+          // The same mountain prints drying over the counter inside.
+          for(const x of [-.48,0,.48]){
+            piece(x,2.405,1.58,.37,.48,.04,linen);
+            piece(x+.072,2.49,1.61,.082,.082,.018,brass,0,0,.785);
+            piece(x-.025,2.37,1.614,.144,.144,.018,ink,0,0,.785);
+            piece(x+.08,2.348,1.626,.091,.091,.018,tile,0,0,.785);
+          }
         }else if(q.id===4){
+          // A dormer makes the guest loft legible from the approach.
+          piece(0,3.55,1.51,2.54,1.14,1.46,dark);
+          piece(0,3.54,2.25,2.31,.82,.045,'#f8c26a',0,0,0,true);
+          for(let i=-4;i<=4;i++)piece(i*.256,3.55,2.28,i%4?.038:.088,.87,.042,wood);
+          for(const y of [3.11,3.46,3.96])piece(0,y,2.31,2.48,.06,.08,dark);
+          for(let i=0;i<3;i++)piece(0,4.135+i*.13,1.48,3.12-i*.7,.144,2-i*.24,i%2?'#443e50':tile);
           for(let i=0;i<3;i++){
             const y=.76+.18*i;
             piece(-1.66,y,2.08,1.1,.17,.42,i%2?linen:'#8a3543');

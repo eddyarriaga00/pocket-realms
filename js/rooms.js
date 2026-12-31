@@ -5,6 +5,8 @@ import {outpostDesk,houses as kilnNames,fitKilnRoom,kilnTips} from './eclipse/ki
 import {populate,tickHouse,houseActions,houseHint,houseTarget,interact} from './eclipse/household.js';
 import {chapterLayout,pillowPending} from './eclipse/interiors.js';
 import {lodgingRoom,lodgingName} from './eclipse/lodgings.js';
+import {loft} from './eclipse/sunwheel.js';
+import {walkable} from './walk-doors.js';
 import {buildingDoor} from './footprints.js';
 import { N } from './world.js';
 // Every building downtown opens its doors. The Agency, the Hotel, the Workshop, the Academy, the Library, the Hospital,
@@ -171,7 +173,7 @@ export function initRooms(api) {
   const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance, gym, skill } = api;
   const OX = (N - 32) * T, OY = 8 * T;
   const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
-  let roomLine=null;
+  let roomLine=null,lastSale=-Infinity;
   let dancing = false, danceT = 0, inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
@@ -200,7 +202,7 @@ export function initRooms(api) {
     // only for ordinary visits. Scripted rooms still own their escape rules.
     if((cur.lodging!=null||b.kiln)&&ly>RH-.9&&ly<RH+1&&Math.abs(lx-RDOOR)<1.05-rr)return false;
     if (lx < rr + 0.22 || ly < rr + 0.22 || lx > RW - rr - 0.22 || ly > RH - rr - 0.15) return true;
-    for (const p of cur.pieces) { if (p[5].walk || p[5].wall || p[0] === 'stool') continue; const [x0, y0, x1, y1] = rectOf(p); if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
+    for (const p of cur.pieces) { if (p[5].walk || p[5].wall || p[0] === 'stool'&&!cur.loft) continue; const [x0, y0, x1, y1] = rectOf(p); if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
     return false;
   }
   function soundDoor(resume=false){
@@ -222,9 +224,9 @@ export function initRooms(api) {
         pieces:cur.pieces.map(p=>p[0]==='logo'?[...p.slice(0,5),{...p[5],text:b.name.toUpperCase()}]:p)};
       api.arrive(b);
     }
-    // Cancel the old thumb gesture on both crossings, including walking out.
+    // A tapped crossing cancels the old thumb gesture. Walking through keeps it.
     // Scripted room changes keep their own input and camera choreography.
-    if(cur.lodging!=null||b.kiln)api.stopAtDoor?.();
+    if(!room.walk&&(cur.lodging!=null||b.kiln))api.stopAtDoor?.();
     const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
     const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
     if(room.resumeQuestion&&cur.house?.alarm&&!cur.house.escape){
@@ -239,9 +241,9 @@ export function initRooms(api) {
     }
     // The storm door has a heavy latch. Resuming an indoor decision is silent.
     if(!room.lastSeal)soundDoor(room.resumeQuestion);
-    recentre && recentre(); if(!room.cutaway){const v = R().visits; v[key] = (v[key] || 0) + 1;} if(!cur.chapter&&!cur.kiln)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
+    recentre && recentre(room.walk); if(!room.cutaway){const v = R().visits; v[key] = (v[key] || 0) + 1;} if(!cur.chapter&&!cur.kiln)toast(`🚪 ${nameOf(b, key)} · ${cur.sub}`, 1800);
   }
-  function leave(silent=false) {
+  function leave(silent=false,walk=false) {
     if (!inside) return;
     if(cur.campus){
       const [x,z]=cur.campus.back;
@@ -251,7 +253,7 @@ export function initRooms(api) {
       }
       return;
     }
-    if(cur.lodging!=null||b.kiln)api.stopAtDoor?.();
+    if(!walk&&(cur.lodging!=null||b.kiln))api.stopAtDoor?.();
     close(); dancing=false; inside=false; P.x=out.x; P.y=out.y; P.swim=false;
     // Face the lane on arrival. The ward's two houses open across the road.
     const side=cur.visiting?(b.id==='washHome'?3:b.id==='herbHall'?1:0):
@@ -259,7 +261,7 @@ export function initRooms(api) {
     P.angle=[Math.PI/2,Math.PI,-Math.PI/2,0][side];
     P.face=['down','left','up','right'][side];
     if(silent!==true)soundDoor();
-    recentre && recentre(); if(silent!==true)save(); }
+    recentre && recentre(walk); if(silent!==true)save(); }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   // Story errands still need the nearest fixture after its inspection is complete.
   function nearbyFixture() {
@@ -292,6 +294,18 @@ export function initRooms(api) {
     if (!inside || !a) return false; if (a.k === 'Leave' && a.room) { leave(); return true; } const act = a.act; if (!act) return false; const d = act.do, st = R();
     if(d==='wing'){
       if(cur.chapter==='starHall'&&action()?.act===act)enter({kind:act.wing,o:b});
+      return true;
+    }
+    if(d==='kindling'){
+      if(!cur.press||action()?.act!==act||!api.give)return false;
+      const now=performance.now();
+      if(now-lastSale<500)return true;
+      if(!(P.inv.coin>=9)){sfx('deny');toast('A bundle costs 9 mon.');return true}
+      lastSale=now;
+      P.inv.coin-=9;
+      api.give('wood',3,P.x,P.y-14);
+      toast('3 wood · −9 mon');
+      save();
       return true;
     }
     if (d.startsWith('legacy:')) { legacy(d.slice(7), b); return true; }
@@ -381,12 +395,17 @@ export function initRooms(api) {
     }
     if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
-    if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) return leave();
+    if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) {
+      const through=walkable(b,P.stats.lostForest);
+      leave(false,through);
+      if(through)api.walkedOut?.(b);
+      return;
+    }
     // Use the same safe text area as story directions in Cinderfall.
     // Queue greetings when two residents are in earshot of the same desk.
     if(sayT>0)sayT-=dt;
     if(sayT<=0){say=null;roomLine=null}
-    if(say)return;
+    if(say||cur.loft&&ly<=loft.top)return;
     for(const [n,x,y,,,,lines] of cur.people){
       const k=n+x;
       if(said.has(k)||Math.hypot(lx-x,ly-y)>2.6)continue;
@@ -440,7 +459,16 @@ export function initRooms(api) {
   // During the breach, pointing at the south mat sends players away from
   // Elias. Leave the initial choice open, then follow the actual room props.
   const focus=px(0,0);
+  const landing=Object.assign(px(loft.mid,loft.top-1.14),{label:'Stairs'});
+  const bedroom={name:'Guest loft',sub:'Bed on the left, guest book on the right.'};
   function guidance(){
+    if(cur.loft&&(P.y-OY)/T<=loft.top&&Math.abs((P.x-OX)/T-loft.mid)>.68){
+      // First clear the partition. A straight bearing to the mat
+      // from either room would lead straight into the balustrade.
+      const x=(P.x-OX)/T,z=(P.y-OY)/T;
+      landing.x=OX+T*(z<1.71&&Math.abs(x-loft.mid)>1.9?x:loft.mid);
+      return landing;
+    }
     const h=cur.house;
     if(h?.escape)return windowPoint;
     if(!h)return mat;
@@ -461,5 +489,5 @@ export function initRooms(api) {
     }
     return focus;
   }
-  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(roomLine||cur):null},get visiting(){return inside&&cur.visiting},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>cur.visiting?[cur.name,cur.sub]:houseHint(cur,includeSpeech), near, doorNear, peek, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
+  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(cur.loft&&(P.y-OY)/T<=loft.top?bedroom:roomLine||cur):null},get visiting(){return inside&&cur.visiting},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>cur.visiting?[cur.name,cur.sub]:houseHint(cur,includeSpeech), near, doorNear, peek, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

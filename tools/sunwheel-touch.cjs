@@ -1,0 +1,138 @@
+// BASE=http://127.0.0.1:48252 SHOTS=/tmp/loft node tools/sunwheel-touch.cjs
+// Append --doors to walk each village and roadside door in landscape.
+// Isolated WebKit saves. Stage near each door and at the furniture. Use
+// joystick events for crossing both thresholds and for the entire stairway.
+const {webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
+(async()=>{
+  const browser=await webkit.launch({executablePath:process.env.WEBKIT});
+  try{
+    const sweep=process.argv.includes('--doors');
+    for(const width of sweep?[640]:[640,435]){
+      const page=await browser.newPage({viewport:{width,height:1075-width},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const errors=[];
+      page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+      page.on('console',m=>{if(/frame failed|shader error|context lost/i.test(m.text()))errors.push(m.text())});
+      await page.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
+      await page.addInitScript(()=>{
+        if(!localStorage.getItem('pocketrealms.save.v2'))localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,floor:1,x:440.5*16,y:214.4*16,hp:118,maxHp:118,
+          food:92,warm:99,name:'Ash',lvl:4,xp:1,day:6,t:.25,inv:{wood:7,coin:50},stats:{festDay:new Date().toDateString(),
+            lostForest:{campaign:true,edition:1,age:7,step:0,child:{v:6,intro:1,beat:2,i:0,said:{cricket:'Pip'}},mode:'standard',done:false,away:true},
+            wep:{cur:'blade',own:['blade','fist','bow','twin','charm']}}}));
+      });
+      await page.goto(base+'/play.html');
+      await page.tap('#start.ready #tapGo');
+      await page.waitForSelector('#boot',{state:'hidden'});
+      await page.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
+      await page.waitForTimeout(1600);
+
+      const shot=async(name,delay=620)=>{
+        await page.waitForTimeout(delay);
+        const snap=await page.evaluate(()=>{
+          if(__game.room.inside && __game.G3.rings.some(x=>x.col==='#bcd8f0'&&x.x>460*16&&x.y<22*16))throw Error('Indoor raindrops');
+          const g=__game,p=g.P,r=__r3,v=g.room.view(),c=r.chars.get(p)?.ch?.root;
+          return [v?.L.name,(p.x/16-(v?.x||0)).toFixed(2),(p.y/16-(v?.y||0)).toFixed(2),c?.position.y,r.camera.position.y,g.room.action()?.k,r.R.info.render.calls];
+        });
+        console.log(width,name,JSON.stringify(snap));
+        if(shots)await page.screenshot({path:shots+'/'+name+width+'.png'});
+      };
+      const teleport=(id,dist=0)=>page.evaluate(([id,d])=>{
+        const g=__game,p=g.P,r=__r3,o=g.world.sites.find(o=>o.type==='relay'&&o.id===id);
+        window.go=(x,z)=>{const v=g.room.view();Object.assign(p,{x:(v.x+x)*16,y:(v.y+z)*16})};
+        Object.assign(p,{x:o.door.x,y:o.door.y+d*16,angle:-Math.PI/2,face:'up'});
+        r.stage(-Math.PI/2,true,.31);
+        return [o.name,o.door,g.room.kindOf(o,[])];
+      },[id,dist]);
+      const at=async(x,z,name)=>{await page.evaluate(([x,z])=>go(x,z),[x,z]);await shot(name)};
+      const walk=async(key,goal)=>console.log(await page.evaluate(async ([key,goal])=>{
+        const g=__game,p=g.P,r=__r3;
+        const finger=(type,y)=>{
+          const target=r.canvas,pt={identifier:1,clientX:innerWidth*.21,clientY:innerHeight*y,target};
+          target.dispatchEvent(Object.assign(new Event('touch'+type,{bubbles:true,cancelable:true}),{touches:type==='end'?[]:[pt],changedTouches:[pt]}));
+        };
+        const event=type=>{if(type==='keydown'){finger('start',.74);finger('move',key==='w'?.4:1)}else finger('end',.74)};
+        const loc=()=>{const v=g.room.view();return [!!v,p.x/16-(v?.x||0),p.y/16-(v?.y||0),r.chars.get(p)?.ch?.root.position.y]};
+        const path=[];event('keydown');
+        const start=performance.now();let loop=0;
+        while(performance.now()-start<8500){
+          await new Promise(requestAnimationFrame);
+          const [inside,x,z,h]=loc();
+          if(loop++%15===0)path.push([x.toFixed(1),z.toFixed(1),h?.toFixed(1)]);
+          if(goal===0?!inside:inside&&z<goal)break;
+        }
+        event('keyup');
+        const [inside,,z]=loc();
+        if(goal===0?inside:!inside||z>=goal)throw Error('Failed to walk to '+goal+' from '+JSON.stringify(path.slice(-5)));
+        return [loc(),path.slice(-5)];
+      },[key,goal]));
+      if(sweep){
+        const doors=await page.evaluate(async()=>{
+          const {villageHouses}=await import('/js/eclipse/lodgings.js');
+          return [...__game.world.sites,...villageHouses].map(o=>[o.id,o.door.x,o.door.y]);
+        });
+        assert.equal(doors.length,26);
+        const bad=[];
+        for(const [id,x,y] of doors){
+          console.log('Test',id,x/16,y/16);
+          await page.evaluate(([x,y])=>{
+            const p=__game.P;
+            Object.assign(p,{x,y:y+14,angle:-Math.PI/2,face:'up'});
+            __r3.stage(-Math.PI/2,true,.31);
+          },[x,y]);
+          await page.waitForTimeout(360);
+          try{
+            await walk('w',9.24);
+            await page.waitForTimeout(170);
+            await walk('s',0);
+            await page.waitForTimeout(420);
+            assert(await page.evaluate(([x,y])=>Math.hypot(__game.P.x-x,__game.P.y-y)<32,[x,y]));
+          }catch(e){
+            bad.push([id,x/16,y/16,e.message]);console.log('blocked',bad.at(-1));
+            await shot('failure'+bad.length);
+            if(await page.evaluate(()=>__game.room.inside))break;
+          }
+        }
+        console.log('checked',doors.length,bad);
+        assert.deepEqual(bad,[]);
+        assert.deepEqual(errors,[]);await page.close();
+        continue;
+      }
+      await teleport(4,1.1); await shot('street',1450);
+      await walk('w',9.6);await shot('arrival',800);
+      assert(await page.evaluate(()=>!!__game.room.view()));
+      await walk('w',5.6);await shot('stairs');
+      if(width===640){
+        const before=await page.evaluate(()=>[__game.P.x,__game.P.y]);
+        await page.setViewportSize({width:435,height:640});
+        await shot('rotated',1200);
+        await page.setViewportSize({width:640,height:435});
+        await shot('returned',1200);
+        assert.deepEqual(await page.evaluate(()=>[__game.P.x,__game.P.y]),before);
+      }
+      await walk('w',2.14);await shot('loft');
+      assert(await page.evaluate(()=>__r3.chars.get(__game.P).ch.root.position.y>1.5));
+      await page.evaluate(()=>__game.P.hp=50);
+      await at(3.2,1.98,'bed');
+      const purse=()=>page.evaluate(()=>{const p=__game.P;return [p.inv.coin,p.inv.wood,p.hp,p.maxHp,document.querySelector('#bUse').innerText]});
+      const buy=async()=>{const a=await purse();await page.tap('#bUse',{timeout:2500});await page.waitForTimeout(300);const b=await purse();console.log('used',a,b);return [a[0]-b[0],b[1]-a[1],b[3]-b[2]]};
+      assert.deepEqual(await buy(),[6,0,0]);await at(11,2,'desk');await at(7,2,'landing');
+      await walk('s',0);await shot('outdoor',1000);
+      assert(await page.evaluate(()=>!__game.room.view()));
+      await teleport(2,.95);await shot('shopout',1400);
+      await walk('w',8.4);await shot('press',1300);await at(10,2.91,'counter');assert.deepEqual(await buy(),[9,3,0]);await at(9.45,4.96,'stamp');
+      await at(7,8,'exit');await walk('s',0);await shot('return',880);
+      await walk('w',8.3);
+      assert(await page.evaluate(()=>__game.room.inside));
+      await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+      await page.reload();
+      await page.tap('#start.ready #tapGo');
+      await page.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
+      await shot('reloaded',1100);
+      const state=await page.evaluate(()=>{const g=__game,p=g.P,d=g.world.sites[2].door;return [g.room.inside,p.inv.wood,p.inv.coin,Math.hypot(p.x-d.x,p.y-d.y),p.stats.lostForest.child.said.cricket]});
+      console.log('reloaded',state);
+      assert.deepEqual(state.slice(0,3),[false,10,35]);assert(state[3]<16);assert.equal(state[4],'Pip');
+      assert.deepEqual(errors,[]);await page.close();
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

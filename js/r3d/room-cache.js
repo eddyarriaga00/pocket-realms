@@ -14,7 +14,10 @@ export function roomCache(build,scene){
   const keep=room=>{spare?.fx.dispose();spare=room};
   return {
     prepare(key,v){
-      if(live?.key!==key&&!fits(key,v))keep(make(key,v));
+      if(live?.key!==key&&!fits(key,v)){
+        keep(make(key,v));
+        return spare.fx.g;
+      }
     },
     show(key,v){
       // A fresh visit can change the furniture without changing the address.

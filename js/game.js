@@ -17,6 +17,7 @@ import {makeStaging,headingFor,validView} from './eclipse/staging.js';
 import {DEEDS,graveState,atLintel,deedPose,inviteWalk,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
 import {jarMark,jarLine,jarStep,jarPrompt,cricketClearing,freedLanding} from './eclipse/cricket-jar.js';
 import {startWork,workShot,workStep as handStep,workPress,workRelease,workTick,workControls,swing} from './eclipse/handwork.js';
+import {walkable as walkDoor,heading as doorHeading,approaching as nearDoor,atThreshold,newStride,stepStride} from './walk-doors.js';
 import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from './eclipse/door-entry.js';
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
@@ -4222,11 +4223,15 @@ function roadsideHands(){
   return !(inWard(f)||childActive()&&childBeat()?.asElias);
 }
 // Village and roadside doors. Never during a story beat that is still playing out.
-function lodgingDoor(){
+function lodgingFree(){
   if(FLOOR!==1||boss||run||trial||duel||traveling||fishing||G3.indoor||P.dead||P.car||P.riding||P.pk||P.swim||P.jz>0||
-     raidInReach()||CH.hunter||CH.game||CH.catch||CH.work||CH.mark||CH.flint||HUNT?.onRoad())return;
+     raidInReach()||CH.hunter||CH.game||CH.catch||CH.work||CH.mark||CH.flint||HUNT?.onRoad())return false;
   const f=P.stats.lostForest;
-  if(f?.campaign&&!f.done&&(childActive()&&childBeat()?.asElias||!f.away&&(f.line!=null||[2,3,7].includes(f.step))))return;
+  return !(f?.campaign&&!f.done&&(childActive()&&childBeat()?.asElias||!f.away&&(f.line!=null||[2,3,7].includes(f.step))));
+}
+function lodgingDoor(){
+  if(!lodgingFree())return;
+  const f=P.stats.lostForest;
   const o=lodgingAt(world.sites,P.x,P.y,f);
   if(o)return {k:'Enter',sub:o.type==='relay'&&!f?.campaign?o.name:lodgingName(o),room:{o,kind:ROOM.kindOf(o,[])}};
 }
@@ -4770,6 +4775,69 @@ function doorEntryTick(dt){
   if(s.footfall)playerStep();
   if(s.done){if(w.inside)endDoorEntry(true);else enterDoorway()}
   return true;
+}
+// Walking into an open door needs no tap. Story, combat and menu gates match the Enter prompt.
+let doorWalk=null,doorCross=0;
+let doorTurn=0;
+function leftThreshold(w){
+  return w.f!==P.stats.lostForest||w.world!==world||ROOM.inside||traveling||
+    (w.x!==undefined&&Math.hypot(P.x-w.x,P.y-w.y)>T);
+}
+const strideSafe={get inside(){return !!doorWalk&&!leftThreshold(doorWalk)},get out(){return doorWalk.safe}};
+function walkSite(reach){
+  if(buildOn||ROOM.inside||HOME.inside||KON.inside||SUB.inside||!lodgingFree()||WANTED.stars||SKATE.on||P.sit||
+     sleeping||paused||talkNpc||cine||CUTS?.on||CV?.isOpen()||BOND?.isOpen()||sillCue||HUNT?.busy()||rivals.fighting||roadRing)return null;
+  const f=P.stats.lostForest,o=lodgingAt(world.sites,P.x,P.y,f,reach*T);
+  return walkDoor(o,f)?o:null;
+}
+function beginStride(o,x,z,inward){
+  doorWalk={...newStride(o,T,x,z,inward),o,f:P.stats.lostForest,world,safe:{x:x*T,y:z*T}};
+}
+function walkedOut(o){
+  doorTurn=o.id==='washHome'?Math.PI/2:0;
+  doorCross++;
+  beginStride(o,P.x/T,P.y/T,false);
+  const s=stepStride(doorWalk,0,0);
+  P.x=doorWalk.x=s.x*T;P.y=doorWalk.y=s.z*T;useMoreT=0;renderQuest();renderUsePrompt();
+}
+// True while the stride owns the player's position.
+function doorStride(dt,ix,iy){
+  let w=doorWalk;
+  let way=doorHeading(ix,iy,w?.o);
+  if(w){
+    // Something else placed the hero: drop the stride where they are now.
+    const moved=leftThreshold(w);
+    if(moved||P.dead||P.dashT>0||P.atkT>0||P.jz>0||P.car||P.riding||P.pk||P.art){
+      if(!moved){P.x=w.safe.x;P.y=w.safe.y}
+      doorWalk=null;return false;
+    }
+  }else{
+    if((way!==1&&ix>=-.2)||P.dashT>0||P.atkT>0||P.jz>0)return false;
+    const o=walkSite(1.5);
+    if(!o||!atThreshold(o,T,P.x/T,P.y/T))return false;
+    way=doorHeading(ix,iy,o);
+    if(way!==1)return false;
+    beginStride(o,P.x/T,P.y/T,true);w=doorWalk;
+  }
+  const s=stepStride(w,dt,way);
+  // A raid, bout, warrant or story beat can close the door after the first step.
+  if(w.goal&&walkSite(1.5)!==w.o){P.x=w.safe.x;P.y=w.safe.y;doorWalk=null;return true}
+  P.x=w.x=s.x*T;P.y=w.y=s.z*T;P.angle=s.yaw;P.face=faceAngle(s.yaw);P.moving=true;
+  if(s.done){
+    doorWalk=null;
+    if(s.done==='in'){
+      ROOM.enter({kind:ROOM.kindOf(w.o,[]),o:w.o,walk:true});
+      if(ROOM.inside){doorTurn=w.side?-Math.PI/2:0;doorCross++;doorTapGuard=performance.now()+400;useMoreT=0;renderQuest();renderUsePrompt()}
+      else{P.x=w.safe.x;P.y=w.safe.y}
+    }
+  }
+  return true;
+}
+// The one door the renderer should hold open.
+function openDoorway(){
+  let o=doorWalk?.o;
+  if(!o){o=walkSite(4);if(!o||!nearDoor(o,T,P.x/T,P.y/T,P.angle))return null}
+  return {x:o.x/T,z:o.y/T,home:o.ward!==undefined?o.id:null};
 }
 function use(a0) {
   // A second Enter tap occupies the same spot as Leave. A deliberate
@@ -9923,6 +9991,7 @@ function update(dt) {
   for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
   if (P.dead) P.art = null;
   // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
+  if(doorWalk&&(P.dead||P.art||P.car||P.pk))doorStride(0,0,0);
   if(rivals.ring&&(P.pk?.rock||P.dead||P.art||P.car))rivals.clear(15);
   if(P.pk?.rock){rockTick(dt);P.iT-=dt;updateSurvival(dt)}
   else if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
@@ -10002,7 +10071,12 @@ function update(dt) {
         ix-=dx*trim;iy-=dy*trim;
       }
     }
-    const sx0 = P.x, sy0 = P.y; if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt); else walk(ix * sp * dt, iy * sp * dt, dt); if (SKATE.on) SKATE.after(sx0, sy0, dt);
+    const sx0 = P.x, sy0 = P.y;
+    if (!doorStride(dt, ix, iy)) {
+      if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt);
+      else walk(ix * sp * dt, iy * sp * dt, dt);
+    }
+    if (SKATE.on) SKATE.after(sx0, sy0, dt);
     // Count ground covered, so pushing into a fence never sounds like galloping.
     if (P.riding && onHorse() && !P.mount && !P.jT && !P.swim) {
       const travel = Math.hypot(P.x - sx0, P.y - sy0) / T;
@@ -10106,9 +10180,9 @@ function update(dt) {
   for(let i=remains.length-1;i>=0;i--)if((remains[i].life-=dt)<=0)remains.splice(i,1);
   keepLive(decals,dt);
   world.resources.tick(dt, P);
-  // The prologue skips the town shelter check. Its old precipitation
-  // overlay was still scattering blue ripples across the cottage floor.
-  if(clock.rain&&!indoor&&!(ROOM.chapter==='keeperHome'&&earlyTrail(P.stats.lostForest))&&
+  // The town shelter flag alone misses pocket rooms, including the loft.
+  // Use the same roof test as the 3D rain so puddles stay outdoors.
+  if(clock.rain&&!G3.indoor&&
       world.tileAt(P.x,P.y)!==SNOW&&Math.random()<.5){
     const x=cam.x+rand(-VW/2,VW/2),y=cam.y+rand(-VH/2,VH/2);
     rings.push({x,y,life:.3,max:.3,r:solidTile(world.tileAt(x,y))?5:3,col:'#bcd8f0'});
@@ -12819,7 +12893,7 @@ const RELAY = classic?.initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ stopAtDoor,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: () => {camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+const ROOM = initRooms({ give,walkedOut,stopAtDoor,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -14131,7 +14205,7 @@ function save(forceMirror = false) {
       if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))throw Error('Slot changed in another tab');
     }
     if(trial?.record)trial.record.elapsed=time-trial.start;
-    const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM]);
+    const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM, strideSafe]);
     // Save the accepted pull immediately, even if WebKit suspends during
     // the close-up. Keep the live thread taut until the animation releases it.
     if(birchSignal?.second&&birchSignal.forest===f&&f.household?.escape==='outside'){
@@ -18654,7 +18728,7 @@ const G3 = {
   get burstCine() { return !SET.reduceMotion && burstCine && { u: Math.min(1, burstCine.t / burstCine.dur), el: burstCine.el, col: burstCine.col }; },
   get puzzles() { return FLOOR === 1 ? PUZ.view() : null; },
   get wboss() { return FLOOR === 1 ? WB.view() : null; }, get wbOn() { return FLOOR === 1 && WB.fight; }, get heistVan() { return HEIST.van; }, get heistBags() { return HEIST.bags; }, get heistDrop() { return HEIST.drop; },
-  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY?.preview;}, get street() { const a=STREET.people();return RELAY?.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get roomSoon() { return approachingRoom(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { if(!classic)return null; const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view?.(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view?.() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view?.() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view?.() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view?.(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get west(){
+  get heli() { return WANTED.heli; }, get tags() { return TAGS.all(); }, get delivery(){return RELAY?.preview;}, get street() { const a=STREET.people();return RELAY?.people.length?a.concat(RELAY.people):a; }, get metro() { return METRO.all(); }, get kon() { return KON.view(); }, get sub() { return SUB.view(); }, get home() { return HOME.view(); }, get room() { return ROOM.view(); }, get doorway(){return openDoorway()}, get doorTurn(){return doorTurn}, get doorCross(){return doorCross}, get roomSoon() { return approachingRoom(); }, get dancing() { return ROOM.dancing; }, get rescue() { return RESCUE.view(); }, get grapple() { const k = P.pk; if (k && k.mode === 'zip') return { x: k.ax / T, y: k.ay / T, h: k.anchorH, on: 1, u: Math.min(1, k.t / k.dur) }; const a = curUse; return a && a.k === 'Grapple' ? { x: a.gt.ax / T, y: a.gt.ay / T, h: a.gt.anchorH, on: 0 } : null; }, get atms() { return MONEY.list(() => METRO.all()); }, get roadside() { if(!classic)return null; const R = WORK.roadside(), Z = BRAWL.zones(), K = WRECK.spots(), O = LANF.list(), RQ = RMPG.spots(), GQ = GOLF.list(); if (sideAll.r !== R || sideAll.z !== Z || sideAll.k !== K || sideAll.o !== O || sideAll.rq !== RQ || sideAll.gq !== GQ) { sideAll.gq = GQ; sideAll.r = R; sideAll.z = Z; sideAll.k = K; sideAll.o = O; sideAll.rq = RQ; sideAll.list = R.concat(Z.map(z => ({ id: 'flag' + z.i, kind: 'flag', x: z.x / T, y: z.y / T, yaw: 0, z })), K, O, RQ, GQ); } return sideAll.list; }, get buses() { return BUS.view?.(); }, get busStops() { return BUS.stops; }, get onBus() { return BUS.riding || CAB.riding || MONO.riding; }, get mono() { return FLOOR === 1 ? MONO.view?.() : null; }, get fest() { return FLOOR === 1 ? LANF.view() : null; }, get wheel() { return FLOOR === 1 ? WHEEL.view?.() : null; }, get balloon() { return FLOOR === 1 ? BALLOON.view?.() : null; }, get fallen() { return FLOOR === 1 ? STARS.view() : null; }, get cab() { return CAB.view?.(); }, get cash() { return MONEY.drops; }, get gear() { const o = KON.own(); return { ...(SHOP ? SHOP.gear() : {}), bag: o.bag || null, umbrella: !!(o.umbrella && clock.rain && !indoor && !KON.inside && !SUB.inside && !HOME.inside && !P.car && !P.riding && !P.pk && !P.swim) }; }, get west(){
     const id=westAssignment();
     if(!id)return null;
     const g=westSite();

@@ -308,3 +308,43 @@ export function openWardWindows(scene,name){
   add(inset,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),'Ward shelves');
   add(panes,glazing(),'Ward glass');
 }
+
+// Free visits only. Hinge a leaf over the baked front door and show a
+// lamplit vestibule behind it. Story scenes keep their own seal and lock.
+export function homeThreshold(scene,cottage){
+  const w=cottage?1.31:1.22,h=cottage?1.73:1.79;
+  const group=new T.Group(),m=new T.MeshBasicMaterial({vertexColors:true});
+  group.position.set(-w/2,cottage?.36:.235,cottage?2.04:2.25);
+  const inside=[at(w/2,0,0,w,h,.02,0x392326),at(w/2,0,.023,w,.44,.02,0xae653a),
+    at(.45,0,.04,.34,.41,.01,cottage?0x922d39:0x234966),at(.33,0,.05,.02,.41,.01,0xdb9942),
+    at(.57,0,.05,.02,.41,.01,0xdb9942),at(.36,.44,.026,.66,1.03,.014,0x744039),
+    at(.36,.53,.041,.54,.82,.01,0xcb864b),at(.36,.53,.055,.04,.82,.01,0x4f2c22),
+    at(.36,.9,.055,.54,.04,.01,0x4f2c22),at(.95,1.19,.04,.025,h-1.19,.02,0xa77139),
+    at(.95,1.04,.053,.21,.29,.04,0xffdf95),at(.95,1.32,.058,.24,.042,.045,0x402529),
+    at(.95,1.02,.058,.24,.042,.045,0x402529),at(.95,.44,.035,.52,.29,.022,0x5c352a),
+    at(.95,.73,.044,.54,.035,.021,0xb06c3a)];
+  inside.push(at(w/2,-.205,.033,w,.214,.085,0x482720),at(w/2,-.046,.084,w,.049,.058,0xbb7946));
+  for(let j=0;j<5;j++)inside.push(at(.36,.65+j*.14,.054,.54,.019,.011,0x613d2c));
+  for(const y of [1.11,1.24])inside.push(at(.95,y,.083,.21,.012,.012,0xd08143));
+  for(let j=0;j<3;j++)inside.push(at(.92,.79+j*.058,.074,.25-j*.029,.051,.038,j%2?0xd6bc80:0x364565));
+  const plank=[];
+  for(let i=0;i<7;i++)plank.push(at((i+.5)*w/7,0,0,w/7-.003,h,.046,i%2?0x492b26:0x552f25));
+  for(const y of [.18,h-.22]){
+    plank.push(at(w/2,y,.024,w-.06,.069,.045,0x321c1e));
+    for(const x of [.12,w-.12])plank.push(at(x,y+.012,.052,.036,.037,.013,0xbf854e));
+  }
+  plank.push(at(w-.2,.83,.068,.086,.092,.081,0xac723b));
+  const leaf=new T.Mesh(paint(plank),m);
+  leaf.position.z=.111;
+  group.add(new T.Mesh(paint(inside),m),leaf);group.visible=false;scene.add(group);
+  let u=0;
+  return (door,dt,still,free)=>{
+    const target=door?.home===(cottage?'keeperHome':'washHome')?1:0;
+    u=!free?0:still?target:Math.max(0,Math.min(1,u+(target?4:-3)*dt));
+    group.visible=u>0;
+    if(!group.visible)return;
+    const t=u*u*(3-2*u);
+    if(cottage)leaf.rotation.y=-1.74*t;
+    else leaf.position.x=-w*t; // the washhouse lane is too narrow for a swing
+  };
+}

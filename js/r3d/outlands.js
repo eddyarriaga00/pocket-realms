@@ -157,8 +157,15 @@ function build(plot,height,geometry,material,glass){
     }
     for(let j=0;j<6;j++)box(0,2.56+j*.18,0,4.18,.2,3.4-j*.54,wood);
     box(0,3.7,0,5.1,.2,.22,roof);
-    box(0,1.3,1.75,1.13,2,.1,wood);
-    for(let j=0;j<6;j++)box(-.46+j*.18,1.26,1.82,.15,1.83,.05,trim);
+    // Behind the leaf: a lamp-lit entry, hidden until the door swings out.
+    box(0,1.29,1.704,1.09,1.98,.004,0x2a1a1c);
+    box(0,.52,1.708,1.09,.44,.004,0x6b4030);
+    for(let j=0;j<4;j++)box(-.4+j*.27,.52,1.712,.02,.44,.002,0x472a22);
+    box(.29,1.55,1.71,.34,.46,.004,0x8a4f33);
+    box(.29,1.58,1.714,.14,.2,.004,0xffcf86);
+    box(.29,1.78,1.714,.02,.2,.004,0x171419);
+    box(-.24,1.5,1.712,.46,.06,.008,trim);
+    box(-.34,1.62,1.712,.12,.17,.006,dye);box(-.14,1.6,1.712,.1,.13,.006,0xd89962);
     box(0,2.06,1.87,1.37,.38,.05,variant%2?0x64313a:0x304255);
     box(0,.14,1.99,1.48,.28,.42,stone);
     // The gables face the lane. Fit each trade's signs to the inward wall.
@@ -220,6 +227,17 @@ function build(plot,height,geometry,material,glass){
     stamp.updateMatrix();mesh.setMatrixAt(i,stamp.matrix);mesh.setColorAt(i,color.setHex(c));
   });
   if(!site.ruin){
+    // Plank leaf on its own hinge, at the left jamb.
+    const leaf=new T.InstancedMesh(geometry,material,8);
+    const plank=(i,u,y,v,w,h,d,c)=>{
+      stamp.position.set(u,y,v);stamp.scale.set(w,h,d);stamp.rotation.set(0,0,0);
+      stamp.updateMatrix();leaf.setMatrixAt(i,stamp.matrix);leaf.setColorAt(i,color.setHex(c));
+    };
+    plank(0,.565,1.3,0,1.13,2,.1,wood);
+    for(let j=0;j<6;j++)plank(j+1,.105+j*.18,1.26,.07,.15,1.83,.05,trim);
+    plank(7,.98,1.2,.11,.07,.16,.05,0xd9a066);
+    leaf.name='Village door';leaf.position.set(-.565,0,1.75);leaf.receiveShadow=true;
+    mesh.add(leaf);mesh.userData.leaf=leaf;
     const hand=variant%2;
     const pane=new T.Mesh(glass.shapes[hand]??=panes(hand?-1:1),glass.mat);
     pane.name='Village glass';
@@ -233,14 +251,14 @@ export function streamOutlands(scene,height,glow){
   const lamps=streamLamps(scene,height,glow,swatch);
   const loaded=new Map();
   let geometry,material,glass;
-  return (enabled,x,z,camera,chapter,t=0,lightAt)=>{
+  return (enabled,x,z,camera,chapter,t=0,lightAt,doorway,dt=1)=>{
     lamps(enabled,x,z,chapter,t,lightAt);
     for(const cell of districts){
       const d=Math.max(Math.abs(x-cell.x),Math.abs(z-cell.z));
       let items=loaded.get(cell);
       if(!enabled||d>48){
         if(items){
-          for(const mesh of items){scene.remove(mesh);mesh.dispose()}
+          for(const mesh of items){scene.remove(mesh);mesh.userData.leaf?.dispose();mesh.dispose()}
           loaded.delete(cell);
         }
         continue;
@@ -253,6 +271,13 @@ export function streamOutlands(scene,height,glow){
         scene.add(...items);loaded.set(cell,items);
       }
       if(!items)continue;
+      for(const mesh of items){
+        const leaf=mesh.userData.leaf;
+        if(!leaf)continue;
+        const open=doorway&&Math.abs(doorway.x-mesh.position.x)<.1&&Math.abs(doorway.z-mesh.position.z)<.1;
+        // Swung past square so the sill is clear for the walk in.
+        leaf.rotation.y+=((open?-1.75:0)-leaf.rotation.y)*Math.min(1,dt*(open?14:6));
+      }
       if(!camera){for(const mesh of items)mesh.visible=true;continue}
       const dx=camera.x-x,dz=camera.z-z,len=dx*dx+dz*dz||1;
       items.forEach((mesh,i)=>{

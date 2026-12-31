@@ -1,3 +1,4 @@
+import {buildGallery,prints} from './sunwheel.js';
 import {windowView,windowPane} from './window-views.js';
 import {oakBoards,coverlet} from './house-finishes.js';
 import {furnishChapter} from './chapter-rooms.js';
@@ -5,7 +6,7 @@ import {workshop,paintGrain,hearthRug,herbPot,CLOTH} from './joinery.js';
 // Building interiors, from a layout in rooms.js: a room shell (floor, three tall walls and a low cut-away front wall with
 // the door) and a kit of furniture pieces, all in room units (1 = a tile; x east, z south from the north-west corner, y up).
 import * as T from 'three';
-const W = 14, H = 10, WH = 2.6, SWH = 1.0;
+const W = 14, H = 10, SWH = 1.0;
 const PAL = ['#ff6ad5', '#5fe0c8', '#8fd3ff', '#ff9a6b', '#c99aff', '#ff5a7a', '#ffffff', '#3a8fd8', '#ffb3c8', '#7ad08a', '#2a3150', '#b57aff'];
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
 const FLOORS = {
@@ -30,6 +31,7 @@ const FLOORS = {
 const textTex = (txt, bg, fg, w = 512, h = 96) => canvasTex(w, h, (x) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; let s = h * 0.56; x.font = `900 ${s}px system-ui, sans-serif`; while (x.measureText(txt).width > w * 0.92 && s > 10) { s -= 2; x.font = `900 ${s}px system-ui, sans-serif`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 2); });
 import { roomCeiling, makeClutter, isSharedMonitor, interiorShapes } from './clutter.js';
 export function buildRoom(L, sharedMaterial, glowTex, title) {
+  const WH=L.loft?4.48:2.6;
   const cottage=L.village||L.name==='Coast cottage'||L.kiln&&L.name==='Ashwood cottage';
   const shapes=interiorShapes(),borrowed=new Set();
   function tm(...args){
@@ -72,7 +74,10 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     const f = new T.Mesh(slab, [s,new T.MeshLambertMaterial({map:ft,color:L.chapter?0xbba2a4:L.kiln?0xac9290:0xffffff})]); f.position.set(W / 2, -0.15, depth / 2); f.receiveShadow = true; g.add(f); }
   const wallM = lam(L.wall), capM = L.chapter ? lam('#1e130d') : basic('#14182a'), t = 0.2;
   const wall = (w, h, d, x, y, z) => { box(w, h, d, x, y, z, wallM, false); box(w + 0.02, 0.05, d + 0.02, x, y + h / 2 + 0.025, z, capM, false); };
-  if(L.chapter){
+  if(L.loft){
+    for(const [x,w,y,h] of [[2.95,5.9,WH/2,WH],[11.05,5.9,WH/2,WH],[7,2.2,1.2,2.4],[7,2.2,4.12,.72]])
+      box(w,h,t,x,y,-t/2,wallM,false);
+  }else if(L.chapter){
     // Leave the north sash open all the way through the structural wall.
     for(const [left,right,bottom,top] of [[-t,3.27,0,WH],[3.27,4.73,0,.83],[3.27,4.73,2.29,WH],[4.73,9.27,0,WH],[10.73,W+t,0,WH],[9.27,10.73,0,.83],[9.27,10.73,2.29,WH]])
       box(right-left,top-bottom,t,(left+right)/2,(top+bottom)/2,-t/2,wallM,false);
@@ -98,6 +103,15 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       pane.position.set(x,1.56,.12);
       g.add(pane);
     }
+  }
+  if(L.loft){
+    const outside=windowView(2.5);
+    outside.position.set(7,1.77,-t);
+    g.add(outside);
+    outdoors.push(outside.userData.sky);
+    const pane=windowPane(2.2,1.36);
+    pane.position.set(7,3.08,-.05);
+    g.add(pane);
   }
   const sky=(night,rain)=>{for(const paint of outdoors)paint(night,rain)};
   if(L.chapter!=='keeperHome'){
@@ -141,6 +155,8 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     furnishChapter(L,g,shapes,canvasTex,glows,spin);
     return {g,dispose,glows,screens,spin,floorT};
   }
+  if(L.press||L.loft)prints(work,addI,L.loft);
+  if(L.loft)buildGallery(work,addI,glows);
   if(L.kiln){
     // Shared instance buffer for the carved uprights, sill lamps, cross
     // beams and inlaid threshold. None of these change room collision.
@@ -160,7 +176,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
       for(const y of [.34,.49,2.33])addI(x,y,H/2,.17,.075,H,wood);
       for(const z of [H-.93,H-.85,H-.17,H-.09])addI(7+side*.51,.016,z,1.02,.005,.025,gold);
     }
-    for(const y of [.34,.48,2.42])addI(W/2,y,.059,W,.12,.11,dark);
+    for(const y of (L.loft?[.34,.48,2.3,4.22]:[.34,.48,2.42]))addI(W/2,y,.059,W,.12,.11,dark);
   }
   if(cottage){
     // The window sits above the reading chair on the long wall.

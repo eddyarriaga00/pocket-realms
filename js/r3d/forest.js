@@ -13,7 +13,7 @@ import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
 import {district} from './district.js';
 import {gravelClump,gravelHash,gravelShader} from './gravel.js';
-import {openCottageWindows,openWardWindows} from './window-views.js';
+import {openCottageWindows,openWardWindows,homeThreshold} from './window-views.js';
 import {swatch,hearthGlass,arlenCloth,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -1616,6 +1616,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
         };
       }
     }
+    if(name==='cottage'||name==='arlen')scene.userData.homeDoor=homeThreshold(scene,name==='cottage');
     if(name==='cottage')dressHearth(scene,glowTex);
     else if(city&&['college','arlen','infirmary'].includes(name))openWardWindows(scene,name);
     if(['college','arlen','infirmary','cottage'].includes(name))dressEaves(scene,name,draft);

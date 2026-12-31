@@ -1,6 +1,7 @@
 // Doors for the Lost Forest buildings that have no world-object room of their own:
 // the village houses (drawn from the district plots) and the eight roadside houses.
 // Rooms refit the existing layouts to the period. They hold no searchable stock.
+import {lodgeRooms,copperleafRoom} from './sunwheel.js';
 import {T} from '../world.js';
 import {chapterLayout,chapterDoors} from './interiors.js';
 import {districts} from './outlands.js';
@@ -153,7 +154,9 @@ export function lodgingRoom(o,layouts,f={}){
   const people=fit.keeper&&base.people.length?[[fit.keeper[0],...base.people[0].slice(1,5),
     {modern:0,avatar:3,relation:fit.keeper[0]},[fit.keeper[1]]]]:[];
   const clutter=['book','cup','bottle'];
-  return {name,sub:store?'Order a meal at the counter':o.type==='relay'?'Come in from the road':'Read the note at the writing desk.',lodging:store?'store':o.id,
+  const room={name,sub:store?'Order a meal at the counter':o.type==='relay'?'Come in from the road':'Read the note at the writing desk.',lodging:store?'store':o.id,
     kiln:true,noSearch:true,people,pieces,tips,clutter,counter:clutter,desk:clutter,
     floor:'wood',wall:village?.wall||'#a98d72',village:o.village,acc:'#d69552'};
+  if(o.type==='relay'&&o.id===2&&f.campaign)return copperleafRoom(room);
+  return o.type==='relay'&&o.shop==='inn'&&f.campaign?lodgeRooms(room):room;
 }
