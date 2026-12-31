@@ -1,5 +1,8 @@
 // Explicit list excludes asset builders and script generators. Run from repo root.
 import {spawnSync} from 'node:child_process';
+// Fail before the longer play tests if a release would strand offline players.
+const pack = spawnSync(process.execPath, ['tools/offline-manifest.mjs', '--check'], {stdio:'inherit'});
+if (pack.status !== 0) process.exit(1);
 const suites = [
   'hud-layout','line-time','eclipse-lines','child-voice','chapter-card','chapter-flow','narrator-voice','cast-voice','trail-voice','chat-voice','passing-voice','chapter-one-voice',
   'demeanor','night-watch','rest','furniture','hitboxes','window-views','echoes','reedbank','forest-secrets','trail-memory','red-deer','woodland-fauna','pet-reach','companion-models','swords','field-craft','camera-clearance','field-combat','field-guard','contact','field-guide','objective-hud','save-status','workplaces','rivalries','armour','runtime','hold-input','checkpoint','calendar','atlas-weather','cellar','chapter-placement','childhood',

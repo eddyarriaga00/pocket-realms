@@ -64,31 +64,108 @@ async function fetchCode(req, download) {
   return response;
 }
 
+function versionFor(pathname) {
+  return /\/sounds\/voice\/(?:cast\/(?:meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak))\.mp3$/.test(pathname) ? '?speech=235' :
+    /\/sounds\/voice\/narrator\/[a-z0-9-]+\.mp3$/.test(pathname) ? '?reading=228' :
+    /\/sounds\/voice\/(?:cast|elias)\/[a-z0-9_-]+\.mp3$/.test(pathname) ? '?speech=233' :
+    /\/models\/(?:nature|city|townprops|village)\.glb$/.test(pathname) ? '?bake=358' :
+    /\/models\/eclipse\/(?:loom|spring|chimes|still)\.glb$/.test(pathname) ? '?craft=358' :
+    pathname.endsWith('/models/eclipse/resin.glb') ? '?larch=357' :
+    pathname.endsWith('/models/eclipse/keeper-supper.glb') ? '?supper=356' :
+    pathname.endsWith('/models/eclipse/woodland.glb') ? '?woodland=357' :
+    pathname.endsWith('/models/eclipse/street-loot.glb') ? '?satchel=1' :
+    pathname.endsWith('/models/eclipse/footway.glb') ? '?footway=353' :
+    pathname.endsWith('/models/eclipse/snowhare.glb') ? '?keepers=351' :
+    /\/models\/eclipse\/(?:quill|iven|belfry|bound|rime|measure|lanework|font)\.glb$/.test(pathname) ? '?bake=359' :
+    WARD.test(pathname) ? '?ward=359' :
+    pathname.endsWith('/models/eclipse/cottage.glb') ? '?hearth=386' :
+    HEARTH.test(pathname) ? '?hearth=359' :
+    WAYSIDE.test(pathname) ? '?wayside=359' :
+    // Refresh only the sculpt and the two adult Shibu portraits.
+    /\/(?:models\/eclipse\/knight\.glb|icons\/eclipse\/age-18-1(?:-face)?\.webp)$/.test(pathname) ? '?cast=shibu-52' :
+    CAST.test(pathname) ? '?cast=' + CAST_REVISION :
+    STILLS.test(pathname) ? '?stills=' + STILLS_REVISION : '';
+}
+// null for code, which the offline pack keeps in its own versioned bucket.
+function packKey(pathname) { return HEAVY.test('/x' + pathname) ? versionFor(pathname) : null; }
+
+// The complete offline copy. js/offline-pack.js writes it; the worker only reads it.
+// The pointer changes only after a new copy is whole, so the old one keeps working.
+const PACK_META = 'pocketrealms-pack-meta';
+async function packPointer() {
+  try {
+    const saved = await caches.match(new URL('pack-active.json', self.location.href).href, {cacheName:PACK_META});
+    return saved ? await saved.json() : null;
+  } catch { return null; }
+}
+async function packed(req, bucket) {
+  try {
+    const cacheName = bucket || (await packPointer())?.bucket;
+    if (!cacheName) return null;
+    const url = new URL(req.url);
+    url.search = '';
+    if (url.pathname.endsWith('/')) url.pathname += 'index.html';
+    return await caches.match(url.href, {cacheName}) || null;
+  } catch { return null; }
+}
+// A page opened from the offline copy keeps loading that copy, even if the signal returns.
+// Browsers stop idle workers, so the choice is stored as well as remembered.
+const pinned = new Map();
+const pinKey = id => new URL('pin-' + id, self.location.href).href;
+async function pin(id, bucket) {
+  pinned.set(id, bucket);
+  try { await (await caches.open(PACK_META)).put(pinKey(id), new Response(bucket)); }
+  catch { /* Still pinned until this worker stops. */ }
+}
+async function pinOf(id) {
+  if (!id) return null;
+  if (!pinned.has(id)) {
+    let bucket = null;
+    try { bucket = await (await caches.match(pinKey(id), {cacheName:PACK_META}))?.text() || null; }
+    catch { /* Storage blocked. */ }
+    pinned.set(id, bucket);
+  }
+  return pinned.get(id);
+}
+
+async function partial(response, header) {
+  const range = /^bytes=(\d*)-(\d*)$/.exec(header);
+  if (!range || !(range[1] || range[2])) return response;
+  const bytes = await response.arrayBuffer(), size = bytes.byteLength;
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (start >= size || start > end) return new Response(null, {status:416, headers:{'Content-Range':'bytes */' + size}});
+  return new Response(bytes.slice(start, end + 1), {status:206, headers:{
+    'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream',
+    'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+    'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes'
+  }});
+}
+// Online seeks still go to the server. Offline, cut the range from the saved file.
+async function ranged(event, heavy) {
+  try { return await fetch(event.request); }
+  catch {
+    const plain = {request:new Request(event.request.url), clientId:event.clientId, waitUntil:p => event.waitUntil(p)};
+    const full = await (heavy ? asset(plain) : networkFirst(plain, true));
+    return full.status === 200 ? partial(full, event.request.headers.get('range')) : full;
+  }
+}
+
 async function asset(event) {
   const req = event.request;
   const url = new URL(req.url);
-  const version = /\/sounds\/voice\/(?:cast\/(?:meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak))\.mp3$/.test(url.pathname) ? '?speech=235' :
-    /\/sounds\/voice\/narrator\/[a-z0-9-]+\.mp3$/.test(url.pathname) ? '?reading=228' :
-    /\/sounds\/voice\/(?:cast|elias)\/[a-z0-9_-]+\.mp3$/.test(url.pathname) ? '?speech=233' :
-    /\/models\/(?:nature|city|townprops|village)\.glb$/.test(url.pathname) ? '?bake=358' :
-    /\/models\/eclipse\/(?:loom|spring|chimes|still)\.glb$/.test(url.pathname) ? '?craft=358' :
-    url.pathname.endsWith('/models/eclipse/resin.glb') ? '?larch=357' :
-    url.pathname.endsWith('/models/eclipse/keeper-supper.glb') ? '?supper=356' :
-    url.pathname.endsWith('/models/eclipse/woodland.glb') ? '?woodland=357' :
-    url.pathname.endsWith('/models/eclipse/street-loot.glb') ? '?satchel=1' :
-    url.pathname.endsWith('/models/eclipse/footway.glb') ? '?footway=353' :
-    url.pathname.endsWith('/models/eclipse/snowhare.glb') ? '?keepers=351' :
-    /\/models\/eclipse\/(?:quill|iven|belfry|bound|rime|measure|lanework|font)\.glb$/.test(url.pathname) ? '?bake=359' :
-    WARD.test(url.pathname) ? '?ward=359' :
-    url.pathname.endsWith('/models/eclipse/cottage.glb') ? '?hearth=386' :
-    HEARTH.test(url.pathname) ? '?hearth=359' :
-    WAYSIDE.test(url.pathname) ? '?wayside=359' :
-    // Refresh only the sculpt and the two adult Shibu portraits.
-    /\/(?:models\/eclipse\/knight\.glb|icons\/eclipse\/age-18-1(?:-face)?\.webp)$/.test(url.pathname) ? '?cast=shibu-52' :
-    CAST.test(url.pathname) ? '?cast=' + CAST_REVISION :
-    STILLS.test(url.pathname) ? '?stills=' + STILLS_REVISION : '';
+  const version = versionFor(url.pathname);
   if (version) url.search = version;
   const key = version ? url.href : req;
+  // A file that changed under an unchanged name stays with its pack until the swap is done.
+  const pack = await packPointer();
+  const stored = url.origin + url.pathname + version;
+  if (pack?.overrides?.includes(stored)) {
+    try {
+      const hit = await caches.match(stored, {cacheName:pack.bucket});
+      if (hit) return hit;
+    } catch { /* Fall through. */ }
+  }
   let cache, previous;
   try {
     cache = await caches.open(ASSETS);
@@ -123,15 +200,40 @@ async function networkFirst(event, own) {
       if (hit?.ok) return hit;
     } catch { /* Storage blocked. */ }
   }
+  const opening = own && req.mode === 'navigate';
+  const build = own && !opening && await pinOf(event.clientId);
+  if (build) {
+    const saved = await packed(req, build);
+    if (saved) return saved;
+  }
+  // A phone can still be joined to Wi-Fi after the connection goes away.
+  // Only bound navigation time if we already have the requested page.
+  const installed = opening && (await packPointer())?.bucket;
+  const backup = installed && await packed(req, installed);
+  const openSaved = async () => {
+    if (event.resultingClientId) await pin(event.resultingClientId, installed);
+    return backup;
+  };
+  if (backup && self.navigator.onLine === false) return openSaved();
+  const controller = backup && new AbortController();
+  const timer = controller && setTimeout(() => controller.abort(), 4000);
   let response;
   try {
-    // A media seek must carry its original Range header to the server.
     response = own && !req.headers.has('range')
-      ? await fetchCode(req, () => fetch(req.url, {cache:'no-cache', credentials:'same-origin'}))
+      ? await fetchCode(req, () => fetch(req.url, {cache:'no-cache', credentials:'same-origin', signal:controller?.signal}))
       : await fetch(req);
+    if (backup && response.status >= 500) return openSaved();
   } catch {
-    try { return await caches.match(req, {ignoreSearch:true}) || Response.error(); }
-    catch { return Response.error(); }
+    if (backup) return openSaved();
+    const saved = own && await packed(req);
+    if (saved) return saved;
+    // Prefer this worker's own copy over files from an unfinished pack.
+    try {
+      return await caches.match(req, {ignoreSearch:true, cacheName:CACHE}) ||
+        await caches.match(req, {ignoreSearch:true}) || Response.error();
+    } catch { return Response.error(); }
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   if ((response.ok || response.type === 'opaque') && response.status !== 206 && !req.headers.has('range')) {
     remember(event, response);
@@ -152,6 +254,12 @@ self.addEventListener('fetch', event => {
   }
   if (!OURS(url)) return;
   const own = url.origin === self.location.origin;
-  const heavy = own && HEAVY.test('/x' + url.pathname) && !req.headers.has('range');
-  event.respondWith(heavy ? asset(event) : networkFirst(event, own));
+  // The pack downloader verifies and stores these itself.
+  if (own && url.searchParams.has('pack')) return;
+  const heavy = own && HEAVY.test('/x' + url.pathname);
+  if (own && req.headers.has('range')) event.respondWith(ranged(event, heavy));
+  else event.respondWith(heavy ? asset(event) : networkFirst(event, own));
+});
+self.addEventListener('message', event => {
+  if (event.data?.type === 'pack-protocol') event.ports[0]?.postMessage({protocol:1});
 });

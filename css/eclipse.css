@@ -3738,3 +3738,11 @@ body #subs .line.waiting.waiting{display:none}
 #childGame.teaLive.reading .cg-foot{opacity:.55}
 #childGame.teaLive .cg-stage:not(:has(.mk-bar)){font:500 16px/1.2 var(--serif);color:#f2ddb4;text-align:center}
 #childGame.teaLive .cg-say:has(span:empty){display:none}
+
+#options .offlineGame {padding:6px 3px 0;font:400 1.15em/1.35 'EB Garamond',Georgia,serif}
+#options .offlineGame h3 {margin:0;color:#f3d7a4;font:600 1em/1.35 Cinzel,Georgia,serif;letter-spacing:.045em}
+#options .offlineGame p {margin:12px 0}
+#options .offlineGame div {font-variant-numeric:tabular-nums;color:#ebc7dd}
+#options .offlineGame progress {width:100%;accent-color:#e4bc89;height:9px}
+#options .offlineGame button {width:100%;padding:9px 6px;margin:10px 0;color:#ffe6b8;border-color:#debc85a6;background:#dab07912}
+#options .offlineGame button:disabled {opacity:.65}

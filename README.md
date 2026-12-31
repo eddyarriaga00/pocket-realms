@@ -15,6 +15,12 @@ Pocket Realms is a 3D action RPG for mobile and desktop browsers.**
 A Pocket game, alongside [PocketSurvival](https://github.com/eddyarriaga00/pocket-survival),
 [PocketSoccer](https://github.com/eddyarriaga00/pocket-soccer) and [PocketFall](https://github.com/eddyarriaga00/pocketfall).
 
+## Play offline
+
+While connected, open **Play offline** on the title screen and choose **Download game**. Keep the game open until it says **Ready offline**. Pause and resume from the same menu. Open the game from the same browser or installed Home Screen app you used for the download. Each may have its own storage.
+
+Local journeys work without signing in. Reconnect for sign-in, live chat and updates. Return to **Play offline** to update or repair the download. Browsers can reclaim storage, so keep a backup of important saves before clearing site data.
+
 ## How to play
 
 Choose Age 7 for the full journey. The other seven starting points cover the storm at twelve
@@ -95,6 +101,8 @@ Trees, bushes, rocks, ferns, flowers and mushrooms (`models/nature.glb`), the to
 
 
 ## Regression checks
+
+After changing any shipped game files, run `node tools/offline-manifest.mjs` and include the updated `offline-files.json` in the same release. The regression suite checks for stale entries. With Playwright installed, run `node tools/offline-world.cjs` and `BROWSER=chromium node tools/offline-world.cjs` for a disconnected playthrough.
 
 Run `node tools/regression.mjs` from the repository root with Node 24. It runs each suite in a fresh process and reports all failures. It skips art and story generators.
 
