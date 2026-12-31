@@ -440,13 +440,13 @@ function speakingMouth() {
   return (speechMaterial = faceMat(texture));
 }
 
-function animateMouth(ch, dt, talking) {
+function animateMouth(ch, dt, talking, level) {
   const mouth = ch.mouth;
   if (!mouth || (!talking && !ch.speech)) return;
   if (!mouth.visible || !ch.root.visible) talking = false;
   // Uneven syllable spacing with a short pause between groups.
   const t = ch.t;
-  const target = talking ? Math.max(0, .39 + .56 * Math.sin(18*t + .8*Math.sin(5*t))) *
+  const target = talking ? level ?? Math.max(0, .39 + .56 * Math.sin(18*t + .8*Math.sin(5*t))) *
     Math.min(1, Math.max(0, 1.2 + 1.5*Math.sin(3.4*t))) : 0;
   const previous = ch.speech || 0;
   const k = previous + (target - previous) * -Math.expm1(-28 * dt);
@@ -1108,6 +1108,195 @@ function pickPose(ch,dt,sp,st){
 /* The ground speed of each stride played at its own pace, in the units of `state.speed` (0.8 of a metre of rig per
    second). Measured from the clips by tools/footing.cjs: the speed of a foot as it passes under the hips. */
 const GAIT={Walk_Loop:1.07,Jog_Fwd_Loop:3.9,Sprint_Loop:6.8},CROUCH_PACE=.41; /* crouch-walk measured the same way, crouch:true */
+/* Conversation acting for the heroes and named cast (st.perform). Gestures follow the recorded line's loudness and
+   pauses when there is one, and an irregular phrase clock when there isn't. Everything is layered over the sampled
+   clip from the waist up, so feet, stride and grips on the ground stay where the clip put them. */
+// [shoulder forward, elbow out, elbow bend, forearm turn, hand inward, share taken by a second free arm]
+const GESTURES={
+  offer:[.3,.08,.95,1.1,.05,0], beat:[.2,.05,.8,.3,.1,0], open:[.2,.3,.72,.95,-.25,.85],
+  chest:[.64,.08,1.1,.15,.55,0], point:[.5,.06,.55,-.35,0,0], weigh:[.24,.16,1.05,1.25,-.1,.5], still:[0,0,.08,0,0,0]};
+// [amplitude, tempo, favoured side (1 left), head cant, attentive lean, gestures]
+const MANNER={
+  1:[.95,1,-1,.025,.03,['beat','offer','still','chest']], 2:[1.1,1.12,1,-.05,.02,['open','offer','weigh','beat']],
+  3:[.82,.86,1,.05,.045,['offer','chest','still','beat']], 4:[1.15,1.2,-1,.03,.015,['point','open','beat','weigh']],
+  5:[1,.95,-1,-.04,.04,['chest','weigh','offer','open']], 6:[.9,.9,1,-.02,.025,['beat','weigh','point','still']],
+  Elias:[.8,.82,-1,.04,.05,['offer','beat','still','chest']]};
+const ACT=['flexL','outL','bendL','turnL','inL','flexR','outR','bendR','turnR','inR','lean','sway','nod','yaw','roll','eyeX','eyeY'];
+const _turnW=new T.Quaternion(),_turnP=new T.Quaternion(),_turnR=new T.Quaternion(),_turnA=new T.Vector3();
+/* Turn a bone about an axis of the actor. Rotations are chained by hand: the rig's uneven arm scales skew a
+   world matrix, and its decomposed rotation jumps as an elbow bends. */
+function actorTurn(ch,bone,x,y,z,angle){
+  if(Math.abs(angle)<1e-4)return;
+  _turnP.identity();
+  for(let p=bone.parent;p&&p!==ch.root;p=p.parent)_turnP.premultiply(p.quaternion).normalize();
+  _turnW.copy(_turnP).multiply(bone.quaternion).premultiply(_turnR.setFromAxisAngle(_turnA.set(x,y,z),angle));
+  bone.quaternion.copy(_turnP.invert().multiply(_turnW));
+}
+function newPerformance(look){
+  let seed=2166136261;
+  for(const c of String(look.relation||look.avatar||look.hair||''))seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+  const own=MANNER[look.relation]||(!look.relation&&MANNER[look.avatar]);
+  const keys=Object.keys(GESTURES);
+  const manner=own||[.85+(seed%31)/100,.85+(seed>>>5)%31/100,seed&1?1:-1,((seed>>>9)%11-5)/100,.02+(seed>>>13)%4/100,
+    [0,1,2,3].map(i=>keys[(seed>>>(3*i+2))%(keys.length-1)])];
+  const p={seed,manner,x:{},v:{},to:{},t:0};
+  for(const k of ACT)p.x[k]=p.v[k]=p.to[k]=0;
+  return restPerformance(p);
+}
+function restPerformance(p){
+  for(const k of ACT)p.x[k]=p.v[k]=p.to[k]=0;
+  p.role=null;p.voiced=false;p.quiet=9;p.slow=0;p.since=0;p.gesture='still';p.side=p.manner[2];
+  p.accentAt=-9;p.nodAt=-9;p.nodTwice=false;p.heard=0;p.hush=0;p.next=0;p.phraseEnd=0;p.resume=0;p.glanceAt=0;p.gx=p.gy=0;p.tilt=0;p.headYaw=0;p.live=false;
+  return p;
+}
+function roll(p){
+  p.seed=(p.seed+0x6d2b79f5)>>>0;
+  let v=Math.imul(p.seed^p.seed>>>15,p.seed|1);
+  v^=v+Math.imul(v^v>>>7,v|61);
+  return((v^v>>>14)>>>0)/4294967296;
+}
+function newPhrase(p){
+  const list=p.manner[5];
+  let pick=list[Math.floor(roll(p)*list.length)];
+  if(pick===p.gesture)pick=list[(list.indexOf(pick)+1)%list.length];
+  p.gesture=pick;p.since=0;
+  p.side=roll(p)<.74?p.manner[2]:-p.manner[2];
+  p.tilt=(roll(p)-.5)*.12;p.headYaw=(roll(p)-.5)*.2;
+  p.size=.78+roll(p)*.34;
+}
+function perform(ch,dt,sp,st){
+  // Cuts, attacks and reduced motion clear at once. Everything else lets the pose ease away.
+  if(!st.perform||st.gentle||st.cutToMark||st.vigil||st.down||st.aim||st.cast||st.dash||st.art||st.ring||
+     st.stance||st.boxing||st.brace||st.aerial||ch.swingT>0||ch.hookT>0){if(ch.act?.live)restPerformance(ch.act);return}
+  const away=ch.lodLo||st.air||st.dance||st.swim||st.skating||st.crawl||st.pick>0&&st.pick<1;
+  if(away){
+    const p=ch.act;
+    if(!p?.live)return;
+    for(const k of ACT)p.to[k]=0;
+    p.voiced=false;p.quiet=9;p.role=null;p.nodAt=-9;
+    pose(ch,p,Math.min(.05,Math.max(0,dt)));
+    if(ACT.every(k=>Math.abs(p.x[k])<.004))restPerformance(p);
+    return;
+  }
+  const p=ch.act||(ch.act=newPerformance(ch.look));
+  // A long frame advances the springs once; it never replays missed gestures.
+  const h=Math.min(.05,Math.max(0,dt));
+  p.t+=h;p.since+=h;p.live=true;
+  const [amp,tempo,favoured,cant,lean]=p.manner;
+  const recorded=st.speech!=null,other=st.heard!=null;
+  let talking=false,level=0;
+  if(st.voiceHold||other&&!recorded){/* loading, interrupted or someone else's line */}
+  else if(recorded){level=st.speech;talking=true}
+  else if(st.talk){
+    if(p.t>=p.phraseEnd&&p.t>=p.resume){
+      p.phraseEnd=p.t+(1+roll(p)*1.7)/tempo;p.resume=p.phraseEnd+.3+roll(p)*.55;p.next=p.t+.2+roll(p)*.3;
+    }
+    if(p.t<p.phraseEnd){
+      level=.34;talking=true;
+      if(p.t>=p.next){level=.85;p.next=p.t+(.45+roll(p)*.7)/tempo}
+    }
+  }else p.phraseEnd=p.resume=0;
+  // Speech with a short stutter stays one phrase; a real pause lets the hands settle.
+  const sound=talking&&level>(p.voiced?.055:.12);
+  if(sound){
+    if(!p.voiced||p.quiet>.3){newPhrase(p);p.voiced=true}
+    else if(p.since>2.7/tempo&&level-p.slow>.12)newPhrase(p);
+    if(level-p.slow>.2&&p.t-p.accentAt>.45/tempo)p.accentAt=p.t;
+    p.quiet=0;
+  }else{
+    p.quiet+=h;
+    if(!talking&&p.quiet>.08||p.quiet>.34)p.voiced=false;
+  }
+  p.slow+=(level-p.slow)*(1-Math.exp(-h*5));
+  const speaking=p.voiced;
+  const attending=!speaking&&!talking&&(other||!!st.listening);
+  // Nods answer the end of the other speaker's phrase, not a metronome.
+  if(attending){
+    if(p.role!=='listen'){p.role='listen';p.next=p.t+1.2+roll(p)*2.4;p.tilt=cant+(roll(p)-.5)*.07;p.headYaw=(roll(p)-.5)*.07;p.heard=p.hush=0}
+    let cue=false;
+    if(other){
+      if(st.heard>.12){p.heard+=h;p.hush=0}
+      else if(st.heard<.06){p.hush+=h;if(p.hush>.22){cue=p.heard>.45&&roll(p)<.75;p.heard=0}}
+    }else if(p.t>=p.next){cue=true;p.next=p.t+2.6+roll(p)*3.6}
+    if(cue&&p.t-p.nodAt>1.5){p.nodAt=p.t+.12+roll(p)*.22;p.nodTwice=roll(p)<.3}
+  }else{
+    if(speaking)p.role='speak';
+    else if(!talking&&p.role){p.role=null;p.tilt=0;p.headYaw=0}
+    p.nodAt=-9;
+  }
+  if(p.t>=p.glanceAt){
+    // Speakers look off while choosing words; listeners mostly hold the speaker's eye.
+    const away=roll(p)<(speaking?.34:attending?.12:.45);
+    p.gx=away?(roll(p)<.5?-1:1)*(1+roll(p)*1.6):(roll(p)-.5)*.5;
+    p.gy=away?(roll(p)-.6)*.9:(roll(p)-.5)*.25;
+    p.glanceAt=p.t+(away?.3+roll(p)*.55:.8+roll(p)*2.2);
+  }
+  const to=p.to;
+  for(const k of ACT)to[k]=0;
+  const walking=Math.min(1,sp/.8),jog=Math.max(0,Math.min(1,(2.6-sp)/.8));
+  const posed=st.chore||ch.workBlend>.02;
+  const head=(posed?.3:1)*jog;
+  const arms=st.hands===false||posed||st.testimony||st.measure||st.seated||st.kneel||st.pitch||st.roll||st.crouch||st.grip||st.bow||ch.wep==='bow'?0:jog*(1-.45*walking);
+  const nodded=p.t-p.nodAt;
+  const nodBeat=nodded>0&&nodded<.5?Math.sin(Math.PI*nodded/.5):p.nodTwice&&nodded>.56&&nodded<.94?.6*Math.sin(Math.PI*(nodded-.56)/.38):0;
+  const hit=p.t-p.accentAt,accent=hit>=0&&hit<.36?Math.sin(Math.PI*hit/.36):0;
+  to.eyeX=p.gx*head;to.eyeY=p.gy*head;
+  if(speaking){
+    const g=GESTURES[p.gesture],k=amp*(p.size||1)*arms;
+    const rightBusy=ch.gear.sword&&ch.gear.sword.visible!==false&&ch.wep&&ch.wep!=='fist';
+    // The idle right arm hangs further back, so only the left hand can reach the chest without sinking into it.
+    const side=ch.twin?(rightBusy||p.gesture==='chest'?0:-1):rightBusy||p.gesture==='chest'?1:p.side;
+    // The hand keeps travelling a little through a long phrase instead of freezing at its pose.
+    const drift=Math.sin(p.since*2.1*tempo);
+    for(const s of side?[1,-1]:[]){
+      if(s<0&&rightBusy||s>0&&ch.twin)continue;
+      const share=(s===side?1:g[5])*(walking>.5&&s!==side?0:1)*k;
+      if(!share)continue;
+      const n=s>0?'L':'R';
+      to['flex'+n]=share*(g[0]+.05*drift+.07*accent);
+      to['out'+n]=share*(g[1]+.03*drift);
+      to['bend'+n]=share*(g[2]+.09*drift+.3*accent);
+      to['turn'+n]=share*g[3];
+      to['in'+n]=share*g[4];
+    }
+    to.lean=(.018+.035*p.slow+.025*accent)*amp*head;
+    to.sway=-favoured*p.headYaw*.25*head;
+    to.nod=(.085*accent+.035*p.slow-.015)*amp*head;
+    to.yaw=p.headYaw*head;to.roll=(p.tilt+cant*.5)*head;
+  }else if(attending){
+    to.lean=lean*head;
+    to.nod=(.025+.14*nodBeat)*head;
+    to.yaw=p.headYaw*head;to.roll=p.tilt*head;
+  }else{
+    // A held breath between phrases, and small irregular looks when nobody is talking.
+    to.nod=(talking?-.01:0)*head;
+    to.yaw=(talking?p.headYaw*.6:p.gx*.045)*head;to.roll=(talking?p.tilt*.5:cant*.4)*head;
+  }
+  pose(ch,p,h);
+}
+function pose(ch,p,h){
+  const to=p.to;
+  for(const k of ACT){
+    // Resting joints need no spring calculation.
+    if(!to[k]&&!p.x[k]&&!p.v[k])continue;
+    const w=k[0]==='e'?22:k==='nod'?15:k==='bendL'||k==='bendR'?8:7;
+    const d=p.x[k]-to[k],c=(p.v[k]+w*d)*h,e=Math.exp(-w*h);
+    p.v[k]=(p.v[k]-w*c)*e;p.x[k]=to[k]+(d+c)*e;
+    if(!to[k]&&Math.abs(p.x[k])+Math.abs(p.v[k])<1e-5)p.x[k]=p.v[k]=0;
+  }
+  const x=p.x,B=ch.bones,chest=B['DEF-spine003'],skull=B['DEF-head'];
+  if(chest){actorTurn(ch,chest,1,0,0,x.lean);actorTurn(ch,chest,0,1,0,x.sway)}
+  for(const s of [1,-1]){
+    const n=s>0?'L':'R',upper=B['DEF-upper_arm'+n],fore=B['DEF-forearm'+n],palm=B['DEF-hand'+n];
+    if(!upper||!fore||Math.abs(x['flex'+n])+Math.abs(x['bend'+n])+Math.abs(x['out'+n])<.002)continue;
+    actorTurn(ch,upper,1,0,0,-x['flex'+n]);actorTurn(ch,upper,0,0,1,s*x['out'+n]);actorTurn(ch,upper,0,1,0,-s*x['in'+n]);
+    actorTurn(ch,fore,1,0,0,-x['bend'+n]);actorTurn(ch,fore,0,1,0,-s*x['in'+n]*.5);
+    fore.rotateY(s*x['turn'+n]*.55);palm?.rotateY(s*x['turn'+n]*.45);
+  }
+  if(skull)skull.quaternion.multiply(_q1.setFromAxisAngle(_up,x.yaw))
+    .multiply(_q1.setFromAxisAngle(_d.set(1,0,0),x.nod)).multiply(_q1.setFromAxisAngle(_d.set(0,0,1),x.roll));
+  if(ch.gaze){ch.gaze.x+=x.eyeX;ch.gaze.y+=x.eyeY}
+}
 export function animate(ch, dt, st = {}) {
   // A staged cut can interrupt a jump, crouch, dash or conversation.
   // Discard only render-time overlays. The simulation owns combat and saves.
@@ -1157,7 +1346,7 @@ export function animate(ch, dt, st = {}) {
   else if (st.crouch || st.crawl || (st.pick > .02 && st.pick < .6 && sp < 1.2)) { base='Crouch_Idle_Loop'; if (sp > .15 && !st.crawl) { next='Crouch_Fwd_Loop'; blend=Math.min(1,sp/.6); } }
   else if (st.dance) base='Dance_Loop';
   else if (sp < .08 || (sp < .25 && st.talk)) {
-    if (st.talk&&!st.testimony&&!st.directed&&!st.chore&&!st.seated&&!st.kneel) base='Idle_Talking_Loop';
+    if (st.talk&&!st.perform&&!st.testimony&&!st.directed&&!st.chore&&!st.seated&&!st.kneel) base='Idle_Talking_Loop';
   }
   /* Each gait covers the ground at its own pace (GAIT, below). Below a full walk the idle pose shortens the step,
      and between gaits the two strides are mixed, so a planted foot always travels at the speed of the ground. */
@@ -1180,7 +1369,8 @@ export function animate(ch, dt, st = {}) {
   // A settled crouch goes down and comes back up slowly. Walking off ends it.
   if(st.settle)ch.settling=true;
   else if(ch.settling&&(sp>.25||st.cutToMark||(ch.w.Crouch_Idle_Loop||0)<.02))ch.settling=false;
-  const rate=st.ring?.plant?23:jumping || ch.w.Jump_Loop>.001 ? 25 : sp>.25 ? 11 : ch.settling?3.2 : 8;
+  const striding=st.onFoot&&!ch.settling&&(sp>.08||ch.w.Walk_Loop>.01||ch.w.Jog_Fwd_Loop>.01||ch.w.Sprint_Loop>.01);
+  const rate=st.ring?.plant?23:jumping || ch.w.Jump_Loop>.001 ? 25 : striding ? 17 : sp>.25 ? 11 : ch.settling?3.2 : 8;
   const r = ch.poseReady ? 1-Math.exp(-dt*rate) : 1;
   ch.poseReady=true;
   // A landing or a flinch plays once over the pose and hands back to it.
@@ -1221,7 +1411,8 @@ export function animate(ch, dt, st = {}) {
           sd=TPL.clips.Sprint_Loop?.duration || 1;
     /* how fast this mix of strides covers the ground when played at its own pace; idle in the mix shortens the step */
     const still=ch.w.Idle_Loop || 0, pace=(walkW*GAIT.Walk_Loop+jogW*GAIT.Jog_Fwd_Loop+sprintW*GAIT.Sprint_Loop)/(moving+still);
-    const quick=Math.max(.72,Math.min(1.5,sp/Math.max(.05,pace)));
+    // Let both soles come to rest as the final stride blends out.
+    const quick=Math.max(st.onFoot?0:.72,Math.min(1.5,sp/Math.max(.05,pace)));
     const rate=quick*(walkW/wd+jogW/jd+sprintW/sd)/moving;
     const phase=ch.stridePhase ?? (ch.t%1);
     if (walk) { walk.time=phase*wd; walk.timeScale=rate*wd*way; }
@@ -1269,7 +1460,7 @@ export function animate(ch, dt, st = {}) {
       if(!st.talk&&voice<.001)voice=ch.lineVoice=0;
     }
     let eyeX=0,eyeY=0;
-    if(ch.gaze&&idle&&!st.skating&&!st.listening&&sp<1.3){
+    if(ch.gaze&&idle&&!(st.perform&&!ch.lodLo)&&!st.skating&&!st.listening&&sp<1.3){
       const phase=ch.t%8.3;
       const left=fixation(phase,1.25,.52),down=fixation(phase,3.73,.34),right=fixation(phase,6.55,.69);
       const weight=(1-sp/1.3)*(1-.4*voice);
@@ -1293,7 +1484,8 @@ export function animate(ch, dt, st = {}) {
       nod+=voice*.06*Math.sin(5*t)*(.5+.5*Math.cos(2*t));
       glance+=voice*.035*Math.sin(t);
     }
-    if (ch.listenWeight) {
+    if (st.perform && !ch.lodLo) nod=glance=0;
+    if (ch.listenWeight && !(st.perform && !ch.lodLo)) {
       const beat=Math.max(0,Math.sin(t*2.6));
       nod+=(.095*beat*beat*beat*beat-nod)*ch.listenWeight;
       glance*=1-ch.listenWeight;
@@ -1340,11 +1532,14 @@ export function animate(ch, dt, st = {}) {
       head.quaternion.multiply(_q1.setFromAxisAngle(_up,y*.5)).multiply(_q1.setFromAxisAngle(_d.set(1,0,0),-p*.7));
     }
     if(ch.gaze){
+      if(ch.act){ch.gaze.x=ch.gazeX??ch.gaze.x;ch.gaze.y=ch.gazeY??ch.gaze.y}
       const seek=st.gentle?1:-Math.expm1(-dt*28);
       ch.gaze.x+=(eyeX-ch.gaze.x)*seek;
       ch.gaze.y+=(eyeY-ch.gaze.y)*seek;
+      ch.gazeX=ch.gaze.x;ch.gazeY=ch.gaze.y;
     }
   }
+  perform(ch,dt,sp,st);
   if(st.seated||st.kneel){
     // Preserve the foot orientation from the idle clip as the knees bend.
     // Extend the splinted leg farther, keeping the other foot under the knee.
@@ -1751,8 +1946,10 @@ export function animate(ch, dt, st = {}) {
   // The field book has a live speaker, a listening pause and an
   // unsigned reply from the Margin. Let the hand settle between phrases.
   if(st.testimony&&!st.gentle){
-    const voice=ch.phraseWeight=(ch.phraseWeight||0)+((st.talk?1:0)-(ch.phraseWeight||0))*(-Math.expm1(-dt*6));
-    const accent=voice*(.5+.5*Math.sin(4.1*ch.t+.7*Math.cos(1.3*ch.t)));
+    // An acted line lifts the hand with its own loudness and lets it rest in the pauses.
+    const acted=st.perform&&ch.act?.live?ch.act:null;
+    const voice=ch.phraseWeight=(ch.phraseWeight||0)+(((acted?acted.voiced:st.talk)?1:0)-(ch.phraseWeight||0))*(-Math.expm1(-dt*6));
+    const accent=voice*(acted?Math.min(1,acted.slow*1.6):.5+.5*Math.sin(4.1*ch.t+.7*Math.cos(1.3*ch.t)));
     const left=st.testimony==='pell'||!!st.measure;
     if(st.measure)_ct.set(.51,1.38+.12*accent,.24);
     else if(st.testimony==='sable')_ct.set(-.173,1.39+.14*accent,.22-.064*accent);
@@ -1773,7 +1970,7 @@ export function animate(ch, dt, st = {}) {
     ch.mantle.x=ch.t;
     if(ch.mantleStride)ch.mantleStride.value=(ch.stridePhase??0)*2*Math.PI;
     ch.mantle.y+= (Math.min(1,sp*.16)-ch.mantle.y)*(1-Math.exp(-dt*7));
-    // The recording drives just the lips and jaw. Use the usual talking
+    // Keep lips and jaw on the same level as gestures. Use the usual talking
     // rhythm for unvoiced scenes, and keep reduced-motion faces at rest.
     let speech=0;
     if(!st.gentle&&st.voiceLevel!=null)speech=st.voiceLevel;
@@ -1789,7 +1986,7 @@ export function animate(ch, dt, st = {}) {
     for (let i = 0; i < pa.length; i += 3) { const d = (1.125 - b[i + 1]) * 2, w = Math.sin(ch.t * (2.2 + sp * 0.8) + b[i] * 9 + b[i + 2] * 7) * (0.012 + Math.min(0.03, sp * 0.006)) * d; pa[i] = b[i] * (1 + w); pa[i + 2] = b[i + 2] * (1 + w) - d * d * back; pa[i + 1] = b[i + 1] + d * d * back * 0.35; }
     g.attributes.position.needsUpdate = true; ch.tailsMoved = sp > 0.05; }
   if (ch.gear.tail) ch.gear.tail.rotation.x = 0.25 + Math.min(0.9, sp * 0.16) + Math.sin(ch.t * 4) * 0.08;
-  if (st.talk || ch.speech) animateMouth(ch, dt, st.talk && !st.gentle);
+  if (st.talk || ch.speech) animateMouth(ch, dt, st.talk && !st.gentle, st.perform ? st.voiceLevel : null);
   // Tighten the eyes through a cut, then relax back into the idle pose.
   // Keep the eye centre fixed and leave shared materials untouched.
   if(ch.eyes && !ch.lodLo){

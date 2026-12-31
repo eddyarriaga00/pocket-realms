@@ -40,6 +40,7 @@ import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSite
 import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
+import {groundStride,stridePose} from './travel-motion.js';
 import {createPetCare,startCare,stepCare,careReach,careActions} from './pet-care.js';
 import {railAction,drinkBeat} from './rail-action.js';
 import {makeLace,advanceLace,performLace,SEAT} from './lamp-lace.js';
@@ -3970,18 +3971,35 @@ export async function createR3D(G) {
       st.crawl=true;
       c.ch.crawlW=1;
     }
+    const mainCast=!!G.eclipseTerrain&&(hero||!!e.voiceRole);
+    if(mainCast)groundStride(c,st,dt,speed,yawWas,reset||resume||G.cut||G.cine||G.hitStop>0||turn>=40,G.gentle);
+    const onFoot=mainCast&&c.footSpeed!=null;
+    // Heroes and named people act out conversations; crowds and Classic keep the plain clips.
+    c.principal||=!!(hero||st.principal||st.voiceRole||e.voiceRole||look.relation);
+    const perform=c.principal&&!!G.eclipseTerrain;
     // Names on player saves can match an NPC. Use the staged role, including
     // the flashback in which the player controls Elias, for mouth movement.
     let voiceLevel,speaking=false;
+    const role=hero?(frameChild?.asElias?'Elias':'You'):st.voiceRole||e.voiceRole;
     if (voiceFrame) {
-      const role=hero?(frameChild?.asElias?'Elias':'You'):st.voiceRole||e.voiceRole;
       if(role){speaking=role===voiceFrame.speaker;voiceLevel=speaking?voiceFrame.level:0}
       // Narration belongs to nobody on stage, including scripted talkers.
       if(voiceFrame.speaker==='Narrator')voiceLevel=0;
     }
     animate(c.ch, G.hitStop > 0 ? dt * .12 : dt, {
-      voiceLevel,
-      directed:st.directed||staged,cutToMark, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, vigil:st.vigil, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening&&!speaking, bow:st.bow, brace:st.brace&&{...st.brace,ground:(px,pz)=>gy(px*TS,pz*TS)+(trail?trail(px,pz):0)-r.position.y}, air:st.air, dash:st.dash, grip:st.grip, settle:st.settle, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: st.talk||speaking, dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+      onFoot,
+      voiceLevel,perform,
+      speech:perform&&speaking?voiceLevel:null,
+      // Only partners attend a line. Shopkeepers and passing couriers keep working.
+      heard:perform&&!speaking&&voiceFrame?.speaker&&voiceFrame.speaker!=='Narrator'&&
+        (hero||st.listening||st.talk||st.voiceRole||e.voiceRole&&st.still||
+         voiceFrame.caption&&frameChild?.atRail&&role==='Elias')?(voiceFrame.level??0):null,
+      voiceHold:perform&&!!voiceFrame&&!speaking,
+      // Scripted tableaux place the hands themselves; only their heads act.
+      hands:st.hands===true||st.hands!==false&&(!st.unarmedScene&&(st.snap!==40||!!st.directed)||
+        !!(hero&&frameChild?.atRail&&!st.chore&&!frameChild?.jar)),
+      directed:st.directed||staged,cutToMark, testimony:st.testimony, measure:st.measure, art:st.art, ring:st.ring, look:gazeAt, back:c.back, twist:c.twist, aerial:st.aerial, stance:st.stance, boxing:st.boxing, swim:!!st.swim, down:st.down?c.fall:0, keepsake:hero&&(e.stats.lostForest?.seen?.farewell==='wrist'||st.chore?.work==='keepThread'||st.chore?.work==='breakGrip'), chore:st.crawl?null:st.chore||(st.rainshade?rainPose:null), /* on hands and knees the hands are on the ground, not on the jar */ kneel:st.kneel, vigil:st.vigil, seated:st.seated, splint:st.splint, skating:st.skating, gentle:G.gentle, listening:st.listening&&!speaking, bow:st.bow, brace:st.brace&&{...st.brace,ground:(px,pz)=>gy(px*TS,pz*TS)+(trail?trail(px,pz):0)-r.position.y}, air:st.air, dash:st.dash, grip:st.grip, settle:st.settle, jumpPhase:st.jumpPhase, speed: st.jog ? st.jog : st.still ? 0 : onFoot ? c.footSpeed*.8/r.scale.y : c.sp / PS * 0.8 / Math.max(.6, height), crouch: st.crouch, crawl: st.crawl, pick: st.pick, pickAt: st.pickAt, talk: speaking||st.talk&&!(perform&&voiceFrame), dance: st.dance, cast: st.cast, aim: c.ch.aimNow, recoil: c.ch.recoil });
+    if(mainCast)stridePose(c);
     /* Footing. On a slope each foot finds its own ground: the hips settle to the lower foot and the knee of the
        higher one bends, so nobody floats over a dip or sinks a boot into a bank. Near people only. */
     const F=c.foot??={L:0,R:0,off:0};
@@ -4774,7 +4792,7 @@ export async function createR3D(G) {
         if(mind.saying&&voiceFrame?.speaker&&voiceFrame.speaker!==route[0]){mind.saying=false;mind.sayUntil=-Infinity}
         const eyes=noticeGear(mind,known);
         const walker=person(actor,actor.look,pose.x*TS,pose.z*TS,turned,dt,{height:actor.height,listening:mind.engaged&&!mind.saying&&!heard,
-          talk:mind.saying&&!G.gentle||heard,voiceRole:mind.saying||heard?route[0]:null,gaze:mind.gaze,regard:eyes,bow:mind.bow,snap:5,
+          talk:mind.saying&&!G.gentle||heard,principal:true,hands:!entry.load?.held,voiceRole:mind.saying||heard?route[0]:null,gaze:mind.gaze,regard:eyes,bow:mind.bow,snap:5,
           chore:hauling?{work:'pullCart',beat:t}:entry.load?.held?null:mind.gesture});
         if(deliveries[route[0]])carryDelivery(entry,walker,dt);
       }else{
@@ -7038,7 +7056,7 @@ export async function createR3D(G) {
         palms=saleLook.set(n.x/TS+Math.sin(toward)*.3,gy(n.x,n.y)+PS,n.y/TS+Math.cos(toward)*.3);
       }
       const seller=person(n,residentLook(n,true),n.x,n.y,focused?facing:null,dt,{
-        look:palms,regard:eyes,
+        look:palms,regard:eyes,principal:true,hands:!sale,
         idleYaw:heading,voiceRole:focused||talk||saying||heard?n.name:null,talk:talk||saying||heard,dance:!focused&&!!n.party,snap:focused?45:5,
         still:focused,listening:focused&&!talk||!!mind?.engaged&&!talk&&!saying&&!heard,testimony:focused?(G.tagPage?"turnTags":n.id):null,measure:focused&&G.measureScene,
         gaze:mind?.gaze,bow:mind?.bow,chore:sale?null:mind?.gesture

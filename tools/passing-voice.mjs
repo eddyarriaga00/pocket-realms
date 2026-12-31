@@ -127,5 +127,17 @@ const frame={speaker:'Elena',level:.4};
 assert.deepEqual(role(frame,false,null,{talk:false},{voiceRole:'Elena'}),{speaking:true,voiceLevel:.4});
 assert.deepEqual(role(frame,false,null,{},{voiceRole:'Elias'}),{speaking:false,voiceLevel:0});
 assert.deepEqual(role(undefined,false,null,{},{voiceRole:'Elena'}),{speaking:false,voiceLevel:undefined});
-assert(world.includes('talk: st.talk||speaking,')&&world.includes('listening:st.listening&&!speaking,'));
+// Exercise the renderer's flags, including a pose that would otherwise keep the
+// previous speaker talking during somebody else's reply.
+const flags=world.slice(to,world.indexOf('    /* Footing.',to));
+const input=name=>flags.match(new RegExp('\\b'+name+': *([^,]+),'))[1];
+const gesture=new Function('voiceFrame','st','e','perform',
+  'const hero=false,frameChild=null;'+world.slice(from,to)+
+  'return {talk:'+input('talk')+',listening:'+input('listening')+'}');
+const listening={talk:false,listening:true},talking={talk:true,listening:false};
+const elena={voiceRole:'Elena'};
+assert.deepEqual(gesture(frame,listening,elena,true),talking);
+assert.deepEqual(gesture({speaker:'You',caption:true},talking,elena,true),{talk:false,listening:false});
+assert.deepEqual(gesture(null,talking,elena,true),talking);
+assert.deepEqual(gesture({speaker:'Narrator',level:.7},listening,elena,true),listening);
 console.log('Passing remarks are listed by speaker and the speaker gestures while recorded');

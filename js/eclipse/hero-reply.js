@@ -51,13 +51,21 @@ const spoken=new Set(Object.values(HERO_LINES).flat());
 const names=new Map([['Pip · for his song','Pip. For his song.'],['Thimble · for his size','Thimble. For his size.']]);
 export const replyLine=label=>names.get(label)??(spoken.has(label)?label:null);
 
+// A caption-only reply still gives the hero the speaking turn. Identity
+// matters here: closing a previous page must not silence the next answer.
+let captionTurn=null;
+const heroFrame={speaker:'You',caption:true};
+export const replyMotion=()=>captionTurn?heroFrame:null;
+
 // Waits for the recording and for reading time, whichever is longer, counting only
 // foreground frames. done() runs at most once. cancel() or a closed page drops it.
 // With manual set, the caller's game tick drives the clock.
 export function sayReply(line,{caption=null,heading=null,alive,done,voice=sceneVoice(),manual=false}){
   let over=false;
   const clip=voice?.play('You',line,caption,heading);
+  captionTurn=clip?null:cancel;
   function cancel(){
+    if(captionTurn===cancel)captionTurn=null;
     if(over)return;
     over=true;
     clip?.stop();

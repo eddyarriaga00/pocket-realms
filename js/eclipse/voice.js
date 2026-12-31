@@ -132,8 +132,8 @@ const opening = beat => beat?.age === 7 && !beat.asElias;
 const bodyName = name => name === 'Sen' ? 'Examiner Sen' : name;
 
 // Read a short window of the decoded dialogue, never the music or sound effects.
-// At most 64 samples per rendered frame, once for the whole cast. Body gestures,
-// eye contact and blinking retain their original clocks.
+// At most 64 samples per rendered frame, once for the whole cast. The same level drives
+// mouth movement and conversational emphasis.
 export function voiceLevel(samples, rate, seconds) {
   const center = Math.floor(seconds * rate);
   if (!samples || !Number.isFinite(center) || center < 0 || center >= samples.length) return 0;

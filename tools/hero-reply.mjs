@@ -30,7 +30,7 @@ globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
 globalThis.Image=function(){return node('img')};
 fakeFrames();
 
-const {HERO_LINES,replyLine,sayReply}=await import('../js/eclipse/hero-reply.js');
+const {HERO_LINES,replyLine,sayReply,replyMotion}=await import('../js/eclipse/hero-reply.js');
 const {createVoice,setSceneVoice}=await import('../js/eclipse/voice.js');
 
 // A recording that lasts until the test ends it.
@@ -58,6 +58,13 @@ say().cancel();pass(30);assert.equal(count,3);
 const ticked=say({manual:true,voice:null});pass(30);assert.equal(count,3,'the game clock drives manual replies');
 for(let i=0;i<60;i++)ticked.tick(.05);
 assert.equal(count,4);
+assert.equal(replyMotion(),null);
+const first=say({manual:true,voice:null}),next=say({manual:true,voice:null});
+first.cancel();
+assert.equal(replyMotion()?.speaker,'You');
+assert.equal(replyMotion()?.level,undefined,'a caption uses the unrecorded talking rhythm');
+next.cancel();
+assert.equal(replyMotion(),null);
 
 // Audio stops after reading time while the app is away: still nothing commits.
 say();pass(3);document.hidden=true;hero().live=false;pass(30);assert.equal(count,4);

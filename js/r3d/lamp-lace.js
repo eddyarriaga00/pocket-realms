@@ -64,7 +64,7 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
     {always:true,snap:8,unarmedScene:true,weapon:'fist',...pose});
 
   const childX=mix(s.child.x,s.seat.x,sit);
-  const hero=play(P,childX,s.child.y,west,{still:true,snap:40,seated:sit,
+  const hero=play(P,childX,s.child.y,west,{still:true,snap:40,seated:sit,hands:s.u>=1,
     look:at.set(s.elias.x+.1,floor+mix(.95,.5,kneel),s.elias.y)});
   const ch=hero.ch,B=ch.bones,scale=ch.root.scale.y;
   if(sit){
