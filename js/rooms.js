@@ -173,7 +173,10 @@ export function initRooms(api) {
   const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance, gym, skill } = api;
   const OX = (N - 32) * T, OY = 8 * T;
   const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
-  let roomLine=null,lastSale=-Infinity;
+  let roomLine=null,lastSale=-Infinity,exitArmed=false;
+  // A story room opens its mat only outside breaches' escapes and final scenes.
+  const storyDoor=()=>b.type!=='chapter'||!exitArmed||cur.house?.escape||cur.house?.choosing||cur.house?.lastSeal?
+    null:api.storyExit?.(key);
   let dancing = false, danceT = 0, inside = false, out = null, cur = null, key = '', b = null, el = null, said = new Set(), sayT = 0, say = null;
   const Lc = (x, y) => [(x - OX) / T, (y - OY) / T], px = (lx, ly) => ({ x: OX + lx * T, y: OY + ly * T });
   const rectOf = p => [p[1] - p[3] / 2, p[2] - p[4] / 2, p[1] + p[3] / 2, p[2] + p[4] / 2];
@@ -199,8 +202,8 @@ export function initRooms(api) {
   function blocked(x, y, r) {
     const [lx, ly] = Lc(x, y), rr = r / T; if (lx < -3 || ly < -3 || lx > RW + 3 || ly > RH + 3) return null;
     // The exit trigger is just beyond the south wall. Leave the mat open
-    // only for ordinary visits. Scripted rooms still own their escape rules.
-    if((cur.lodging!=null||b.kiln)&&ly>RH-.9&&ly<RH+1&&Math.abs(lx-RDOOR)<1.05-rr)return false;
+    // for ordinary visits and open story doors. Escapes stay shut.
+    if(ly>RH-.9&&ly<RH+1&&Math.abs(lx-RDOOR)<1.05-rr&&(cur.lodging!=null||b.kiln||storyDoor()))return false;
     if (lx < rr + 0.22 || ly < rr + 0.22 || lx > RW - rr - 0.22 || ly > RH - rr - 0.15) return true;
     for (const p of cur.pieces) { if (p[5].walk || p[5].wall || p[0] === 'stool'&&!cur.loft) continue; const [x0, y0, x1, y1] = rectOf(p); if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
     return false;
@@ -212,7 +215,7 @@ export function initRooms(api) {
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
-    roomLine=null;
+    roomLine=null;exitArmed=false;
     if(b.kiln&&kilnNames[key])cur=fitKilnRoom(cur,key,b.tide,b.prism,b.garden);
     if(b.type==='chapter'){cur=chapterLayout(key,P.stats.lostForest);populate(cur,P.stats.lostForest,room.lastSeal,room.morning);}
     // Story travellers find period rooms behind the roadside doors. Classic keeps its counters.
@@ -256,7 +259,7 @@ export function initRooms(api) {
     if(!walk&&(cur.lodging!=null||b.kiln))api.stopAtDoor?.();
     close(); dancing=false; inside=false; P.x=out.x; P.y=out.y; P.swim=false;
     // Face the lane on arrival. The ward's two houses open across the road.
-    const side=cur.visiting?(b.id==='washHome'?3:b.id==='herbHall'?1:0):
+    const side=cur.visiting||b.type==='chapter'?((b.id||key)==='washHome'?3:(b.id||key)==='herbHall'?1:0):
       b.kiln||cur.lodging!=null?b.face||0:0;
     P.angle=[Math.PI/2,Math.PI,-Math.PI/2,0][side];
     P.face=['down','left','up','right'][side];
@@ -378,6 +381,8 @@ export function initRooms(api) {
   const isOpen = () => !!(el && el.classList.contains('open'));
   function tick(dt) {
     if (!inside) return; const [lx, ly] = Lc(P.x, P.y);
+    // A stick still held toward the mat from a tapped entry must be let go first.
+    if(!exitArmed&&b.type==='chapter'&&(api.stick?.()[1]||0)<=.3)exitArmed=true;
     if(cur.house){
       const h=cur.house;
       const count=h.answered;
@@ -396,9 +401,12 @@ export function initRooms(api) {
     if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
     if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) {
-      const through=walkable(b,P.stats.lostForest);
-      leave(false,through);
-      if(through)api.walkedOut?.(b);
+      const story=storyDoor();
+      if(!story&&b.type==='chapter')return;
+      if(story)out=story.out;
+      const through=story?.o||(walkable(b,P.stats.lostForest)?b:null);
+      leave(false,!!through);
+      if(through)api.walkedOut?.(through);
       return;
     }
     // Use the same safe text area as story directions in Cinderfall.

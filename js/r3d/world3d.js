@@ -2046,7 +2046,7 @@ export async function createR3D(G) {
     const ready=rooms.prepare(roomKeyOf(v),v);
     // Only a newly built destination needs its materials linked. Use the
     // approach's idle slot and never retain a second reference to the room.
-    if(ready&&v.L.lodging!=null&&!compiling&&!R.getContext().isContextLost()){
+    if(ready&&(v.L.lodging!=null||v.L.chapter)&&!compiling&&!R.getContext().isContextLost()){
       const prev=R.getRenderTarget();
       try{
         R.setRenderTarget(post?.on?post.main:null);
@@ -3763,7 +3763,16 @@ export async function createR3D(G) {
     const age=collegeShot?.resultAge??collegeShot?.yearAge??(childhood&&e.stats.lostForest.seen?.safeRoad ? e.stats.lostForest.age : look.age);
     const height=childhood?(1-(18-age)*.019)*(frameChild?.scale||1):(st.height||1);
     const trail=clearing.visible&&!G.indoor&&!st.ride&&!st.swim&&clearing.userData.soleHeight;
-    const sole=trail?trail(x/TS,y/TS):0;
+    let sole=trail?trail(x/TS,y/TS):0;
+    if(hero&&doorway?.home&&!G.indoor){
+      // Follow the tread heights on the same approach and return paths.
+      // The ward fronts stand three tiles behind their door markers.
+      const dx=x/TS-doorway.x,dz=y/TS-doorway.z,key=doorway.home;
+      const distance=key==='washHome'?dx:key==='herbHall'?-dx:dz;
+      const cottage=key==='keeperHome';
+      const rise=1-T.MathUtils.smoothstep(distance,cottage?-.41:-.99,cottage?.19:-.39);
+      sole=Math.max(sole,rise*(cottage?.6:.465));
+    }
     const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
     c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
     const tip = c.fall * c.fall * (3 - 2 * c.fall), settle = c.fall > .78 ? Math.sin((c.fall - .78) / .22 * Math.PI) * .06 : 0;
@@ -8365,8 +8374,7 @@ export async function createR3D(G) {
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
-    // The door dialogue closes half a second before the room swap. Keep
-    // its last lens position until black, including any push already made.
+    // Hold the latch shot through the last steps to the kitchen.
     const holdDoor=storyShot?.id==='cine-door/0'&&G.enteringSupper;
     const storyCamera=!show&&(holdDoor?storyShot:G.storyCam);
     if(!G.gentle&&(!G.streetPaused||storyCamera||cr))waterTime.value+=dt;
@@ -9346,7 +9354,7 @@ export async function createR3D(G) {
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
         }
-        if(obj.userData.homeDoor)obj.userData.homeDoor(doorway,dt,G.gentle,chapter.away&&!chapter.done);
+        if(obj.userData.homeDoor)obj.userData.homeDoor(doorway,dt,G.gentle,chapter,storyCamera?.roofAge,t);
         if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle,storyCamera?.roofAge);
         if(storyCamera?.id==='falling-house'&&obj.userData.home){

@@ -690,6 +690,36 @@ function foundry(){
   return {cast,finish};
 }
 
+// Visible through the door only. Keep the whole little orrery or fire
+// in one draw and move the batch without rebuilding geometry or lights.
+function doorDetail(scene,name){
+  if(name==='infirmary')return;
+  const {cast,finish}=foundry();
+  if(name==='college'){
+    cast(new T.IcosahedronGeometry(.116,1),0xffde57);
+    for(const a of [-.71,.52,1.22])
+      cast(new T.TorusGeometry(.314,.012,4,32).rotateX(a).rotateZ(.56),0xf9b54d);
+    cast(new T.IcosahedronGeometry(.038,0),0xc1d5ff,.265,.16,0);
+  }else{
+    for(let j=-2;j<=2;j++){
+      const h=[.22,.38,.47,.26,.31][j+2],x=j*.105;
+      for(let i=0;i<3;i++){
+        const g=new T.ConeGeometry(.102-i*.027,h*(1-i*.21),6,4);
+        const p=g.attributes.position;
+        for(let k=0;k<p.count;k++)p.setX(k,p.getX(k)+.043*Math.sin(p.getY(k)*15+j));
+        cast(g,[0xe35b1b,0xffab28,0xffed79][i],x,h*(1-i*.21)*.5,i*.042);
+      }
+    }
+  }
+  const detail=new T.Mesh(finish(),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
+  detail.name='Through the door';
+  if(name==='college')detail.position.set(0,1.36,.92);
+  else detail.position.set(0,name==='arlen'?.58:.71,.54);
+  detail.visible=false;
+  scene.add(detail);
+  return detail;
+}
+
 // The same eight rays are stamped on the blanket bell. Keep all fixed
 // hardware, wood and foliage in one vertex-coloured draw.
 function keeperDoor(scene,glowTex){
@@ -724,6 +754,8 @@ function keeperDoor(scene,glowTex){
   nail(0,1.36,1.95,.053);
   ring(0,1.246,1.975,.109,.017,patina);
   ring(.395,1.02,1.866,.102,.016,iron);
+  const latch=new T.Mesh(finish(),new T.MeshStandardMaterial({vertexColors:true,roughness:.56}));
+  latch.name='Keeper latch';scene.add(latch);
   // The roof lantern has a cage and guard rails, even when the fire dies.
   for(const y of [2.235,2.41,2.585]){
     cast(new T.CylinderGeometry(.156,.156,.023,6),iron,0,y,2.34);
@@ -1616,10 +1648,12 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
         };
       }
     }
-    if(name==='cottage'||name==='arlen')scene.userData.homeDoor=homeThreshold(scene,name==='cottage');
     if(name==='cottage')dressHearth(scene,glowTex);
     else if(city&&['college','arlen','infirmary'].includes(name))openWardWindows(scene,name);
-    if(['college','arlen','infirmary','cottage'].includes(name))dressEaves(scene,name,draft);
+    if(['college','arlen','infirmary','cottage'].includes(name)){
+      scene.userData.homeDoor=homeThreshold(scene,name,doorDetail(scene,name));
+      dressEaves(scene,name,draft);
+    }
     if(stations[name]&&name!=='resin')dressWorkshop(scene,name);
     if(name==='spring'){
       const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));

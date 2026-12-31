@@ -7,11 +7,14 @@ export const chapterDoors=[
   ['herbHall','Infirmary',418.5,202.5],
   ['starHall','Vestibule',416.5,193]
 ];
-export function chapterDoor(p,t,ward,reach=1.95){
+export function chapterOpen(p){
   const f=p.stats.lostForest;
-  if(!f?.campaign||f.done||f.away||(f.child&&!f.child.done)||f.line!=null||[2,3,7].includes(f.step)||p.dead||p.car||p.riding||p.pk||p.jz>0)return;
-  if(f.dawn&&(f.step===0||f.step===8&&f.age===12))return;
-  if(f.seen?.safeRoad&&f.step===9&&!f.seen.shelter)return;
+  if(!f?.campaign||f.done||f.away||(f.child&&!f.child.done)||f.line!=null||[2,3,7].includes(f.step)||p.dead||p.car||p.riding||p.pk||p.jz>0)return false;
+  if(f.dawn&&(f.step===0||f.step===8&&f.age===12))return false;
+  return !(f.seen?.safeRoad&&f.step===9&&!f.seen.shelter);
+}
+export function chapterDoor(p,t,ward,reach=1.95){
+  if(!chapterOpen(p))return;
   let closest;
   for(const [kind,sub,x,z] of chapterDoors){
     if(ward ? kind==='keeperHome' : kind!=='keeperHome')continue;

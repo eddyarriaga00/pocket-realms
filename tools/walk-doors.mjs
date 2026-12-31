@@ -6,7 +6,9 @@ import vm from 'node:vm';
 import * as walk from '../js/walk-doors.js';
 import {lodgingAt,lodgingName,villageHouses,facadeHouses} from '../js/eclipse/lodgings.js';
 import {outlandHit} from '../js/eclipse/outlands.js';
-import {genWorld,FLOORS} from '../js/world.js';
+import {genWorld,FLOORS,solidTile} from '../js/world.js';
+import {chapterDoor,chapterOpen} from '../js/eclipse/interiors.js';
+import {forestHit,inWard} from '../js/eclipse/forest.js';
 import {initRooms} from '../js/rooms.js';
 import {checkpoint} from '../js/checkpoint.js';
 
@@ -30,6 +32,8 @@ function game(site,{f=chapter(),x=0,dz=2.35}={}){
     T,P,world,lodgingAt,lodgingName,FLOOR:1,boss:null,run:null,trial:null,duel:null,traveling:null,fishing:null,
     buildOn:false,G3:{indoor:false},CH:{},HUNT:null,HOME:{},KON:{},SUB:{},WANTED:{stars:0},SKATE:{on:false},CUTS:{on:false},
     CV:null,BOND:null,sleeping:false,paused:false,talkNpc:null,cine:null,sillCue:null,roadRing:null,
+    doorEntry:null,facadeHouses,chapterOpen,nearbyChapterDoor:()=>null,inForestChapter:()=>false,run:null,
+    doorTurnFor:walk.doorTurnFor,outsideDoor:walk.outside,
     rivals:{fighting:false},raidInReach:()=>false,childActive:()=>false,childBeat:()=>null,
     faceAngle:()=>'up',renderQuest:none,renderUsePrompt:none,performance:{now:()=>1000}};
   vm.createContext(c);
@@ -191,6 +195,128 @@ for(const [why,options,change] of [
 // Scripted homes and ruins are not walk-through doors.
 for(const o of facadeHouses)assert.ok(!walk.walkable(o,chapter()),o.id);
 assert.ok(!walk.walkable(inn,{}));
+
+// The active story's four doors, on the real forest collision.
+const storySlice=slice('function nearbyChapterDoor(','function flourMemoryAvailable(')+
+  slice('function enterChapterRoom(','function stopAtDoor(){');
+const stories={
+  keeperHome:{f:()=>chapter(),from:[0,1.2],go:[0,-1],turn:0},
+  washHome:{f:()=>chapter({step:10}),from:[1.2,0],go:[-1,0],turn:-Math.PI/2},
+  herbHall:{f:()=>chapter({step:10}),from:[-1.2,0],go:[1,0],turn:Math.PI/2},
+  starHall:{f:()=>chapter({step:10}),from:[0,.9],go:[0,-1],turn:0}
+};
+function story(kind,{f=stories[kind].f(),from=stories[kind].from}={}){
+  const site=facadeHouses.find(o=>o.id===kind),stick=[0,0],none=()=>{};
+  const P={x:site.x+from[0]*T,y:site.y+from[1]*T,angle:0,atkT:0,dashT:0,jz:0,stats:{lostForest:f}};
+  const hard=(x,y,r)=>forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest),P.stats.lostForest)||
+    [[-r,0],[r,0],[0,-r*.6],[0,r*.6]].some(([a,b])=>solidTile(world.tileAt(x+a,y+b)));
+  const c={...walk,walkDoor:walk.walkable,doorHeading:walk.heading,nearDoor:walk.approaching,
+    doorTurnFor:walk.doorTurnFor,outsideDoor:walk.outside,
+    T,P,world,lodgingAt,lodgingName,facadeHouses,chapterDoor,chapterOpen,inWard,
+    inForestChapter:()=>!P.stats.lostForest.away&&!P.stats.lostForest.done,passage:()=>null,
+    FLOOR:1,boss:null,run:null,trial:null,duel:null,traveling:null,fishing:null,doorEntry:null,
+    buildOn:false,G3:{indoor:false},CH:{},HUNT:null,HOME:{},KON:{},SUB:{},WANTED:{stars:0},SKATE:{on:false},CUTS:{on:false},
+    CV:null,BOND:null,sleeping:false,paused:false,talkNpc:null,cine:null,sillCue:null,roadRing:null,
+    rivals:{fighting:false},raidInReach:()=>false,childActive:()=>false,childBeat:()=>null,
+    faceAngle:()=>'up',renderQuest:none,renderUsePrompt:none,performance:{now:()=>1000}};
+  vm.createContext(c);
+  vm.runInContext(`let useMoreT=0,doorTapGuard=0;${code}${storySlice}
+    this.api={walkedOut,doorStride,openDoorway,strideSafe,storyExit,enterChapterRoom,
+      get active(){return !!doorWalk},get turn(){return doorTurn},get cross(){return doorCross}}`,c);
+  const ROOM=initRooms({P,T,sfx:none,toast:none,float:none,save:none,gainXP:none,recentre:none,
+    walkedOut:o=>c.api.walkedOut(o),storyExit:k=>c.api.storyExit(k),stick:()=>stick});
+  c.ROOM=ROOM;
+  function frame(ix,iy){
+    stick[0]=ix;stick[1]=iy;
+    if(!c.api.doorStride(1/60,ix,iy)){
+      const nx=P.x+ix*4*T/60,ny=P.y+iy*4*T/60;
+      const hit=(a,b)=>ROOM.inside?ROOM.blocked(a,b,4):hard(a,b,4);
+      if(!hit(nx,P.y))P.x=nx;
+      if(!hit(P.x,ny))P.y=ny;
+      if(ix||iy)P.angle=Math.atan2(iy,ix);
+    }
+    ROOM.tick(1/60);
+  }
+  const hold=(ix,iy,until,max=240)=>{for(let i=0;i<max;i++){frame(ix,iy);if(until())return true}return false};
+  const save=()=>checkpoint(P,{t:0,day:1},1,{},[ROOM,c.api.strideSafe]);
+  return {c,P,ROOM,site,frame,hold,hard,save};
+}
+for(const [kind,{go,turn,from}] of Object.entries(stories)){
+  const back=[0-go[0],0-go[1]];
+  // Every lane of the opening, in and out, on one held push each way.
+  for(const lane of [-.55,0,.55]){
+    const g=story(kind,{from:[from[0]+Math.abs(go[1])*lane,from[1]+Math.abs(go[0])*lane]});
+    assert.ok(!g.hard(g.P.x,g.P.y,4),kind+' starts clear');
+    g.P.angle=Math.atan2(go[1],go[0]);
+    assert.equal(g.c.api.openDoorway()?.home,kind);
+    assert.ok(g.hold(...go,()=>g.ROOM.inside),`${kind} enters, lane ${lane}`);
+    assert.deepEqual([g.ROOM.chapter,g.c.api.turn,g.c.api.cross],[kind,turn,1]);
+    assert.ok(!g.hard(g.save().x,g.save().y,4),kind+' saves outside');
+    g.hold(0,-1,()=>false,10);
+    assert.ok(g.hold(0,1,()=>!g.ROOM.inside),kind+' walks out');
+    assert.ok(g.c.api.active);assert.equal(g.c.api.turn,0-turn);
+    assert.ok(g.hold(...back,()=>!g.c.api.active));
+    for(let i=0;i<20;i++)g.frame(...back);
+    assert.ok(!g.ROOM.inside&&g.c.api.cross===2&&!g.hard(g.P.x,g.P.y,4),kind+' ends clear, no bounce');
+  }
+  // Passing along the wall is not a push into it.
+  const pass=story(kind);
+  pass.hold(go[1],go[0],()=>false,60);
+  assert.ok(!pass.ROOM.inside&&!pass.c.api.cross,kind+' pass');
+  for(const [why,change] of [['line',g=>g.P.stats.lostForest.line=0],['step',g=>g.P.stats.lostForest.step=3],
+    ['child',g=>g.P.stats.lostForest.child={done:false}],['cutscene',g=>g.c.CH.cutOn=true],
+    ['pause',g=>g.c.paused=true],['sleep',g=>g.c.sleeping=true],['conversation',g=>g.c.talkNpc={}],
+    ['cine',g=>g.c.cine={}],['cut',g=>g.c.CUTS.on=true],['bond',g=>g.c.BOND={isOpen:()=>true}],
+    ['cottage walk',g=>g.c.CH.cottageWalk={}],['step walk',g=>g.c.CH.stepWalk={}],['tap entry',g=>g.c.doorEntry={inside:true}]]){
+    const a=story(kind);change(a);a.hold(...go,()=>false,60);
+    assert.ok(!a.ROOM.inside&&!a.c.api.cross,`${kind} shut: ${why}`);
+    const b=story(kind);assert.ok(b.hold(...go,()=>b.c.api.active));
+    change(b);b.hold(...go,()=>false,60);
+    assert.ok(!b.ROOM.inside&&!b.hard(b.P.x,b.P.y,4),`${kind} mid-stride: ${why}`);
+    const d=story(kind);assert.ok(d.hold(...go,()=>d.ROOM.inside));
+    change(d);d.hold(0,1,()=>false,90);
+    assert.ok(d.ROOM.inside,`${kind} mat shut: ${why}`);
+  }
+}
+{ // The storm cottage: in and back out on foot, but never out through an escape or the last seal.
+  const storm=()=>story('keeperHome',{f:chapter({step:1,dawn:{},seen:{measure:true}})});
+  const g=storm();assert.ok(g.hold(0,-1,()=>g.ROOM.inside));
+  assert.equal(g.ROOM.house.alarm,true);
+  assert.ok(g.hold(0,1,()=>!g.ROOM.inside));
+  for(const state of [{escape:'latched'},{escape:'open'},{lastSeal:true}]){
+    const h=storm();assert.ok(h.hold(0,-1,()=>h.ROOM.inside));
+    Object.assign(h.ROOM.house,state);h.hold(0,1,()=>false,90);
+    assert.ok(h.ROOM.inside,JSON.stringify(state));
+  }
+}
+{ // A tapped entry with the stick held toward the mat must be let go first.
+  const g=story('keeperHome');
+  g.c.api.enterChapterRoom('keeperHome',{x:g.P.x,y:g.P.y});
+  g.hold(0,1,()=>false,120);assert.ok(g.ROOM.inside);
+  g.frame(0,0);
+  assert.ok(g.hold(0,1,()=>!g.ROOM.inside));
+  // It steps out at the door, not wherever the room was opened from.
+  const far=story('washHome');
+  far.c.api.enterChapterRoom('washHome',{x:far.P.x+9*T,y:far.P.y+9*T});
+  far.frame(0,0);assert.ok(far.hold(0,1,()=>!far.ROOM.inside));
+  assert.ok(Math.hypot(far.P.x-far.site.x,far.P.y-far.site.y)<T);
+}
+// Free-roam returns: the ward's doors on an outing, the cottage once the story ends.
+for(const [kind,extra] of [['washHome',{away:true}],['herbHall',{away:true}],['starHall',{away:true}],
+  ['keeperHome',{away:true}],['keeperHome',{done:true}]]){
+  const ward=kind!=='keeperHome';
+  const g=story(kind,{f:chapter({step:ward?10:5,...extra})}),{go}=stories[kind];
+  assert.ok(g.hold(...go,()=>g.ROOM.inside),'returns to '+kind);
+  assert.ok(g.ROOM.visiting);
+  assert.ok(g.hold(0,1,()=>!g.ROOM.inside)&&g.c.api.active);
+  assert.ok(g.hold(0-go[0],0-go[1],()=>!g.c.api.active));
+  assert.ok(!g.hard(g.P.x,g.P.y,4),kind+' return ends clear');
+}
+
+{ // The fallen cottage stays shut to free roam.
+  const g=story('keeperHome',{f:chapter({step:4,away:true})});
+  g.hold(0,-1,()=>false,60);assert.ok(!g.ROOM.inside);
+}
 
 // The leaves and the keeper, built with the real renderer and meshes.
 const vendor=new URL('../js/vendor/',import.meta.url).href;

@@ -182,7 +182,7 @@ play.leave(true);
 api.P.stats.lostForest.household.goodBowl=false;
 assert.notEqual(cache.show('keeperHome',enter()),current);
 
-const {openWardWindows}=await import('../js/r3d/window-views.js');
+const {openWardWindows,homeThreshold}=await import('../js/r3d/window-views.js');
 for(const name of ['arlen','infirmary','college']){
   const file=fs.readFileSync(new URL('../models/eclipse/'+name+'.glb',import.meta.url));
   const {scene:front}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'');
@@ -193,6 +193,33 @@ for(const name of ['arlen','infirmary','college']){
     assert.equal(labels[0],'Ward glass',name+' '+x+' '+y+' '+labels);
     assert.equal(labels[1],'Ward shelves',name+' '+x+' '+y+' '+labels);
   }
+}
+// A moving door has to clear the sightline all the way into the building.
+for(const [name,home] of Object.entries({cottage:'keeperHome',arlen:'washHome',infirmary:'herbHall',college:'starHall'})){
+  const file=fs.readFileSync(new URL('../models/eclipse/'+name+'.glb',import.meta.url));
+  const {scene:front}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'');
+  const keeper=name==='cottage';
+  if(keeper){
+    openCottageWindows(front);
+    for(const label of ['SootSun','StormBrace','PitchPatch','DoorBell'])front.getObjectByName(label).visible=false;
+  }else openWardWindows(front,name);
+  const tick=homeThreshold(front,name);
+  const probe=x=>{
+    front.updateMatrixWorld(true);
+    return sight(front,new T.Vector3(x,1.19,4),new T.Vector3(x,1.19,0))[0];
+  };
+  const closed=()=>assert.equal(probe(.13).object.name,'Door leaf',name);
+  closed();
+  tick({home:'somewhere else'},.5,false,{step:5});closed();
+  for(let i=0;i<24;i++)tick({home},1/60,false,{step:5});
+  for(const x of [-.24,.13,.29]){
+    const h=probe(x);
+    assert(h.point.z<1.5,name+' still blocked by '+h.object.name+' at '+h.point.z);
+    assert.equal(h.object.name,keeper?'Cottage room behind the glass':'Threshold');
+  }
+  tick(null,.5,false,{step:5});closed();
+  tick({home},0,true,{step:5});assert(probe(.13).point.z<1.5);
+  if(keeper){tick({home},0,false,{step:2},0);closed()}
 }
 for(const kind of ['washHome','starHall','herbHall']){
   const fx=room(chapterLayout(kind,{step:12}));

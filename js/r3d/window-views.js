@@ -41,13 +41,14 @@ function paint(list){
 const at=(x,y,z,w,h,d,hex)=>[x-w/2,y,z-d/2,x+w/2,y+h,z+d/2,hex];
 
 // Drop the triangles wholly inside a box, leaving the vertices alone.
-function cull(mesh,[x0,y0,z0,x1,y1,z1]){
+function cull(mesh,[x0,y0,z0,x1,y1,z1],removed){
   const g=mesh.geometry,p=g.attributes.position,ix=g.index?.array;
   const keep=[],count=ix?ix.length:p.count;
   const inside=i=>p.getX(i)>=x0&&p.getX(i)<=x1&&p.getY(i)>=y0&&p.getY(i)<=y1&&p.getZ(i)>=z0&&p.getZ(i)<=z1;
   for(let i=0;i<count;i+=3){
     const t=[0,1,2].map(k=>ix?ix[i+k]:i+k);
-    if(!t.every(inside))keep.push(...t);
+    if(t.every(inside))removed?.push(...t);
+    else keep.push(...t);
   }
   g.setIndex(keep);
 }
@@ -57,6 +58,28 @@ const courses=[[.28,.48,0],[.48,.69,0],[.69,.89,1],[.89,1.095,0],[1.095,1.30,1],
   [1.30,1.505,1],[1.505,1.71,0],[1.71,1.915,0],[1.915,2.12,1],[2.12,2.33,1]];
 const cavity=[-2.45,.48,.1,2.45,2.12,1.62];
 export const cottageOpenings=[-1,1].map(s=>[s<0?-2.12:1.14,.94,1.6,s<0?-1.14:2.12,2.06,1.75]);
+
+// Recessed firebox with a stone arch and stepped timber mantel.
+// The flame is a separate moving batch, shared by the two hearth designs.
+function hearth(list,y,z){
+  const put=(x,h,u,w,b,d,color)=>list.push(at(x,y+h,z+u,w,b,d,color));
+  put(0,0,0,1.09,1,.21,0x392225);
+  put(0,.06,.11,.69,.69,.045,0x1c1116);
+  for(let row=0;row<6;row++){
+    const w=.19+row%2*.025+(row===5?.08:0);
+    for(const s of [-1,1])put(s*(.54-w/2),row*.134,.16,w,.127,.17,row%2?0x79514a:0x63423e);
+  }
+  for(let i=-3;i<=3;i++)put(i*.147,.795,.17,.141,.142,.16,i%2?0x8c6050:0x775349);
+  put(0,.95,.15,1.19,.076,.31,0x48241c);
+  put(0,1.026,.16,1.21,.033,.33,0xb57040);
+  put(0,0,.19,1.16,.072,.4,0x4d3834);
+  put(0,.074,.23,.65,.047,.19,0xb7481b);
+  for(const x of [-.23,-.07,.1,.22])put(x,.09,.297,.14,.058,.083,0x422020);
+  for(const x of [-.46,.4]){
+    put(x,1.06,.22,.069,.116,.069,0xebbd88);
+    put(x,1.176,.22,.032,.068,.032,0xffed9f);
+  }
+}
 
 // A shallow copy of the keeper's room, laid out from the real floor plan.
 function keeperMiniature(){
@@ -93,9 +116,7 @@ function keeperMiniature(){
       }
       for(const offset of [.36,.41])add(0,.363,d*offset,w*.93,.006,.014,'#d9aa68');
     }else if(type==='hearth'){
-      add(0,0,0,w,.95,.24,'#77706f');add(0,.08,.1,w*.56,.52,.08,'#24130f');
-      for(const u of [-.14,0,.13])add(u,.1,.16,.12,.2+.1*(u===0),.05,u?'#ff7a2c':'#ffd36a');
-      add(0,.95,.02,w*1.1,.08,.3,'#6a3a28');
+      hearth(list,floor,z);
     }else if(type==='shelf'){
       add(0,0,0,w*.6,1.2,d*.5,'#5b3425');
       for(let i=0;i<9;i++)add((i%3-1)*w*.17,.18+.34*(i/3|0),d*.26,w*.12,.24,.03,['#326978','#944055','#b77839'][i%3]);
@@ -125,7 +146,7 @@ export function openCottageWindows(scene){
   const meshes=Object.fromEntries(cottage.children.filter(m=>m.isMesh).map(m=>[m.material.name,m]));
   const logs=['733822','925032'].map(n=>meshes[n]),frame=meshes['582e23'];
   if(!logs[0]||!logs[1]||!frame)return ()=>{};
-  const holes=[cavity,...cottageOpenings];
+  const holes=[cavity,...cottageOpenings,[-.59,.6,1.61,.59,2.1,1.71]];
   logs.forEach((mesh,tone)=>{
     let boxes=courses.filter(c=>c[2]===tone).map(([y0,y1])=>[-2.55,y0,-1.7,2.55,y1,1.7]);
     for(const hole of holes)boxes=boxes.flatMap(b=>subtractBox(b,hole));
@@ -266,7 +287,7 @@ export function openWardWindows(scene,name){
   const wall=byName[school?'b9b2a4':'f1cf97'],frame=byName['302539'],paper=byName['ffd27a*'];
   if(!wall||!frame||!paper)return;
   cull(wall,[-2.57,.46,1.749,2.57,4.28,1.751]);
-  let plaster=[[-2.56,.465,1.71,2.56,4.275,1.75]];
+  let plaster=subtractBox([-2.56,.465,1.71,2.56,4.275,1.75],[-.65,.45,1.7,.65,2,1.76]);
   const inset=[],panes=[];
   for(const x of [-1.77,1.77])for(const y of [1.43,3.22]){
     const opening=[x-.255,y-.5,1.68,x+.255,y+.5,2];
@@ -309,42 +330,111 @@ export function openWardWindows(scene,name){
   add(panes,glazing(),'Ward glass');
 }
 
-// Free visits only. Hinge a leaf over the baked front door and show a
-// lamplit vestibule behind it. Story scenes keep their own seal and lock.
-export function homeThreshold(scene,cottage){
-  const w=cottage?1.31:1.22,h=cottage?1.73:1.79;
-  const group=new T.Group(),m=new T.MeshBasicMaterial({vertexColors:true});
-  group.position.set(-w/2,cottage?.36:.235,cottage?2.04:2.25);
-  const inside=[at(w/2,0,0,w,h,.02,0x392326),at(w/2,0,.023,w,.44,.02,0xae653a),
-    at(.45,0,.04,.34,.41,.01,cottage?0x922d39:0x234966),at(.33,0,.05,.02,.41,.01,0xdb9942),
-    at(.57,0,.05,.02,.41,.01,0xdb9942),at(.36,.44,.026,.66,1.03,.014,0x744039),
-    at(.36,.53,.041,.54,.82,.01,0xcb864b),at(.36,.53,.055,.04,.82,.01,0x4f2c22),
-    at(.36,.9,.055,.54,.04,.01,0x4f2c22),at(.95,1.19,.04,.025,h-1.19,.02,0xa77139),
-    at(.95,1.04,.053,.21,.29,.04,0xffdf95),at(.95,1.32,.058,.24,.042,.045,0x402529),
-    at(.95,1.02,.058,.24,.042,.045,0x402529),at(.95,.44,.035,.52,.29,.022,0x5c352a),
-    at(.95,.73,.044,.54,.035,.021,0xb06c3a)];
-  inside.push(at(w/2,-.205,.033,w,.214,.085,0x482720),at(w/2,-.046,.084,w,.049,.058,0xbb7946));
-  for(let j=0;j<5;j++)inside.push(at(.36,.65+j*.14,.054,.54,.019,.011,0x613d2c));
-  for(const y of [1.11,1.24])inside.push(at(.95,y,.083,.21,.012,.012,0xd08143));
-  for(let j=0;j<3;j++)inside.push(at(.92,.79+j*.058,.074,.25-j*.029,.051,.038,j%2?0xd6bc80:0x364565));
-  const plank=[];
-  for(let i=0;i<7;i++)plank.push(at((i+.5)*w/7,0,0,w/7-.003,h,.046,i%2?0x492b26:0x552f25));
-  for(const y of [.18,h-.22]){
-    plank.push(at(w/2,y,.024,w-.06,.069,.045,0x321c1e));
-    for(const x of [.12,w-.12])plank.push(at(x,y+.012,.052,.036,.037,.013,0xbf854e));
+// Keep the original painted door, braces and brasswork together on a pivot.
+// Split the baked batches once at load. Only the triangle lists are new.
+function moveToLeaf(mesh,bounds,leaf){
+  const g=mesh.geometry,part=[];
+  cull(mesh,bounds,part);
+  if(!part.length)return;
+  const geo=new T.BufferGeometry();
+  for(const k in g.attributes)geo.setAttribute(k,g.attributes[k]);
+  geo.setIndex(part);
+  const panel=new T.Mesh(geo,mesh.material);
+  panel.name='Door leaf';
+  panel.castShadow=panel.receiveShadow=true;
+  panel.position.copy(leaf.position).negate();
+  leaf.add(panel);
+}
+
+const homeKeys={cottage:'keeperHome',arlen:'washHome',infirmary:'herbHall',college:'starHall'};
+export function homeThreshold(scene,name,detail){
+  const cottage=name==='cottage',key=homeKeys[name];
+  const parts={};
+  scene.traverse(o=>{if(o.isMesh&&o.material.name)parts[o.material.name]=o});
+  const wood=parts[cottage?'49253a':'925032'];
+  if(!wood||!parts['966037']||!parts.edb24a)return;
+  const leaf=new T.Group();
+  leaf.position.set(cottage?-.616:-.66,0,cottage?1.82:2.06);
+  scene.add(leaf);
+  if(cottage){
+    // These are authored in building coordinates, including the glowing
+    // ward. The moving pieces must never hang in the air when the door opens.
+    for(const label of ['Keeper latch','Binding on the cottage door','StormBrace','SootSun']){
+      const o=scene.getObjectByName(label);
+      if(o)leaf.attach(o);
+    }
   }
-  plank.push(at(w-.2,.83,.068,.086,.092,.081,0xac723b));
-  const leaf=new T.Mesh(paint(plank),m);
-  leaf.position.z=.111;
-  group.add(new T.Mesh(paint(inside),m),leaf);group.visible=false;scene.add(group);
+  const bounds=cottage?[-.682,.19,1.68,.682,2.18,2.09]:[-.71,-.01,2,.71,2.01,2.27];
+  for(const m of [wood,parts['966037'],parts.edb24a])moveToLeaf(m,bounds,leaf);
+
+  const rug=cottage?0x943440:name==='arlen'?0x315477:name==='college'?0x383559:0x326b5a;
+  const floor=cottage?.6:.465;
+  const list=[at(0,floor,1.24,.79,.013,1.44,rug),
+    at(0,floor-.12,1.81,1.28,.12,.42,0x71422b)];
+  // Rise from the lane in low, brass-edged treads, flush with the runner.
+  for(let i=0;i<3;i++){
+    const y=floor-(i+1)*.132,z=(cottage?2.04:2.05)+i*.154;
+    list.push(at(0,y-.16,z,1.26,.16,.19,0x633828),at(0,y-.02,z+.09,1.27,.025,.024,0xa37443));
+  }
+  for(const side of [-1,1]){
+    list.push(at(.339*side,floor+.014,1.24,.02,.005,1.43,0xf2b963));
+    if(!cottage)list.push(at(.68*side,.15,1.67,.08,1.91,.69,0x442b27));
+  }
+  for(const z of [1.69,1.74,1.85])list.push(at(0,floor+.014,z,.67,.005,.018,0xe9aa5e));
+  if(!cottage){
+    // Cut the two continuous plinth courses back to the new jambs.
+    for(const [mat,w,y,h,d,col] of [['645c70',2.675,-.65,.95,1.825,0x645c70],['582e23',2.7,.505,.695,1.89,0x582e23]]){
+      cull(parts[mat],[-w-.001,y-.001,-d-.001,w+.001,h+.001,d+.001]);
+      for(const b of subtractBox([-w,y,-d,w,h,d],[-.65,.45,-.1,.65,1,2]))list.push([...b,col]);
+    }
+    cull(parts['302539'],[-.78,-.12,1.76,.78,2.12,2.04]);
+    list.push(at(0,2,1.89,1.55,.116,.28,0x392736),
+      at(0,.409,1.03,1.3,.056,1.97,0x9a5f3a),at(0,floor,.12,1.32,1.65,.07,0xad7043),
+      at(0,1.97,1.01,1.33,.05,1.83,0x442b27));
+    for(const s of [-1,1])list.push(at(.662*s,floor,.83,.04,1.55,1.39,0x794331));
+    if(name==='arlen'){
+      hearth(list,floor,.28);
+      list.push(at(0,.883,1.05,1.11,.075,.44,0x824026),at(0,.957,1.05,.22,.012,.44,rug));
+      for(const x of [-.36,.36]){
+        list.push(at(x,floor,1.05,.079,.42,.34,0x512822),
+          at(x,.96,1.13,.165,.08,.144,0xdfb684),at(x,1.041,1.13,.151,.011,.132,0xcd5322));
+      }
+    }else{
+      const school=name==='college';
+      list.push(at(0,floor,.18,1.28,1.56,.06,school?0x23293e:0x154439));
+      if(school){
+        list.push(at(0,.48,.92,.64,.11,.52,0x57341b),at(0,.59,.92,.114,.4,.11,0x704424),
+          at(0,.97,.92,.62,.058,.47,0xeab45b));
+      }else{
+        list.push(at(0,1.15,.24,.11,.62,.034,0xffdf88),at(0,1.45,.24,.43,.11,.032,0xffdf88),
+          at(0,floor,.68,1.16,.44,.23,0x573026),at(0,.907,.68,1.22,.065,.32,0x936340));
+        for(const x of [-.46,-.32,.22,.38]){
+          list.push(at(x,.975,.71,.104,.126,.1,x<0?0x77b5b2:0x894242),
+            at(x,1.1,.71,.05,.053,.055,0xe8bb91));
+        }
+      }
+      for(const x of [-.54,.54]){
+        list.push(at(x,1.15,.42,.113,.72,.11,0x402626),at(x,1.42,.48,.08,.225,.08,0xffda8e));
+      }
+    }
+  }
+  const hall=new T.Mesh(paint(list),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
+  hall.name='Threshold';scene.add(hall);
   let u=0;
-  return (door,dt,still,free)=>{
-    const target=door?.home===(cottage?'keeperHome':'washHome')?1:0;
-    u=!free?0:still?target:Math.max(0,Math.min(1,u+(target?4:-3)*dt));
-    group.visible=u>0;
-    if(!group.visible)return;
-    const t=u*u*(3-2*u);
-    if(cottage)leaf.rotation.y=-1.74*t;
-    else leaf.position.x=-w*t; // the washhouse lane is too narrow for a swing
+  return (door,dt,still,f,fall,t=0)=>{
+    const locked=cottage&&(fall!=null||f?.step===2||f?.step===3);
+    const target=!locked&&door?.home===key?1:0;
+    if(detail){
+      detail.visible=!!(target||u);
+      if(detail.visible){
+        if(name==='college')detail.rotation.y=still?0:t*.58;
+        else detail.scale.y=still?1:1+.075*Math.sin(t*9)+.042*Math.sin(t*15);
+      }
+    }
+    if(u===target)return;
+    u=locked||still?target:Math.max(0,Math.min(1,u+(target?3.8:-2.6)*dt));
+    const ease=u*u*(3-2*u);
+    // Swing into the room so neither the child nor a companion gets swept.
+    leaf.rotation.y=1.5*ease;
   };
 }
