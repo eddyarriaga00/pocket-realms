@@ -1770,3 +1770,7 @@ body.r3d.canRide #btns #bRide{display:grid;place-items:center}
 
 /* Keep the climber and both hands visible on compact screens. */
 body.gullRock #btns > button:not(#bUse){display:none!important}
+
+/* Give both hands space for a close inspection. Keep the pause and use
+   controls in their usual positions, even on a narrow folded screen. */
+body.printFocus #hud .tl, body.printFocus #hud #banner { visibility:hidden }

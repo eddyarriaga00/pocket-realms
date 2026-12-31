@@ -75,7 +75,7 @@ function live({d=30,angle=Math.PI,forest=morning(),wep='blade',wall}={}){
   let tick=0;
   const scope={beat:tempo(),beatPower,P,log,Math,Object,T:TS,FLOOR:1,time:0,duel:null,keys:{},rivals:idle,ROOM:{},G3:{},CH:{},clock:{},
     HUNT:{busy:()=>false,press:()=>false},BUS:{},CAB:{},MONO:{},WHEEL:{},BALLOON:{},PUZ:{strike:noop},PARTY:{el:()=>null},EL:{},
-    defence:{answer:()=>null,take:()=>null},fieldLinks:{reset:noop,start:()=>null},enemies:[],trail:[],
+    defence:{answer:()=>null,take:()=>null},touches:null,fieldLinks:{reset:noop,start:()=>null},enemies:[],trail:[],
     dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),faceAngle:a=>a,
     wornSword:()=>undefined,swordPerk:()=>({}),
     fieldTiming:()=>false,fieldCombat:()=>false,inForestChapter:()=>!!P.stats.lostForest,

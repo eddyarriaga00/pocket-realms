@@ -1,3 +1,5 @@
+import {press,windowSeat} from './touches.js';
+
 // The north half of the lodge sits above closed storage bays. One continuous
 // walkable surface lets movement, the map and both cameras use one position.
 export const loft={top:3.4,foot:7.6,height:1.92,steps:16,mid:7,half:1.14};
@@ -21,6 +23,7 @@ export function lodgeRooms(room){
     fixture('screen',mid+side*1.9,.68,.12,1.36);
   }
   fixture('guestBed',1.75,1.52,1.38,2.18,{k:'Rest',sub:'Bed · 6 mon',do:'legacy:Rest'});
+  fixture('windowSeat',windowSeat.x,windowSeat.z,windowSeat.w,windowSeat.d,{k:'Sit',sub:'Window seat',do:'window'});
   fixture('ledger',11.62,.84,2.48,.96,{k:'Read',sub:'Guest book',do:'line:Someone drew a little sun beside the names of travelers who arrived after dark.'});
   for(const p of room.pieces){
     const [kind,x]=p;
@@ -37,6 +40,7 @@ export function lodgeRooms(room){
 
 // The day's free bundle outside is independent of the printer's paid stock.
 export function copperleafRoom(room){
+  room={...room,pieces:[...room.pieces]};
   for(const [type,x,,,,opts] of room.pieces){
     if(type==='counter'){
       opts.bare=true;
@@ -49,5 +53,7 @@ export function copperleafRoom(room){
         {k:'Read',sub:'Bridge notice',do:'line:Keep to the middle of the bridge. The last flood loosened the nails along the edge.'};
     }
   }
-  return {...room,press:true,wall:'#b48c63',sub:'Browse the prints or buy kindling at the counter.'};
+  const chest=press.chest;
+  room.pieces.push(['proofChest',chest.x,chest.z,chest.w,chest.d,{bare:true,act:{k:'Ask for proof',sub:'Shallow drawer',do:'proof'}}]);
+  return {...room,press:true,wall:'#b48c63',sub:'Ask for a print at the drawer. Buy kindling at the counter.'};
 }

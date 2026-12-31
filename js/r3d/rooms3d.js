@@ -1,4 +1,5 @@
 import {buildGallery,prints} from './sunwheel.js';
+import {touchFixtures} from './touches.js';
 import {windowView,windowPane} from './window-views.js';
 import {oakBoards,coverlet} from './house-finishes.js';
 import {furnishChapter} from './chapter-rooms.js';
@@ -159,6 +160,7 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   }
   if(L.press||L.loft)prints(work,addI,L.loft);
   if(L.loft)buildGallery(work,addI,glows);
+  touchFixtures(L,g,work);
   if(L.kiln){
     // Shared instance buffer for the carved uprights, sill lamps, cross
     // beams and inlaid threshold. None of these change room collision.

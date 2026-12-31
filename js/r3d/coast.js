@@ -70,6 +70,11 @@ export function coastLights() {
             piece(x+.08,2.348,1.626,.091,.091,.018,tile,0,0,.785);
           }
         }else if(q.id===4){
+          // Scuffed boards on the side where travelers rest their boots.
+          // Outer face at z 1.62, clear of the sliding door and its track.
+          for(let i=0;i<3;i++)piece(1.74,.49+i*.15,1.54,1.29,.146,.16,i===1?'#764a38':'#684132');
+          piece(1.74,.88,1.55,1.33,.045,.18,dark);
+          for(const x of [1.16,2.32])for(const y of [.5,.79])piece(x,y,1.625,.026,.026,.016,iron);
           // A dormer makes the guest loft legible from the approach.
           piece(0,3.55,1.51,2.54,1.14,1.46,dark);
           piece(0,3.54,2.25,2.31,.82,.045,'#f8c26a',0,0,0,true);

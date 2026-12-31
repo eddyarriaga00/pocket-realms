@@ -1,4 +1,5 @@
 // BASE=http://127.0.0.1:48252 SHOTS=/tmp/loft node tools/sunwheel-touch.cjs
+// Append --physical to check the handoff and loft before the ordinary shop purchase.
 // Append --doors to walk each village and roadside door in landscape.
 // Isolated WebKit saves. Stage near each door and at the furniture. Use
 // joystick events for crossing both thresholds and for the entire stairway.
@@ -120,7 +121,43 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
       await walk('s',0);await shot('outdoor',1000);
       assert(await page.evaluate(()=>!__game.room.view()));
       await teleport(2,.95);await shot('shopout',1400);
-      await walk('w',8.4);await shot('press',1300);await at(10,2.91,'counter');assert.deepEqual(await buy(),[9,3,0]);await at(9.45,4.96,'stamp');
+      await walk('w',8.4);await shot('press',1300);
+      if(process.argv.includes('--physical')){
+        await at(7.63,2.72,'proof');
+        const use=async key=>{
+          await page.waitForFunction(key=>document.querySelector('#bUse').innerText.toLowerCase().includes(key),key,{timeout:3000});
+          await page.tap('#bUse');
+        };
+        await use('ask');
+        await page.waitForFunction(()=>__game.G3.touch?.taken,null,{timeout:8000});
+        assert.equal(await page.evaluate(()=>__game.P.stats.rooms.proof),1);
+        await page.waitForFunction(()=>!__game.G3.touch);
+        await at(7,8,'done');await walk('s',0);await page.waitForTimeout(800);
+        await teleport(4,1.1);await page.waitForTimeout(1050);
+        await walk('w',9.6);await page.waitForTimeout(600);await walk('w',2.14);
+        await at(7.2,1.34,'window');
+        await use('sit');
+        await page.waitForFunction(()=>__game.G3.touch?.weight===1);
+        await use('read');
+        await shot('reading',1200);
+        const seated=await page.evaluate(()=>{
+          const r=__r3,ch=r.chars.get(__game.P).ch;
+          const hip=ch.bones['DEF-thighL'].getWorldPosition(new r.T.Vector3());
+          const page=r.scene.getObjectByName('Printed proof');
+          const pad=r.scene.getObjectByName('Seat cushion');
+          const top=pad.localToWorld(new r.T.Vector3(0,.1,0));
+          return [hip.y-top.y,page.visible&&page.position.y>hip.y];
+        });
+        assert(seated[0]>0&&seated[0]<.19&&seated[1],'reader and print above the upstairs cushion');
+        await use('stand');await page.waitForFunction(()=>!__game.G3.touch);
+        await at(7,2,'stand');await walk('s',0);await page.waitForTimeout(840);
+        await teleport(2,.95);await page.waitForTimeout(1150);
+        await walk('w',8.4);await at(7.84,2.67,'repeat');await use('open');
+        await page.waitForFunction(()=>__game.G3.touch?.opened);
+        assert.equal(await page.evaluate(()=>__game.G3.touch.give),false);
+        await page.waitForFunction(()=>!__game.G3.touch);
+      }
+      await at(10,2.91,'counter');assert.deepEqual(await buy(),[9,3,0]);await at(9.45,4.96,'stamp');
       await at(7,8,'exit');await walk('s',0);await shot('return',880);
       await walk('w',8.3);
       assert(await page.evaluate(()=>__game.room.inside));
@@ -130,6 +167,7 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
       await page.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
       await shot('reloaded',1100);
       const state=await page.evaluate(()=>{const g=__game,p=g.P,d=g.world.sites[2].door;return [g.room.inside,p.inv.wood,p.inv.coin,Math.hypot(p.x-d.x,p.y-d.y),p.stats.lostForest.child.said.cricket]});
+      if(process.argv.includes('--physical'))assert.equal(await page.evaluate(()=>__game.P.stats.rooms.proof),1);
       console.log('reloaded',state);
       assert.deepEqual(state.slice(0,3),[false,10,35]);assert(state[3]<16);assert.equal(state[4],'Pip');
       assert.deepEqual(errors,[]);await page.close();

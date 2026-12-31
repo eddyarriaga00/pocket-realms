@@ -157,6 +157,7 @@ import { initFeed } from './feed.js';
 import { initSubway } from './subway.js';
 import { initHome } from './home.js';
 import { initRooms } from './rooms.js';
+import {createTouches,porchSpot,vaultAt,hasProof,windowSeat} from './eclipse/touches.js';
 import { initRescue } from './rescue.js';
 import { initStreet } from './street.js';
 import { initChests } from './chests.js';
@@ -953,6 +954,7 @@ function setSprint(on = !sprintLock) { sprintLock = on; sprintIdle = 0; $('#bSpr
 // jump: a hop on the spot, or forward along the stick; it lands only on clear ground and clears low things like rocks and fences
 function jump() {
   if(CH.cutOn||CH.cottageWalk||CH.stepWalk)return;
+  if(touches?.busyHands())return;
   if(P.pk?.rock||nearRock()){use({rock:true,k:"Climb"});return}
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
   if (SKATE.on) { SKATE.ollie(); return; } // on the board: an ollie
@@ -2486,7 +2488,7 @@ function hotbar(force = false) {
     n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); clearTimeout(hbNameT); hbNameT = setTimeout(() => n.classList.remove('on'), 1500); }
 }
 function attack() {
-  if (!started||paused||CH.cottageWalk||CH.stepWalk||CH.cutOn||P.dead||ROOM.quietHome) return;
+  if (!started||paused||CH.cottageWalk||CH.stepWalk||CH.cutOn||P.dead||ROOM.quietHome||touches?.busyHands()) return;
   postPress=morningPostInReach();
   if(rivals.fighting){
     if(P.atkCd>0||P.dashT>0||rivals.ring.parried)return;
@@ -3124,6 +3126,7 @@ function hurt(n, fx, fy, cause = 'Combat', yieldAt = null) {
     toast('Thrown from the saddle!');
   }
   if(n>0){
+    touches?.interrupt();
     interruptStroke();fieldLinks.reset();
     if(P.wep==='fist')handIndex=-1;
   }
@@ -3136,6 +3139,7 @@ function dash() {
   if (!started||paused||CH.cottageWalk||CH.stepWalk||CH.cutOn||HUNT.press('roll')||HUNT.busy()) return;
   if (SKATE.on) { SKATE.trick(); return; } // on the board, in the air: a flip trick
   if (P.car || (BUS.riding || CAB.riding || MONO.riding || WHEEL.riding || BALLOON.riding)) return;
+  if(touches?.busyHands())return;
   if (P.pk) { if (P.pk.mode === 'glide' || P.pk.mode === 'fly') { P.pk.v = 1.7; sfx('dash'); } return; } // a burst of speed in the air
   if (P.dead) return;
   if (P.dashCd > 0 || P.art) { P.dashBuf = 0.22; return; } // buffered like the sword
@@ -3171,7 +3175,7 @@ function burstTick(frame) {
 }
 function storm() {
   if(!started||paused||HUNT.busy()||ROOM.quietHome)return;
-  if(rivals.fighting)return;
+  if(rivals.fighting||touches?.busyHands())return;
   if (P.dead || burstCine) return;
   if (P.charge < 100) { toast('Storm charge ' + Math.floor(P.charge) + '%: hit things to fill it', 1600); sfx('deny'); return; }
   const hel = PARTY.el(); P.charge = 0; P.stats.storms++;
@@ -4031,6 +4035,7 @@ function useMore(first) {
   return out;
 }
 function nearbyActions(first) {
+  if(touches?.act)return touches.extras(first);
   // A passerby or paused quest can share the doorstep.
   if(first.chatWith||first.resumeChapter){
     const door=lodgingDoor();
@@ -4269,6 +4274,56 @@ function approachingRoom(){
   if(a?.chapterRoom)return ROOM.peek({kind:a.chapterRoom,o:{type:'chapter'}});
   return a?.room?.o?ROOM.peek(a.room):null;
 }
+// Physical Eclipse actions: the printer's drawer, the loft seat, a porch wall and a low fence.
+const touches=createTouches({P,T,sfx,save:()=>save(),
+  dust:()=>burst(P.x,P.y,'#cbbd93',12,34,.4),
+  blocked:(x,z)=>blocked(x*T,z*T,4),occupied:touchOccupied});
+function touchOccupied(x,z){
+  const near=(u,v)=>Math.hypot(u/T-x,v/T-z)<.55;
+  const bonds=P.stats.trailBonds,pets=r3?.nearbyPets||{};
+  return npcs.some(n=>near(n.x,n.y))||bots.some(n=>near(n.x,n.y))||enemies.some(e=>!e.dead&&near(e.x,e.y))||
+    petKinds.some(k=>bonds?.[k]?.adopted&&pets[k]?.owner===bonds&&Math.hypot(pets[k].pose.x-x,pets[k].pose.z-z)<.45);
+}
+function touchReady(){
+  return started&&!paused&&!P.dead&&!P.car&&!P.riding&&!P.pk&&!P.swim&&!P.jT&&!(P.dashT>0)&&!P.art&&!P.workout&&
+    !P.mount&&!buildOn&&!SKATE.on&&!traveling&&!sceneHandsBusy();
+}
+function touchOffer(){
+  const f=P.stats.lostForest;
+  if(!f?.campaign||FLOOR!==1)return null;
+  // Rule out distant sites before checking combat, occupants and landings.
+  const x=P.x/T,z=P.y/T,meadow=!f.done&&x>430&&x<451&&z>245&&z<258;
+  const inn=world.sites?.find(o=>o.type==='relay'&&o.id===4);
+  const porch=inn&&Math.abs(x-inn.x/T-2.05)<.85&&Math.abs(z-inn.y/T-1.95)<.85;
+  if(!meadow&&!porch)return null;
+  if(!touchReady()||!(porch?lodgingFree():roadsideHands())||HUNT?.onRoad()||rivals.fighting||
+    fieldEventActive(P.stats.lostForest)||enemies.some(e=>!e.dead&&e.kind!=='hare'&&Math.hypot(e.x-P.x,e.y-P.y)<6*T))return null;
+  const clear=p=>!blocked(p.x*T,p.z*T,4)&&!touchOccupied(p.x,p.z);
+  if(porch){
+    const spot=porchSpot(inn.x/T,inn.y/T);
+    return Math.hypot(x-spot.x,z-spot.z)<.85&&clear(spot)?{k:'Lean',sub:'Porch wall',touch:'lean',spot}:null;
+  }
+  const spot=vaultAt(x,z);
+  return spot&&clear(spot.from)&&clear(spot.to)?{k:'Vault',sub:'Pasture fence',touch:'vault',spot}:null;
+}
+function useTouch(a){
+  if(a.touch==='stand')touches.stand();
+  else if(a.touch==='read')touches.read();
+  else if(a.touch!=='wait'){
+    const offer=touchOffer();
+    if(offer?.touch!==a.touch)return;
+    if(P.stance)setStance('');
+    P.sit=null;touches[a.touch](offer.spot);
+  }
+  useMoreT=0;renderUsePrompt();
+}
+function roomTouch(kind){
+  if(!ROOM.inside||!touchReady()||touches.act)return false;
+  const view=ROOM.view(),room={x:view.x,z:view.y};
+  if(P.stance)setStance('');
+  P.sit=null;
+  return kind==='proof'?touches.proof(room):touches.sit(room);
+}
 const noStops=[];
 function meadowOffers(){
   if(P.x<430*T||P.x>450*T||P.y<246*T||P.y>255*T||!roadsideHands()||HUNT?.onRoad())return noStops;
@@ -4499,6 +4554,7 @@ function useAction() {
     // at the gate and near live attackers, not across the entire floor.
     if(atStoryReturn(spot)&&!raidInReach())return {k:'Resume story',sub:spot.label||'Lost Forest',resumeChapter:true};
   }
+  if(touches?.act)return touches.prompt();
   if(P.pk?.rock)return {k:P.pk.top?'Descend':P.pk.auto?'Hold':'Climb',rock:true,sub:'Gull Rock'};
   if(!useSkip&&nearRock())return {k:P.riding?'Dismount':'Climb',rock:true,sub:'Gull Rock'};
   if(ROOM.chapter==='keeperHome'&&CH.in&&childBeat()?.drill){
@@ -4532,6 +4588,7 @@ function useAction() {
     const listen={k:'Listen',listenBug:true};
     if(useOk(listen))return listen;
   }
+  { const t=touches&&touchOffer(); if(t&&!forestActionReady()&&useOk(t))return t; }
   if(!useSkip&&nearBasket())return {k:'Unwrap',sub:'Honey rolls',basket:true};
   if(!useSkip&&P.stats.lostForest?.household?.escape==='outside'&&forestActionReady())
     return outsidePull(chapter.household)==='look'?{k:'Look back',sub:'Cottage',forest:true}:
@@ -4920,6 +4977,8 @@ function use(a0) {
   if (CH.work||CH.mark||CH.flint||CH.catch||CH.cutOn||P.dead) return;
   if(sleeping||CV?.isOpen()||BOND?.isOpen())return;
   const a = a0 && a0.k ? a0 : useAction();
+  if(a.touch){useTouch(a);return}
+  if(touches?.act)return;
   if(a.bunk){sleepToDawn(a);return}
   if(a.prop){useFurniture(a);return}
   if(a.alarm){
@@ -8898,11 +8957,13 @@ function pickupCards(){
       <strong>Pick up</strong></button>`;
   }).join('')}</section>`;
 }
+const proofCard=()=>hasProof(P)?
+  '<section class="kitShelf"><header>Carried paper</header><div class="empty-note">Copperleaf river print · Read it upstairs by the window at Sunwheel Lodge.</div></section>':'';
 // The backpack stays readable beside a child's pockets. Story locks keep it closed to use.
 function packedList(){
   const rows=[...kitIds.filter(id=>packed(id)>0).map(id=>[id,kitName(id),packed(id)]),
     ...ITEMS.filter(k=>P.inv[k]>0).map(k=>[k,ITEM_NAMES[k],P.inv[k]])];
-  return `<div class="sec">Backpack</div>`+(rows.length?
+  return `<div class="sec">Backpack</div>`+proofCard()+(rows.length?
     `<div class="igrid">${rows.map(([k,name,n])=>`<div class="itile">${img(k)}<span>${name}</span><b>${n}</b></div>`).join('')}</div>`:
     '<div class="empty-note">Nothing packed yet.</div>');
 }
@@ -9121,7 +9182,7 @@ const MENU = {
     const kinds = ITEMS.filter(k => P.inv[k] > 0).length+kits.length;
     const tabs=selectors('items',bagView,[['all','All'],['held','Held · '+kinds],['kit','Kit'],['food','Food'],['parts','Materials'],['field','Field']]);
     if(bagView==='field')return tabs+fieldPanel.view();
-    const nearby=['all','held','kit'].includes(bagView)?pickupCards():'';
+    const nearby=['all','held','kit'].includes(bagView)?proofCard()+pickupCards():'';
     const kit=cordCard()+kitCards(kits);
     if(bagView==='kit')return tabs+nearby+(kit || '<div class="empty-note">Make a field kit to carry it here.</div>')+
       '<button class="kitLink" data-recipe="fire">Craft field supplies <b>›</b></button>';
@@ -10066,6 +10127,7 @@ function update(dt) {
   // buffered presses (sword, dash, a second art) keep counting down through an art, so a tap near its end is not lost
   if(doorWalk&&(P.dead||P.art||P.car||P.pk))doorStride(0,0,0);
   if(rivals.ring&&(P.pk?.rock||P.dead||P.art||P.car))rivals.clear(15);
+  if(touches?.act&&(P.dead||P.art||P.car||P.pk||P.riding||traveling||FLOOR!==1))touches.interrupt();
   if(P.pk?.rock){rockTick(dt);P.iT-=dt;updateSurvival(dt)}
   else if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
@@ -10145,7 +10207,7 @@ function update(dt) {
       }
     }
     const sx0 = P.x, sy0 = P.y;
-    if (!doorStride(dt, ix, iy)) {
+    if (!touches?.tick(dt,ix,iy,!!ROOM.inside) && !doorStride(dt, ix, iy)) {
       if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt);
       else walk(ix * sp * dt, iy * sp * dt, dt);
     }
@@ -11077,9 +11139,9 @@ function draw() {
     if (P.sayT > 0) bubble(x, y - 13 * DPR, P.say);
     // Keep the rings below the blade and both hands during the lesson.
     const gaugeY=postPress&&dist(P,postPress)<2.5*T?16:-26;
-    if (P.fp !== undefined && P.fp < 99.5) { const [sx3, sy3] = toS(P.x, P.y, 4), cx3 = sx3 + 30 * DPR, cy3 = sy3 + gaugeY * DPR; /* focus: a blue ring inside the stamina ring */
+    if (!touches?.act && P.fp !== undefined && P.fp < 99.5) { const [sx3, sy3] = toS(P.x, P.y, 4), cx3 = sx3 + 30 * DPR, cy3 = sy3 + gaugeY * DPR; /* focus: a blue ring inside the stamina ring */
       ux.lineWidth = 2.4 * DPR; ux.lineCap = 'round'; ux.strokeStyle = 'rgba(10,14,28,.5)'; ux.beginPath(); ux.arc(cx3, cy3, 5 * DPR, 0, 7); ux.stroke(); ux.strokeStyle = '#7ab8ff'; ux.beginPath(); ux.arc(cx3, cy3, 5 * DPR, -Math.PI / 2, -Math.PI / 2 + Math.max(0, P.fp / 100) * Math.PI * 2); ux.stroke(); ux.lineCap = 'butt'; }
-    if (P.stam !== undefined && P.stam < 99.5) { const [sx2, sy2] = toS(P.x, P.y, 4), R = 9 * DPR, cx = sx2 + 30 * DPR, cy = sy2 + gaugeY * DPR, k = Math.max(0, P.stam / 100); // the stamina ring, Genshin style
+    if (!touches?.act && P.stam !== undefined && P.stam < 99.5) { const [sx2, sy2] = toS(P.x, P.y, 4), R = 9 * DPR, cx = sx2 + 30 * DPR, cy = sy2 + gaugeY * DPR, k = Math.max(0, P.stam / 100); // the stamina ring, Genshin style
       ux.lineWidth = 3.2 * DPR; ux.lineCap = 'round'; ux.strokeStyle = 'rgba(10,14,28,.55)'; ux.beginPath(); ux.arc(cx, cy, R, 0, 7); ux.stroke();
       ux.strokeStyle = k < 0.25 ? (Math.sin(time * 16) > 0 ? '#ff5a7a' : '#ff9aae') : '#5fe0c8'; ux.beginPath(); ux.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ux.stroke(); ux.lineCap = 'butt'; } }
   for (const w of [P, ...bots, ...net.peers.values()]) if (w.emoT > 0) { const q = whoPos(w), [x, y] = toS(q.x, q.y, 24), k = 1 - w.emoT / 2.4; ux.font = `${20 * DPR}px serif`; ux.globalAlpha = Math.min(1, w.emoT * 2.5); ux.fillStyle = '#fff'; ux.fillText(EMOTES[w.emo] || '', x + Math.sin(k * 9) * 3 * DPR, y - (14 + k * 16 + (w.sayT > 0 ? 18 : 0)) * DPR); ux.globalAlpha = 1; } // emotes float up over heads
@@ -12015,11 +12077,16 @@ function useDisplayed(key,secondary=false){
   else renderUsePrompt();
 }
 function renderUsePrompt(){
+  const focused=touches?.act?.kind==='proof'||touches?.act?.kind==='seat'&&touches.act.reading!=null;
+  if(document.body._printFocus!==focused){
+    document.body._printFocus=focused;
+    document.body.classList.toggle('printFocus',focused);
+  }
   const rock=!!P.pk?.rock;
   if(document.body._gullRock!==rock){document.body._gullRock=rock;document.body.classList.toggle('gullRock',rock);}
   // the use button is contextual: it names (and pictures) what is in reach, lights up for anything but eating, and hides when there is nothing to do
   // (eating has its own quick slot, so the action button only shows when there is something in reach: an icon, a verb and what it acts on)
-  { const a = useAction(); curUse = a; const idle = a.k === 'Eat', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'), back = !!a.resumeChapter && P.stats.lostForest.mode !== 'hardcore'; lastUse = key;
+  { const a = useAction(); curUse = a; const idle = a.k === 'Eat'||a.touch==='wait', L = useLabel(a), key = a.k + '|' + L.join('|'); if (key !== lastUse) { useMoreT=0; const b = $('#bUse'), was = !b.classList.contains('idle'), back = !!a.resumeChapter && P.stats.lostForest.mode !== 'hardcore'; lastUse = key;
     document.body.classList.toggle('threadWait',a.k==='Look back'&&!!a.forest&&!!P.stats.lostForest?.household?.slack);
     if(a.sequence&&!b.classList.contains('winterSequence'))tracker.replay();
     b.classList.toggle('winterSequence',!!a.sequence);
@@ -12299,6 +12366,7 @@ const USE_LABEL = { Drink: ['Buy', 'Drink · $2', 'hand'], Sit: ['Sit', 'Bench',
 // the verbs inside the buildings downtown (js/rooms.js): the button's word and icon
 const ROOM_LABEL = { Enter: ['Enter', '', 'store'], Leave: ['Leave', '', 'store'], Jobs: ['Jobs', '', 'job'], Board: ['Read', '', 'job'], Rankings: ['Look', '', 'agency'], Sit: ['Sit', '', 'hand'], 'Check in': ['Check in', '', 'bed'], Lounge: ['Order', '', 'hand'], Elevator: ['Call', '', 'hand'], Luggage: ['Look', '', 'hand'],
   Forge: ['Forge', '', 'craft'], Workbench: ['Craft', '', 'craft'], Anvil: ['Hammer', '', 'craft'], Motorbike: ['Look', '', 'ride'], Classes: ['Classes', '', 'school'], Enrol: ['Enrol', '', 'school'], Read: ['Read', '', 'book'], Librarian: ['Ask', '', 'book'], Study: ['Study', '', 'book'], Globe: ['Spin', '', 'hand'],
+  'Ask for proof': ['Ask', 'River print', 'book'], 'Open drawer': ['Open', 'Drawer', 'hand'],
   Reception: ['Check in', '', 'cross'], 'Lie down': ['Treat', '', 'cross'], Vending: ['Buy', '', 'hand'], 'Front desk': ['Ask', '', 'badge'], Wanted: ['Bounties', '', 'badge'], 'Holding cell': ['Look', '', 'lock'], Computer: ['Read', '', 'badge'], 'Control panel': ['Check', '', 'hand'], Toolbox: ['Search', '', 'box'],
   Order: ['Order', '', 'hand'], Jack: ['Jack', '', 'car'], Rescue: ['Rescue', '', 'paw'], 'Return cat': ['Return', '', 'paw'], Dance: ['Dance', '', 'hand'], Request: ['Request', '', 'hand'], Bar: ['Order', '', 'hand'], 'Try on': ['Try on', '', 'hand'], Mirror: ['Style', '', 'hand'], Cashier: ['Talk', '', 'talk'], Play: ['Play', '', 'hand'], 'Claw machine': ['Play $1', '', 'hand'], Prizes: ['Prizes', '', 'box'], Run: ['Run', '', 'jump'], Lift: ['Lift', '', 'atk'], Punch: ['Punch', '', 'atk'] };
 const chapterIcons={
@@ -12310,6 +12378,9 @@ const chapterIcons={
   'Sit down':'seat','Stand straight':'postMark',Measure:'spool',Inside:'door',Winter:'book',Stand:'seat'
 };
 function useLabel(a) {
+  if(a.act?.do==='proof')return a.k==='Open drawer'?['Open','Drawer','hand']:['Ask','River print','book'];
+  if(a.touch==='wait')return ['','','hand'];
+  if(a.touch)return [a.touch==='read'?'Read':a.k,a.touch==='read'?'River print':a.sub,a.touch==='read'?'book':a.touch==='vault'?'jump':'hand'];
   if(a.prop)return [a.k,a.sub,a.cot||a.k==='Sit'?'seat':a.k==='Read'?'book':a.prop==='chimes'?'bell':a.k==='Check'?'book':'hand'];
   if(a.aisle)return [a.k,a.sub,'door'];
   if(a.west||a.alarm)return [a.k,a.sub,'bell'];
@@ -12966,7 +13037,7 @@ const RELAY = classic?.initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ give,walkedOut,stopAtDoor,storyExit,stick:()=>moveIn(),host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+const ROOM = initRooms({ give,touch:roomTouch,walkedOut,stopAtDoor,storyExit,stick:()=>moveIn(),host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -14278,7 +14349,7 @@ function save(forceMirror = false) {
       if(other?.memorial||(other&&other.stats?.lostForest?.runId!==f.runId))throw Error('Slot changed in another tab');
     }
     if(trial?.record)trial.record.elapsed=time-trial.start;
-    const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM, strideSafe]);
+    const snapshot = checkpoint(P, clock, FLOOR, floorData(), [KON, SUB, HOME, ROOM, strideSafe, touches.safe]);
     // Save the accepted pull immediately, even if WebKit suspends during
     // the close-up. Keep the live thread taut until the animation releases it.
     if(birchSignal?.second&&birchSignal.forest===f&&f.household?.escape==='outside'){
@@ -17975,6 +18046,22 @@ const G3 = {
   get shoreSurvey(){return springStep(P.stats.lostForest)},
   get shoreWalk(){return springWalk?.id==='wreck'},
   get storyCam(){
+    const held=touches.act;
+    if(held?.kind==='vault'&&!this.gentle){
+      const {mid,nx,nz}=held.spot;
+      return {id:'pasture-rail',at:{x:mid.x,y:mid.z},gnd:true,
+        yaw:Math.atan2(nx,nz)+.88,pitch:.25,dist:2.84,y:1.29,fitAspect:.83};
+    }
+    if(held?.kind==='proof'){
+      return {id:'press-proof',at:{x:held.room.x+8.14,y:held.room.z+2.23},
+        yaw:.51,pitch:.43,dist:1.78,fitAspect:.92,y:1.11,snap:this.gentle};
+    }
+    if(held?.kind==='seat'||held?.kind==='lean'){
+      const seated=held.kind==='seat',reading=Math.min(1,(held.reading||0)*1.5)*(held.weight||0);
+      return {id:'rest-'+held.kind,at:{x:held.spot.x,y:seated?held.room.z+windowSeat.sit+.15:held.spot.rest},
+        yaw:seated?.56:-.38,pitch:seated?.2+.69*reading:.19,dist:seated?2.18-.98*reading:2.52,
+        fitAspect:.87,y:seated?1.1-.08*reading:1.42,snap:this.gentle};
+    }
     const work=CH.deed;
     if(work&&!work.walking&&childActive()&&childBeat()?.repairs&&!this.gentle){
       const low=work.id==='plank',wide=innerWidth>gameHeight;
@@ -18842,7 +18929,7 @@ const G3 = {
   get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
   get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara'||world.town?.harbour&&cine.n.id==='wren'||world.town?.garden&&cine.n.id==='ada'||world.town?.prism&&cine.n.id==='sable')&&!G3.indoor},
   get cineSpeaking(){return !!cine&&!cine.margin&&cine.k<cine.pages[cine.i].length},
-  get trial() { return trial; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
+  get trial() { return trial; }, get touch() { return touches.act; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},
   get build() {
     if(!this.building)return null;

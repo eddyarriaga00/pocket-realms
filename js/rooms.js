@@ -280,6 +280,7 @@ export function initRooms(api) {
     if(cur.house?.escape||cur.house?.choosing)return null;
     if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: cur.campus?'Entrance hall':cur.chapter||cur.kiln?'Outside':'Back to the street', room: 1 };
     let best = null, bd = 0.9; for (const p of cur.pieces) { if (!p[5].act) continue; const r = rectOf(p), d = rectD(lx, ly, p[5].wall ? [r[0], 0, r[2], 0.9] : r); if (d < bd) { bd = d; best = p[5].act; } }
+    if (best?.do==='proof'&&R().proof) return { k:'Open drawer', sub:'Printer’s proofs', act: best };
     if (best) return { k: best.k, sub: best.sub, act: best };
     return null;
   }
@@ -307,6 +308,7 @@ export function initRooms(api) {
       if(cur.chapter==='starHall'&&action()?.act===act)enter({kind:act.wing,o:b});
       return true;
     }
+    if(d==='proof'||d==='window')return action()?.act===act&&!!api.touch?.(d);
     if(d==='kindling'){
       if(!cur.press||action()?.act!==act||!api.give)return false;
       const now=performance.now();
@@ -500,7 +502,7 @@ export function initRooms(api) {
   // Elias. Leave the initial choice open, then follow the actual room props.
   const focus=px(0,0);
   const landing=Object.assign(px(loft.mid,loft.top-1.14),{label:'Stairs'});
-  const bedroom={name:'Guest loft',sub:'Bed on the left, guest book on the right.'};
+  const bedroom={name:'Guest loft',sub:'Bed left, guest book right. Sit by the window.'};
   function guidance(){
     if(cur.loft&&(P.y-OY)/T<=loft.top&&Math.abs((P.x-OX)/T-loft.mid)>.68){
       // First clear the partition. A straight bearing to the mat

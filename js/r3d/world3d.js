@@ -110,6 +110,8 @@ import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
 import {makePorch} from './porch.js';
+import {makeTouches} from './touches.js';
+import {clerkAt} from '../eclipse/touches.js';
 import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
@@ -2340,9 +2342,13 @@ export async function createR3D(G) {
     if (!v.carry) beast(v.catE, mk, v.cat.x, v.cat.y, dt, t, { scale: 0.5, lift: v.h, sky: true });
     else { const a = P.angle + Math.PI / 2, fx = P.x + Math.cos(a) * 3.2, fy = P.y + Math.sin(a) * 3.2; beast(v.catE, mk, fx, fy, dt, t, { scale: 0.36, lift: (P.pk ? P.pk.alt : 0) + 0.98, sky: true, yaw: Math.PI / 2 - P.angle }); } // riding on your shoulder
   }
+  let touchFx=null,touchClerk=null,posing=false;
   function roomFolk(dt) {
+    touchClerk=null;
     const v = G.room; if (!v) return; const P = G.P;
     v.L.people.forEach(([n, x, y, yaw, l, o], i) => { const id = (v.L.kiln?'kiln:':'') + v.key + i + n; let e = roomMen.get(id); if (!e) { const { dance, ...oo } = o || {}; e = { name: n, look: look3(l, { sword: false, avatar: 1 + (n.length + i) % 6, face: (n.length + i) % 5, modern: 1 + (n.length % 4), boots: '#2a2f3c', ...oo }) }; roomMen.set(id, e); }
+      const held=!i&&G.touch?.kind==='proof'&&v.L.press?G.touch:null;
+      if(held){const c=clerkAt(held),face=c.facing;touchClerk=person(e,e.look,(v.x+c.x)*TS,(v.y+c.z)*TS,face?Math.atan2(face.x,face.z):null,dt,{always:true,unarmedScene:true,snap:9}).ch;return}
       const px = (v.x + x) * TS, py = (v.y + y) * TS, dn = !!(o && o.dance), near = !dn && Math.hypot(P.x - px, P.y - py) < 3.2 * TS; person(e, e.look, px, py, near ? Math.atan2(P.x - px, P.y - py) : yaw + (dn ? Math.sin(G.time * 0.8 + i) * 0.5 : 0), dt, { idleYaw: yaw, talk: v.say === n + x, dance: dn, snap: 5, always: true }); });
   }
   // your own things: a book bag on your back, and an umbrella over you in the rain
@@ -6018,7 +6024,11 @@ export async function createR3D(G) {
       laceHero=action.hero;
     }
     if(sleeper.path&&!G.sleep)endSleep(sleeper);
-    const me = G.sleep?performSleep(sleeper,person,chars.get(P),P,pl,G.sleep,dt,TS,gy):laceHero?laceHero:collegeShot?.linen&&G.room&&roomFx?.g.userData.linenBasket?
+    const me = G.touch?person(P,pl,P.x,P.y,Math.atan2(Math.cos(P.angle),Math.sin(P.angle)),dt,{
+      unarmedScene:true,weapon:'fist',snap:14,seated:G.touch.kind==='seat'?G.touch.weight||0:false,
+      still:!P.moving&&(G.touch.kind==='seat'||G.touch.kind==='lean'),air:G.touch.kind==='vault'&&G.touch.u>.25&&G.touch.u<.8,
+      jumpPhase:G.touch.u||0,rainshade:false
+    }):G.sleep?performSleep(sleeper,person,chars.get(P),P,pl,G.sleep,dt,TS,gy):laceHero?laceHero:collegeShot?.linen&&G.room&&roomFx?.g.userData.linenBasket?
       performLinen(collegeShot,roomFx,person,P,pl,houseCast,dt,TS,G.gentle):
       collegeShot?.action==='stoolWedge'&&roomFx?
       performWedge(collegeShot,roomFx,person,P,pl,elias,dt,TS):
@@ -6514,7 +6524,7 @@ export async function createR3D(G) {
         chars.get(elias)?.ch.bones['DEF-handL'],chars.get(elias)?.ch.bones['DEF-handR'],G.gentle);
     }
     if(clearing.visible)clearing.userData.signalTick?.(P.stats.lostForest,me?.ch.bones['DEF-handR'],t,G.gentle,lampHand,G.birchSignal,claw,lampLace?.lantern?lampLace:null);
-    gearDraw(me,equipped);sport.tick(dt); drawGroundItems(t,cartScene||collegeShot?.action==='arrival'||bandaging||collegeShot?.action==='steady'||collegeShot?.action==='admission'); boardDraw(rideBoard, t);
+    gearDraw(me,G.touch?{...equipped,umbrella:false}:equipped);sport.tick(dt); drawGroundItems(t,cartScene||collegeShot?.action==='arrival'||bandaging||collegeShot?.action==='steady'||collegeShot?.action==='admission'); boardDraw(rideBoard, t);
     if(G.fishing){
       const f=G.fishing;
       /* both hands on the rod, held low in front and raised toward the float; a bite lifts the tip */
@@ -6664,6 +6674,9 @@ export async function createR3D(G) {
     fightMarks(t);
     for (const x of G.extras || []) { const k = (x.look.hair || '').length; person(x, look3(x.look, { sword: false, avatar: 1 + k % 6, face: k % 5, modern: 1 + k % 4, shirt: W_TEE[k % W_TEE.length], boots: '#f0f0f4' }), x.x, x.y, null, dt, { idleYaw: Math.atan2(G.P.x - x.x, G.P.y - x.y), talk: x.wave, snap: 5 }); } // taxi fares waving at the kerb
     konClerk(dt); subFolk(dt); roomFolk(dt); if (classicWorld) rescueDraw(dt, G.time);
+    if(G.touch||posing)(touchFx??=makeTouches(scene))(G.touch,{hero:chars.get(G.P)?.ch,clerk:touchClerk,
+      room:G.room&&roomFx?.g,floor:G.room?roomY(G.room):0,height:(x,z)=>gy(x*TS,z*TS),gentle:G.gentle});
+    posing=!!G.touch;
     for (const [, p] of G.net.peers) { const c = person(p, look3(p.look || {}, p.look && p.look.avatar ? {} : { avatar: 4 }), p.rx, p.ry, null, dt, { idleYaw: Math.PI / 2 - (DIRS[p.face] ?? Math.PI / 2), down: p.dead }); if (!c) continue; if (p.atk && !c.atk) swing(c.ch, 0.3); c.atk = p.atk ? 1 : 0; }
     courtEtiquette(t);
     for (const [e, c] of chars) if (c.seen !== frame) { retirePerson(c); chars.delete(e); }
@@ -8612,7 +8625,9 @@ export async function createR3D(G) {
           for(const p of hollowBounds)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
         }
         if(!city&&chapter.campaign&&!chapter.done&&pz>235&&pz<266){
-          for(const p of meadowFootprints)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
+          // The thin pasture rails are open above the knee. Pulling the
+          // camera against one during a crossing hides both boots.
+          for(const p of meadowFootprints)if(!p.rail)clearance.box(p.x,p.z,p.w,p.d,hRaw(p.x,p.z),p.h);
         }
         if(city&&!chapter.away)for(const x of gatePiers)clearance.box(x,211,1.56,1.56,hRaw(x,211),8);
       }

@@ -15,7 +15,7 @@ export const meadowFootprints=[
 ];
 // Short sections approximate the sloping rails without closing off corners.
 for(const [x,z,dx,dz,n] of fences)for(let j=0;j<n-1;j++){
-  meadowFootprints.push({x:x+(j+.5)*dx,z:z+(j+.5)*dz,w:Math.abs(dx)*.5+.065,d:Math.abs(dz)*.5+.065,h:.8});
+  meadowFootprints.push({x:x+(j+.5)*dx,z:z+(j+.5)*dz,w:Math.abs(dx)*.5+.065,d:Math.abs(dz)*.5+.065,h:.8,rail:true});
 }
 export function meadowSolid(x,z,r){
   if(x<430||x>451||z<245||z>258)return false;
