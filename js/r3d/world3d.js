@@ -493,8 +493,28 @@ export async function createR3D(G) {
       const shoulder = t >= GRASS ? sm(5 - dTo[k], 0, 5) * 0.9 * inl : 0; // the land climbs towards every crag
       return (t === SHORE ? 0.05 : 0.22) + hill + high + shoulder + (coastalRise&&i>445&&i<472?headland(i+.5,j+.5)*inl:0) + (t !== STONE ? 0 : cave[k] ? 0.25 : peak(k)); };
     const CY = liveCity(), grade=CY||world.town?.timber, flats = [grade ? [grade.si + 0.5, grade.sj + 0.5, grade.EXT + 3.5, grade.EXT + 11, 1] : [world.spawn.x / TS, world.spawn.y / TS, world.town ? 17 : 5, world.town ? 24 : 10, 0]]; if (world.trial) flats.push([world.trial.x / TS, world.trial.y / TS, 5, 9, 0]); for (const h of (world.town && world.town.hamlets) || []) flats.push([h.i + 0.5, h.j + 0.5, 15.5, 25, 0]); // each outlying town stands on its own level ground // the city is built on one flat square
-    for (const q of world.sites) flats.push([q.x/TS,q.y/TS+2,4.8,7,1]);
-    for (const q of world.coast) flats.push([q.i+.5,q.j+.5,7,11,1]);
+    // Give each trading house one level foundation. Where the beacon's
+    // coastal shelf overlaps it, meet the existing ground at the yard
+    // centre so the apron cannot end up above the player or under a hill.
+    const houses=[];
+    for(const q of world.sites){
+      const pad=[q.x/TS,q.y/TS+2,4.8,7,1];
+      flats.push(pad);houses.push(pad);
+    }
+    const shelf=flats.length;
+    for(const q of world.coast)flats.push([q.i+.5,q.j+.5,7,11,1]);
+    const shelves=flats.length;
+    if(coastalRise)for(const pad of houses){
+      let y=elev(pad[0]|0,pad[1]|0);
+      for(let k=shelf;k<shelves;k++){
+        const [x,z,a,b]=flats[k],dist=Math.max(Math.abs(pad[0]-x),Math.abs(pad[1]-z));
+        if(dist<b){
+          const h=elev(x|0,z|0);
+          y=h+(y-h)*sm(dist,a,b);
+        }
+      }
+      flats.push([pad[0],pad[1],4.6,6.4,1,y]);
+    }
     // Include the shop, sign footing and both pump islands in one grade.
     for(const h of world.town?.hamlets || [])if(h.fuel)flats.push([h.fuel.x,h.fuel.y,4.25,7,1]);
     // Keep the old town grade outside the chapter. Across the ward the
@@ -509,7 +529,7 @@ export async function createR3D(G) {
     // Preserve the order of overlapping plateaus. Most rows meet only one or two.
     const rowFlats=Array.from({length:n1},()=>[]);
     for(const f of flats){
-      f.push(elev(f[0]|0,f[1]|0));
+      if(f.length===5)f.push(elev(f[0]|0,f[1]|0));
       for(let j=Math.max(0,Math.floor(f[1]-f[3]));j<=Math.min(N,f[1]+f[3]);j++)rowFlats[j].push(f);
     }
     // Each sample is shared by four vertices. Two rows keep the exact double
@@ -937,7 +957,16 @@ export async function createR3D(G) {
       land.add(farMesh);
     }
     yield .8;
-    lights.rebuild(world.coast,hRaw,world.sites);
+    // Keep the vegetation off the raised porch and the stepping stones.
+    // Mark only the swept ground once, with no per-frame site lookup.
+    if(coastalRise&&world.sites.length){
+      const bare=world.bare??=new Uint8Array(N*N);
+      for(const q of world.sites){
+        const x=Math.floor(q.x/TS),z=Math.floor(q.y/TS);
+        for(let j=1;j<=6;j++)bare.fill(1,(z+j)*N+x-2,(z+j)*N+x+3);
+      }
+    }
+    lights.rebuild(world.coast,hRaw,world.sites,coastalRise);
     doors.rebuild(world.sites,hRaw);
     if(world.town?.garden)land.add(roseCourt(world.spawn.x/TS,world.spawn.y/TS,hRaw));
     if(world.town?.prism)land.add(meridian(world.spawn.x/TS,world.spawn.y/TS,hRaw));
@@ -2055,7 +2084,7 @@ export async function createR3D(G) {
   const rooms = roomCache(v => buildRoom(v.L,tm,glowTex,v.title), scene);
   // Neighbouring homes can share a title but have different furniture footprints.
   function roomKeyOf(v){
-    const key=v.key+(v.L.village?'|'+v.L.lodging:'')+(v.L.kiln?'|kiln':'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal'+(v.L.studySketch?v.L.deskGift||'notes':''):v.L.sendoff?'|sendoff':v.L.house?.lastSeal||v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
+    const key=v.key+(v.L.village?'|'+v.L.lodging:'')+(v.L.kiln?'|kiln':'')+(v.L.shelterLamps!=null?'|lamps'+v.L.shelterLamps:'')+'|'+(v.title||'')+(v.L.morningTea?(v.L.morningTea.cloth?'|morningCloth':'|morningTea')+(v.L.morningTea.places?'|rim':''):v.L.firstMeal?'|firstMeal'+(v.L.studySketch?v.L.deskGift||'notes':''):v.L.sendoff?'|sendoff':v.L.house?.lastSeal||v.L.house?.family&&v.L.house.alarm?'|breach':v.L.house?.recovery?'|guests':v.L.alone?'|winter':'');
     return key;
   }
   // Only one pending build. If the player turns away or enters before
@@ -4259,6 +4288,76 @@ export async function createR3D(G) {
     route,clear:petClear,pose:{},time:i*2.9,ox:0,oz:0,alarm:0,dwell:0,line:0,greeted:false,graze:0,
     actor:route[1]==='person'?relation(route[0],route[8]):{name:route[0],seed:i}
   }));
+  // Keep the same rigs as people wait and the watch changes. Nothing is
+  // allocated until the player returns to a house affected by the order.
+  const writFolk=new Map();
+  let writProps;
+  function makeWritProps(){
+    const box=new T.BoxGeometry(),mat=new T.MeshLambertMaterial(),light=new T.MeshBasicMaterial({toneMapped:false});
+    const at=new T.Object3D(),col=new T.Color();
+    function batch(pieces,material=mat){
+      const mesh=new T.InstancedMesh(box,material,pieces.length);
+      pieces.forEach(([x,y,z,w,h,d,tint],i)=>{
+        at.position.set(x,y,z);at.scale.set(w,h,d);at.updateMatrix();
+        mesh.setMatrixAt(i,at.matrix);mesh.setColorAt(i,col.set(tint));
+      });
+      return mesh;
+    }
+    const oak='#80432e',rim='#392331',gold='#dca258';
+    const press=new T.Group(),lodge=new T.Group();
+    const braces=batch(Array.from({length:8},(_,i)=>[(i%4-1.5)*.2,.1+(i>>2)*.15,0,.187,.143,1.15,i%3?oak:'#a2653d']));
+    // Rope rail with a red pennant at the near post.
+    const rail=[[0,.65,0,.1,.12,1.35,oak],[0,1,.55,.066,.82,.065,rim],
+      [.265,1.16,.55,.49,.37,.038,'#9e2f36'],[.265,1.05,.55,.5,.026,.045,gold]];
+    for(const z of [-.55,.55]){
+      rail.push([0,.45,z,.12,.91,.12,oak],[0,.83,z,.139,.064,.136,gold],[0,.16,z,.16,.28,.16,rim]);
+    }
+    const barrier=batch(rail);
+    barrier.position.set(.1,0,1.9);press.add(braces,barrier);
+    const frame=[],paper=[];
+    for(let i=-1;i<=1;i++){
+      const x=i*.71;
+      frame.push([x,2.18,0,.024,.39,.026,rim],[x,1.7,0,.185,.445,.185,'#4e3441']);
+      for(const y of [1.47,1.94])frame.push([x,y,0,.244,.064,.244,rim],[x,y-.015,0,.252,.016,.252,gold]);
+      for(const y of [1.58,1.82])frame.push([x,y,0,.216,.018,.216,oak]);
+      paper.push([x,1.705,0,.206,.407,.206,'#ffca6a']);
+    }
+    const lamps=batch(paper,light);
+    lodge.add(batch(frame),lamps);
+    scene.add(press,lodge);
+    return {press,lodge,braces,barrier,lamps};
+  }
+  function drawWrit(dt){
+    const w=G.indoor?null:G.writ;
+    if(!w){
+      if(writProps)writProps.press.visible=writProps.lodge.visible=false;
+      return;
+    }
+    writProps||=makeWritProps();
+    const {press,lodge,braces,barrier,lamps}=writProps;
+    press.visible=w.atPress&&!!(w.braces||w.barrier);
+    if(press.visible){
+      const px=w.press.x+1.3*TS,py=w.press.y+1.25*TS;
+      press.position.set(px/TS,gy(px,py),py/TS);
+      braces.count=w.braces;barrier.visible=w.barrier;
+    }
+    lodge.visible=!w.atPress&&w.lamps!=null;
+    if(lodge.visible){
+      lodge.position.set(w.lodge.x/TS,gy(w.lodge.x,w.lodge.y),w.lodge.y/TS+.54);
+      lamps.count=w.lamps;
+    }
+    for(const a of w.folk){
+      let e=writFolk.get(a.key);
+      if(!e){
+        const i=Number(a.key.slice(-1))||0;
+        e=a.role==='healer'?relation('Healer',5):a.role==='guard'?relation('Patrol',i?4:6,1.03):
+          relation('Carter',[3,2,4,5,3][i],[.96,1,.98,.94,1.02][i]);
+        writFolk.set(a.key,e);
+      }
+      e.x=a.x;e.y=a.y;
+      person(e,e.look,a.x,a.y,a.yaw,dt,{height:e.height,unarmedScene:a.role!=='guard',still:!a.moving});
+    }
+  }
   let brickCart;
   function drawBrickCart(pose){
     if(!brickCart){
@@ -6599,6 +6698,7 @@ export async function createR3D(G) {
         {vip:!ring.site||ring.joined,weapon:a.weapon,ring:a,still:a.plant,
           snap:45,stance:a.stance,crouch:a.duck,dash:a.dash&&!G.gentle});
     }
+    drawWrit(dt);
     // in the city the other players dress for the street
     for (const b of G.bots) {
       const rest = Math.PI / 2 - (DIRS[b.face] ?? Math.PI / 2);

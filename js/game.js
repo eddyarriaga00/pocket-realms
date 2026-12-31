@@ -30,6 +30,7 @@ import {holdAtPost,postShot} from './eclipse/seventh-mark.js';
 import {posts,shift,workplace,station,workStep} from './eclipse/workplaces.js';
 import * as watch from './eclipse/road-watch.js';
 import * as charter from './eclipse/charters.js';
+import * as writ from './eclipse/timber-writ.js';
 import {honours,earned,standing,concession,officeRank,saluteLine,houses,reputation,opinion,remember as rememberHouse,recollection,rumor,hearsThreat} from './eclipse/standing.js';
 import {fieldGuard,guardCost} from './eclipse/field-guard.js';
 import {stroke,advanceStroke,registerContact,impact} from './eclipse/contact.js';
@@ -789,6 +790,7 @@ addEventListener('keydown', e => {
     }
     return;
   }
+  if (writOpen && e.code==='Escape') { e.preventDefault(); closeWrit(); sfx('menuBack'); return; }
   if ($('#talk').classList.contains('open') && e.code==='Escape' && (e.repeat || speakingNow() || cine && $('#talkBtns').hidden)) {
     e.preventDefault(); return;
   }
@@ -1066,9 +1068,9 @@ addEventListener('touchstart', e => {
   if (!started || P.dead || overlayOpen()) return;
   lastTouch = performance.now();
   for (const t of e.changedTouches) {
-    if (e.touches.length===1 && !buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
+    if (e.touches.length===1 && !buildOn && worldPt(t) && !t.target.closest('#pmenu,#talk,#writ,#chatbar,#party')) taps.set(t.identifier, { x: t.clientX, y: t.clientY, t0: e.timeStamp }); // a quick, still tap on a person talks to them (checked on release, so a thumb put down to steer never opens a menu)
     if (buildOn && paintId === null && e.touches.length===1 && !moveSide(t.clientX,t.clientY) && worldPt(t)) { paintId = t.identifier; bTap = { x: t.clientX, y: t.clientY, t0: e.timeStamp, mv: 0 }; if (r3 || kitPlan) continue; aimC = { x: t.clientX, y: t.clientY }; paint(true); continue; } // build mode: tap the world to place; in 3D a drag still turns the camera
-    if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#useMore,#mini,.quest,#pmenu,#talk,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
+    if (stick.id !== null || !moveSide(t.clientX,t.clientY) || edgeZone(t.clientX) || t.target.closest('button,#useMore,#mini,.quest,#pmenu,#talk,#writ,#eats,#metro,#kon,#atm,#subSheet,#homeSheet,#roomSheet,#busCard,#cabCard,#chatbar,#party,#jobbox,#chestbox,#hotbar')) continue;
     stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.t0 = performance.now(); stick.mv = 0; stick.tilt = 0; stick.nudge = null;
     placeStick(t.clientX, t.clientY); pad.classList.remove('idle', 'dir', 'run'); pad.classList.add('on'); knobAt(0, 0); padKey = '';
   }
@@ -5457,7 +5459,7 @@ function use(a0) {
   if (a.k === 'Open') { openCache(a.ca); return; }
   if(a.roadStop){
     if(!inTale()||roadStopNear()?.roadStop!==a.roadStop)return;
-    const {id,door}=a.roadStop, [name,item,base,line]=roadStops[id];
+    const {id,door}=a.roadStop, [name,item,listed,line]=roadStops[id],base=writ.basket(P.stats,id,clock.day,listed);
     const favor=favorAt(id,P.stats.nq?.done), bonus=charter.storeBonus(P.stats,id,clock.day),count=base+(favor?1:0)+bonus;
     const visits=P.stats.roadVisits ||= {}, first=visits[id]==null;
     visits[id]=clock.day;
@@ -6018,7 +6020,7 @@ const worldPt = e => started && !P.dead && !overlayOpen() && !e.target.closest('
 addEventListener('mousemove', e => { if (kitPlan || !buildOn || performance.now() - lastTouch < 900) return; if (worldPt(e)) { aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); } if (painting && (e.buttons & 1)) paint(); });
 addEventListener('mousedown', e => { if (!buildOn || e.button !== 0 || performance.now() - lastTouch < 900 || !worldPt(e)) return; if(kitPlan){selectGround(e.clientX,e.clientY);return;} aimC = { x: e.clientX, y: e.clientY }; aimAt = performance.now(); painting = true; paint(true); });
 addEventListener('mouseup', () => { painting = false; });
-addEventListener('mousedown', e => { if (buildOn || e.button !== 0 || ptrLocked() || performance.now() - lastTouch < 900 || !worldPt(e) || e.target.closest('#pmenu,#talk,#chatbar,#party')) return; tapPerson(e.clientX, e.clientY); });
+addEventListener('mousedown', e => { if (buildOn || e.button !== 0 || ptrLocked() || performance.now() - lastTouch < 900 || !worldPt(e) || e.target.closest('#pmenu,#talk,#writ,#chatbar,#party')) return; tapPerson(e.clientX, e.clientY); });
 const homeBed = () => walls.find(w => w.piece === 'hbed' && !w.gone) || (bed && !bed.gone ? bed : null); // where you wake: a built bed first, then the bedroll
 const benchNear = () => walls.some(w => w.piece === 'bench' && !w.gone && Math.hypot(w.x - P.x, w.y - P.y) < 96); // some pieces need a workbench close by
 function byDoor(w) { return Math.hypot(P.x - w.x, P.y - w.y) < 24; }
@@ -10128,6 +10130,7 @@ function update(dt) {
   if(doorWalk&&(P.dead||P.art||P.car||P.pk))doorStride(0,0,0);
   if(rivals.ring&&(P.pk?.rock||P.dead||P.art||P.car))rivals.clear(15);
   if(touches?.act&&(P.dead||P.art||P.car||P.pk||P.riding||traveling||FLOOR!==1))touches.interrupt();
+  writTick();
   if(P.pk?.rock){rockTick(dt);P.iT-=dt;updateSurvival(dt)}
   else if (!P.dead && P.art) { updateArt(dt); P.iT -= dt; P.hurtFlash -= dt; P.comboT = 0; P.buf -= dt; P.dashBuf -= dt; P.artBufT -= dt; P.sprintK = 0; updateSurvival(dt); }
   else if (!P.dead && P.car) { drive(dt); P.iT -= dt; P.hurtFlash -= dt; updateSurvival(dt); }
@@ -11480,7 +11483,7 @@ const J_PAGES = {
         if(visited)h+='<details class="jentry"><summary>Stores I know</summary>'+world.sites.map(o=>{
           if(P.stats.roadVisits?.[o.id]==null)return '';
           const [title,item,count]=roadStops[o.id], favor=favorAt(o.id,P.stats.nq?.done);
-          return `<article><h3>${title}</h3><p>${count+(favor?1:0)+charter.storeBonus(P.stats,o.id,clock.day)} ${jesc(ITEM_NAMES[item])} · ${P.stats.roadVisits[o.id]===clock.day?'Collected today':'Ready now'}</p>
+          return `<article><h3>${title}</h3><p>${writ.basket(P.stats,o.id,clock.day,count)+(favor?1:0)+charter.storeBonus(P.stats,o.id,clock.day)} ${jesc(ITEM_NAMES[item])} · ${P.stats.roadVisits[o.id]===clock.day?'Collected today':'Ready now'}</p>
             ${favor?'<p>'+jesc(favor.news)+'</p>':''}<button class="meet" data-store-road="${o.id}">Mark trail</button></article>`;
         }).join('')+'</details>';
         h+=rivalryBook(P.stats,clock.day);
@@ -13037,7 +13040,146 @@ const RELAY = classic?.initRelay({
   deliver:(spot,loan)=>TUNE.deliver(spot,loan),remove:o=>TUNE.remove(o),tune:()=>garageGo('shop'),
   open:id=>{RELAY.focus(id);openPhone();phoneLaunch('relay');}
 });
-const ROOM = initRooms({ give,touch:roomTouch,walkedOut,stopAtDoor,storyExit,stick:()=>moveIn(),host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+// The Press notice never pauses the road. It closes when the hero walks out.
+let writOpen=false,writAt=0,writSeen=[];
+const inPress=()=>!!(ROOM.inside&&ROOM.view()?.L.press);
+function writDoor(id){return world.sites?.find(o=>o.id===id)?.door}
+function writYard(){
+  const door=writDoor(writ.PRESS);
+  if(!door)return [];
+  const seen=charter.witnesses(door,{x:door.x,y:door.y+T},[...npcs.filter(n=>!n.party),...(r3?.witnesses?.()||[])],T,blocked);
+  // After Bram leaves his post the clerk can still witness a daytime order.
+  if(!seen.length&&!clock.night&&ROOM.view()?.L.people?.some(a=>a[0]==='Clerk'))seen.push('The Press clerk');
+  return seen;
+}
+// Keep the live use prompt available under the notice, including custom
+// control positions. Read the rects only at open, rotation or resize.
+function fitWrit(){
+  if(!writOpen)return;
+  const box=$('#writ'),use=$('#bUse').getBoundingClientRect();
+  box.style.removeProperty('--notice-edge');
+  if(!use.width)return;
+  const r=box.getBoundingClientRect();
+  const across=innerWidth>innerHeight;
+  const gap=across?use.left-r.left:use.top-r.top;
+  if(gap>(across?240:156))box.style.setProperty('--notice-edge',Math.floor(gap-7)+'px');
+}
+addEventListener('realmsviewport',()=>{
+  // Wait for the HUD editor to restore the orientation-specific layout.
+  if(writOpen)requestAnimationFrame(()=>requestAnimationFrame(fitWrit));
+});
+$('#writ').addEventListener('toggle',e=>{
+  const row=e.target;
+  if(row.open)row.scrollIntoView({block:'start'});
+},true);
+$('#writ').addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
+function drawWrit(){
+  const box=$('#writ'),top=box.scrollTop;
+  // Sign with the same witnesses the page names.
+  writSeen=writ.record(P.stats)?[]:writYard();
+  box.innerHTML=writ.board(P,clock.day,writSeen,charter.witnessName);
+  box.scrollTop=top;
+}
+function closeWrit(){
+  if(!writOpen)return;
+  writOpen=false;const box=$('#writ');
+  if(box.contains(document.activeElement))document.activeElement.blur();
+  box.hidden=true;
+}
+function roomWrit(kind,site){
+  if(!writ.eligible(P.stats.lostForest))return false;
+  if(kind==='writLedger'){
+    if(site.id!==writ.LODGE||!writ.collectReceipt(P.stats,clock.day))return false;
+    toast('Pell’s signed receipt: eight braces in, no coin paid. You take it for the Press board.',5200);
+    sfx('page');save(true);return true;
+  }
+  if(writOpen){closeWrit();return true}
+  writOpen=true;writAt=performance.now();
+  const box=$('#writ');box.hidden=false;drawWrit();fitWrit();box.scrollTop=0;box.focus({preventScroll:true});
+  closeTalk();sfx('page');return true;
+}
+$('#writ').addEventListener('click',e=>{
+  const act=e.target.closest('[data-writ]')?.dataset.writ;
+  if(!act)return;
+  if(act==='shut'){closeWrit();sfx('menuBack');return}
+  if(!writOpen||!inPress()||performance.now()-writAt<350)return;
+  if(!writ.eligible(P.stats.lostForest)||ROOM.action()?.act?.do!=='writ'){closeWrit();return}
+  let done=false;
+  if(Object.hasOwn(writ.choices,act)){
+    // The world keeps moving while the player compares the terms. If the
+    // witnesses changed, show the new names and require a fresh signature.
+    const now=writYard();
+    if(now.length!==writSeen.length||now.some(id=>!writSeen.includes(id))){
+      drawWrit();$('#writ').scrollTop=0;writAt=performance.now();
+      toast('The witnesses changed. Check the notice before signing.',3800);return;
+    }
+    done=writ.sign(P.stats,act,clock.day,writSeen);
+  }
+  else if(act==='contest')done=writ.contest(P.stats,clock.day);
+  else if(act==='amends')done=writ.amend(P,clock.day);
+  if(!done)return;
+  writAt=performance.now();
+  jlog('Copperleaf Crossing · '+(writ.choices[act]?.title||(act==='contest'?'Sale charge struck':'Braces replaced')),'ok');
+  sfx('quest');renderInv();save(true);drawWrit();$('#writ').scrollTop=0;
+});
+$('#writ').addEventListener('keydown',e=>{
+  if(e.code==='Escape'){closeWrit();sfx('menuBack');e.stopPropagation()}
+  else if(e.code==='Enter'||e.code==='Space')e.stopPropagation();
+});
+function writTick(){
+  if(writOpen&&(!inPress()||P.dead||ROOM.action()?.act?.do!=='writ'))closeWrit();
+  const w=P.stats.timberWrit;
+  if(!w||clock.day<=w.told)return;
+  const news=writ.freshReports(P.stats,clock.day);
+  if(writOpen)drawWrit();
+  if(!news)return;
+  jlog('A signed report reached the Copperleaf board.','ok');
+  toast('A signed report reached the Copperleaf board.',4200);
+  save();
+}
+// Cache the waiting places and patrol lanes until something changes here.
+// Keep each guard on one clear line, even at a bend beside the water.
+let yardCast;
+function writScene(){
+  const w=P.stats.timberWrit;
+  if(!w||FLOOR!==1||clock.day<=w.day||!writ.eligible(P.stats.lostForest))return null;
+  const press=writDoor(writ.PRESS),lodge=writDoor(writ.LODGE);
+  if(!press||!lodge)return null;
+  const atPress=dist(P,press)<27*T;
+  if(!atPress&&dist(P,lodge)>=25*T){yardCast=null;return null}
+  if(!yardCast||yardCast.order!==w||yardCast.day!==clock.day||yardCast.amends!==w.amends||
+      yardCast.press!==press||yardCast.atPress!==atPress){
+    const s=writ.scene(P.stats,clock.day,0);
+    if(!s)return null;
+    const folk=[];
+    if(atPress)for(const a of s.folk){
+      const path=a.path;
+      for(let n=0;n<3;n++){
+        const x=press.x+a.x*T,y=press.y+(a.z+n)*T;
+        if(!walkable(x,y)||blocked(x,y,4))continue;
+        if(path){
+          const [start,end]=path;
+          const count=Math.ceil(Math.hypot(start[0]-end[0],start[1]-end[1])*3);
+          let clear=true;
+          for(let i=0;i<=count;i++){
+            const px=press.x+(start[0]+(end[0]-start[0])*i/count)*T,py=press.y+(start[1]+n+(end[1]-start[1])*i/count)*T;
+            if(!walkable(px,py)||blocked(px,py,4)){clear=false;break}
+          }
+          if(!clear)continue;
+        }
+        folk.push({...a,x,y,shift:n});break;
+      }
+    }
+    yardCast={...s,folk,press,lodge,atPress,day:clock.day,order:w,amends:w.amends};
+  }
+  for(const a of yardCast.folk)if(a.path){
+    writ.patrol(a,time);
+    a.x=press.x+a.x*T;a.y=press.y+(a.z+a.shift)*T;
+  }
+  return yardCast;
+}
+const ROOM = initRooms({ writ:roomWrit,kindling:()=>writ.kindling(P.stats,clock.day),lamps:o=>o.id===writ.LODGE?writ.shortage(P.stats,clock.day)?.lamps??null:null,
+  give,touch:roomTouch,walkedOut,stopAtDoor,storyExit,stick:()=>moveIn(),host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },
@@ -18929,7 +19071,7 @@ const G3 = {
   get measureScene(){return this.registerScene&&cine.q.id==='s6'&&cine.st},
   get registerScene(){return !!cine?.register&&!SET.reduceMotion&&(FLOOR===1||world.town?.kiln&&cine.n.id==='vara'||world.town?.harbour&&cine.n.id==='wren'||world.town?.garden&&cine.n.id==='ada'||world.town?.prism&&cine.n.id==='sable')&&!G3.indoor},
   get cineSpeaking(){return !!cine&&!cine.margin&&cine.k<cine.pages[cine.i].length},
-  get trial() { return trial; }, get touch() { return touches.act; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
+  get writ() { return writScene(); }, get trial() { return trial; }, get touch() { return touches.act; }, get indoor() { return indoor || KON.inside || SUB.inside || HOME.inside || ROOM.inside; }, get talkNpc() { return talkNpc; }, get cine() { if (SET.reduceMotion) return null; return (cine && cine.n) || (BOND && BOND.focus) || null; }, get target() { const t = P.target; return t && !t.dead && !P.dead ? t : null; },
   get building(){return buildOn && !P.dead;},
   get build() {
     if(!this.building)return null;

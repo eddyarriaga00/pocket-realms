@@ -1,4 +1,5 @@
 // BASE=http://127.0.0.1:48252 SHOTS=/tmp/loft node tools/sunwheel-touch.cjs
+// Append --orders to walk the flood order, lodge receipt, appeal and reload.
 // Append --physical to check the handoff and loft before the ordinary shop purchase.
 // Append --doors to walk each village and roadside door in landscape.
 // Isolated WebKit saves. Stage near each door and at the furniture. Use
@@ -9,6 +10,7 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
+    const orders=process.argv.includes('--orders');
     const sweep=process.argv.includes('--doors');
     for(const width of sweep?[640]:[640,435]){
       const page=await browser.newPage({viewport:{width,height:1075-width},isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -16,12 +18,12 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
       page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
       page.on('console',m=>{if(/frame failed|shader error|context lost/i.test(m.text()))errors.push(m.text())});
       await page.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
-      await page.addInitScript(()=>{
+      await page.addInitScript(([orders,finished])=>{
         if(!localStorage.getItem('pocketrealms.save.v2'))localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,floor:1,x:440.5*16,y:214.4*16,hp:118,maxHp:118,
           food:92,warm:99,name:'Ash',lvl:4,xp:1,day:6,t:.25,inv:{wood:7,coin:50},stats:{festDay:new Date().toDateString(),
-            lostForest:{campaign:true,edition:1,age:7,step:0,child:{v:6,intro:1,beat:2,i:0,said:{cricket:'Pip'}},mode:'standard',done:false,away:true},
+            lostForest:{campaign:true,edition:1,age:orders?18:7,step:finished?20:orders?15:0,child:{done:orders,v:6,intro:1,beat:2,i:0,said:{cricket:'Pip'}},mode:'standard',done:finished,away:true},
             wep:{cur:'blade',own:['blade','fist','bow','twin','charm']}}}));
-      });
+      },[orders,orders&&width===435]);
       await page.goto(base+'/play.html');
       await page.tap('#start.ready #tapGo');
       await page.waitForSelector('#boot',{state:'hidden'});
@@ -67,6 +69,65 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
         if(goal===0?inside:!inside||z>=goal)throw Error('Failed to walk to '+goal+' from '+JSON.stringify(path.slice(-5)));
         return [loc(),path.slice(-5)];
       },[key,goal]));
+      if(orders){
+        const action=async selector=>{await page.tap(selector,{timeout:6000});await page.waitForTimeout(550)};
+        const state=()=>page.evaluate(()=>__game.P.stats.timberWrit);
+        const use=()=>action('#bUse'),shut=()=>action('[data-writ=shut]');
+        const leave=async z=>{await at(7,z,'mat');await walk('s',0);await page.waitForTimeout(620)};
+        const notice=async()=>{
+          await teleport(2,.95);await page.waitForTimeout(960);await walk('w',8.4);await page.waitForTimeout(860);
+          await at(12.13,6.96,'notice');await use();
+          assert(await page.isVisible('#writ'));
+          assert(await page.evaluate(()=>{
+            const b=document.querySelector('#writ'),a=b.getBoundingClientRect(),u=document.querySelector('#bUse').getBoundingClientRect();
+            return b.scrollWidth<=b.clientWidth+1&&(a.bottom<=u.top||a.right<=u.left)&&a.top>=0&&a.bottom<=innerHeight;
+          }),'Notice covers Use or exceeds the viewport');
+        };
+        await notice();await shot('orders');
+        assert.equal(await page.locator('#writ details[open]').count(),0);
+        await page.keyboard.press('Enter');assert.equal(await state(),undefined);
+        await page.keyboard.press('Escape');assert(!await page.isVisible('#writ'));
+        await use();await action('#writ details:nth-of-type(2) summary');await shot('terms');
+        assert.equal(await state(),undefined);
+        if(width===435){
+          // Leave the page open past the clerk's shift. Old terms must
+          // never sign an order under a different set of witnesses.
+          for(const dark of [true,false]){
+            await page.evaluate(night=>{__game.clock.t=night ? .7 : .25},dark);
+            await page.waitForFunction(night=>__game.clock.night===night,dark,{timeout:4500});
+            await action('[data-writ=shelter]');
+            assert.equal(await state(),undefined);
+            assert.match(await page.locator('#writ .writYard').textContent(),dark?/No witnesses/:/Press clerk/);
+            await action('#writ details:nth-of-type(2) summary');
+          }
+        }
+        await action('[data-writ=shelter]');
+        assert.equal((await state()).choice,'shelter');
+        assert.ok((await state()).saw.length);
+        await shut();await leave(8);
+        await page.evaluate(()=>{__game.clock.day=7;__game.clock.t=.22});
+        await teleport(2,7.1);await page.evaluate(()=>{__game.P.x+=2.58*16;__r3.stage(-Math.PI/2,true,.23)});
+        await shot('yard',2200);
+        assert.equal(await page.evaluate(()=>__game.G3.writ.folk.filter(a=>a.role==='carter').length),5);
+        await notice();await shot('charges');assert(await page.isDisabled('[data-writ=contest]'));await shut();
+        await at(10,2.91,'counter');await use();
+        assert.deepEqual(await page.evaluate(()=>[__game.P.inv.wood,__game.P.inv.coin]),[9,38]);
+        await leave(8);await teleport(4,1.1);await shot('lamps',1450);await walk('w',9.6);
+        await page.waitForTimeout(700);await walk('w',2.14);await at(11.6,1.68,'guest');await use();
+        assert.equal((await state()).receipt,7);
+        await leave(2);await notice();await action('[data-writ=contest]');await shot('ruling');
+        await action('[data-writ=amends]');await shot('resolved');
+        const result=await state();
+        assert.equal(result.amends,7);assert.equal(result.contested,7);
+        await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+        await page.reload();await page.tap('#start.ready #tapGo');
+        await page.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
+        assert.deepEqual(await state(),result);
+        assert.deepEqual(await page.evaluate(()=>[__game.P.inv.wood,__game.P.inv.coin,__game.P.stats.lostForest.child.said.cricket]),[5,38,'Pip']);
+        assert.deepEqual(errors,[]);await page.close();
+        console.log('Copperleaf appeal restored',width,result);
+        continue;
+      }
       if(sweep){
         const doors=await page.evaluate(async()=>{
           const {villageHouses}=await import('/js/eclipse/lodgings.js');

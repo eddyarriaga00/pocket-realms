@@ -109,5 +109,19 @@ export function prints(work,put,loftRoom){
   }
   for(let j=0;j<3;j++)for(let k=0;k<3-j;k++)
     work.board(j%2?'#9b5837':'#c58142',.21,.113,.56,9.28+k*.223+j*.111,.785+j*.12,1.8);
+  // Display one copy of the crossing order above the tied stack. Low
+  // easel, inked beams, two damaged boards and the Vale's vermilion seal.
+  const nx=12.38,nz=6.1;
+  for(const dx of [-.27,.27])work.board(wood,.05,.72,.06,nx+dx,1.15,nz-.14,{rx:-.28});
+  put(nx,1.33,nz,.862,.68,.055,wood);
+  put(nx,1.33,nz+.033,.773,.604,.015,paper);
+  put(nx,1.556,nz+.046,.635,.038,.014,red);
+  for(const dx of [-.19,.19])put(nx+dx,1.357,nz+.049,.039,.18,.016,blue);
+  put(nx,1.405,nz+.061,.59,.032,.014,blue);
+  for(const dx of [-.16,.16])put(nx+dx,1.344,nz+.064,.27,.025,.015,blue);
+  work.board(red,.028,.114,.015,nx+.02,1.306,nz+.075,{rz:-.53});
+  for(let i=0;i<3;i++)put(nx-.062,1.215-.05*i,nz+.05,.49-i*.055,.017,.012,blue);
+  put(nx+.238,1.154,nz+.051,.108,.108,.016,red);
+  put(nx,1.684,nz,.952,.058,.115,gold);
   work.turned(blue,[[.112,0],[.119,.16],[.073,.222],[.084,.27]],12.88,.766,5.94);
 }

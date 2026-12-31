@@ -160,6 +160,13 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   }
   if(L.press||L.loft)prints(work,addI,L.loft);
   if(L.loft)buildGallery(work,addI,glows);
+  // The lodge's shelter lamps, one for each window it could board.
+  if(L.shelterLamps!=null)for(let i=0;i<3;i++){
+    const x=1.3+i*1.7,on=i<L.shelterLamps;
+    addI(x,2.42,3.55,.025,.34,.025,'#412521');
+    addI(x,2.08,3.55,.26,.36,.26,on?'#ffca6a':'#3a3340');
+    if(on)glows.push([x,2.08,3.72,'#ffae59']);
+  }
   touchFixtures(L,g,work);
   if(L.kiln){
     // Shared instance buffer for the carved uprights, sill lamps, cross

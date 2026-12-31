@@ -1,3 +1,4 @@
+import {shortage} from './timber-writ.js';
 // Orders use the same IDs and inventory stacks as the pack and recipe book.
 export const roadTraders = {
   ilsa:{
@@ -118,7 +119,7 @@ export function roadGreeting(name,stats,clock,fallback,turn){
   const pair=encounters[name];
   if(!pair)return fallback;
   const favor=favorAt(pair[turn%2],stats.nq?.done)||favorAt(pair[1-turn%2],stats.nq?.done);
-  if(favor && turn%3!==2)return reports[favor.from];
+  if(favor && turn%3!==2 && !(favor.from==='bram'&&shortage(stats,clock.day)))return reports[favor.from];
   if(clock.rain)return 'Follow the roots uphill. The low trail turns to mud in this rain.';
   if(clock.night)return 'Wait for the next bend. You can see the lanterns from there.';
   return fallback;

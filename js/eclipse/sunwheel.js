@@ -24,7 +24,7 @@ export function lodgeRooms(room){
   }
   fixture('guestBed',1.75,1.52,1.38,2.18,{k:'Rest',sub:'Bed · 6 mon',do:'legacy:Rest'});
   fixture('windowSeat',windowSeat.x,windowSeat.z,windowSeat.w,windowSeat.d,{k:'Sit',sub:'Window seat',do:'window'});
-  fixture('ledger',11.62,.84,2.48,.96,{k:'Read',sub:'Guest book',do:'line:Someone drew a little sun beside the names of travelers who arrived after dark.'});
+  fixture('ledger',11.62,.84,2.48,.96,{k:'Read',sub:'Guest book',do:'writLedger',line:'Someone drew a little sun beside the names of travelers who arrived after dark.'});
   for(const p of room.pieces){
     const [kind,x]=p;
     if(kind==='counter'){p[2]=5.02;if(x<mid)p[5].act={k:'Rest',sub:'Bed · 6 mon',do:'legacy:Rest'}}
@@ -50,10 +50,10 @@ export function copperleafRoom(room){
       opts.bare=true;
       delete opts.lamp;
       opts.act=x<11?{k:'Inspect',sub:'Printing block',do:'line:The river winds through the wood in reverse. On paper it bends the right way.'}:
-        {k:'Read',sub:'Bridge notice',do:'line:Keep to the middle of the bridge. The last flood loosened the nails along the edge.'};
+        {k:'Read',sub:'Bridge notice',do:'writ',line:'Keep to the middle of the bridge. The last flood loosened the nails along the edge.'};
     }
   }
   const chest=press.chest;
   room.pieces.push(['proofChest',chest.x,chest.z,chest.w,chest.d,{bare:true,act:{k:'Ask for proof',sub:'Shallow drawer',do:'proof'}}]);
-  return {...room,press:true,wall:'#b48c63',sub:'Ask for a print at the drawer. Buy kindling at the counter.'};
+  return {...room,press:true,wall:'#b48c63',sub:'Read the notice on the right. Ask for a print at the drawer or buy wood at the counter.'};
 }

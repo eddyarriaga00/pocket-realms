@@ -1,4 +1,35 @@
 import * as T from 'three';
+import {stopRealm} from '../eclipse/charters.js';
+
+// Regional cloth and a swept approach. All the shapes join the two existing
+// batches. The design is visible beside the open doors and above a queue.
+function houseColours(piece,realm){
+  const iron=realm==='iron',tide=realm==='tide';
+  const cloth=iron?'#8b3132':tide?'#fff1cd':'#254451';
+  const trim=tide?'#214765':'#efc27a',hem=tide?'#c5a276':'#482728';
+  for(const sign of [-1,1]){
+    const x=sign*2.39;
+    piece(x,2.56,1.69,.59,.053,.065,'#5a3326');
+    piece(x,2.54,1.55,.068,.08,.32,'#4c2821');
+    piece(x,1.93,1.7,.42,1.22,.043,cloth);
+    for(const i of [-1,1]){
+      piece(x+.18*i,1.93,1.73,.013,1.21,.014,trim);
+      piece(x+i*.132,2.535,1.702,.046,.115,.07,hem);
+    }
+    for(const y of [1.39,1.46,2.42])piece(x,y,1.733,.38,.023,.016,trim);
+    // Dain's bridge, Selwyn's two blue stitches and Orrel's lit window.
+    if(iron){
+      for(const dx of [-.086,.086])piece(x+dx,1.955,1.739,.041,.29,.02,trim);
+      for(const y of [1.91,2.04])piece(x,y,1.752,.312,.032,.015,trim);
+    }else if(tide){
+      for(const dx of [-.062,.062])piece(x+dx,1.98,1.74,.05,.29,.02,trim,0,0,-.24);
+    }else{
+      piece(x,1.99,1.74,.188,.188,.024,trim,0,0,Math.PI/4);
+      for(const dy of [-.148,.148])piece(x,1.99+dy,1.739,.126,.03,.015,trim);
+    }
+  }
+}
+
 
 // Timber beacons with different silhouettes. Two instanced batches per site,
 // with the same geometry shared across every stop, including the lit panes.
@@ -6,7 +37,7 @@ export function coastLights() {
   const cube = new T.BoxGeometry(1,1,1);
   const stone = new T.MeshLambertMaterial(), glass = new T.MeshBasicMaterial({toneMapped:false});
   const group = new T.Group();
-  function rebuild(sites,height,shops) {
+  function rebuild(sites,height,shops,regional=false) {
     for(const mesh of group.children) mesh.dispose();
     group.clear();
     for(const q of [...sites,...shops]) {
@@ -100,6 +131,7 @@ export function coastLights() {
             piece(x,1.97,1.65,.32,.16,.16,iron);
           }
         }
+        if(regional&&stopRealm(q.id))houseColours(piece,stopRealm(q.id));
         /* a swept yard with a line of stepping stones to the road */
         piece(0,.014,4.3,5.4,.05,4.6,earth);
         for(let i=0;i<5;i++)piece((i%2?.16:-.16),.05,2.8+i*.82,.66,.05,.56,'#96929e',0,i*.4);

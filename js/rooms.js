@@ -214,6 +214,11 @@ export function initRooms(api) {
     if(!cur.house?.alarm||P.stats.lostForest.mode==='hardcore')sfx('door');
     else if(!resume)sfx('door','storm');
   }
+  let lampDay;
+  function lit(L2,o){
+    const lamps=L2.loft?api.lamps?.(o):null;
+    return lamps==null&&L2.shelterLamps==null?L2:{...L2,shelterLamps:lamps};
+  }
   function enter(room) {
     if (busy && busy()) { sfx('deny'); toast('Not now.'); return; }
     dancing = false; danceT = 0; b = room.o; key = room.kind; cur = L[key];
@@ -229,6 +234,8 @@ export function initRooms(api) {
         pieces:cur.pieces.map(p=>p[0]==='logo'?[...p.slice(0,5),{...p[5],text:b.name.toUpperCase()}]:p)};
       api.arrive(b);
     }
+    cur=lit(cur,b);
+    if(cur.loft)lampDay=day?.();
     // Story and return visits to Elias happen on the same forest floor.
     placed=cur.chapter==='keeperHome';
     if(placed)key='keeperHome';
@@ -281,6 +288,7 @@ export function initRooms(api) {
     if (ly > RH - 1.1 && Math.abs(lx - RDOOR) < 1.2) return { k: 'Leave', sub: cur.campus?'Entrance hall':cur.chapter||cur.kiln?'Outside':'Back to the street', room: 1 };
     let best = null, bd = 0.9; for (const p of cur.pieces) { if (!p[5].act) continue; const r = rectOf(p), d = rectD(lx, ly, p[5].wall ? [r[0], 0, r[2], 0.9] : r); if (d < bd) { bd = d; best = p[5].act; } }
     if (best?.do==='proof'&&R().proof) return { k:'Open drawer', sub:'Printer’s proofs', act: best };
+    if (best?.do==='kindling'&&api.kindling) { const k=api.kindling(); return { k: best.k, sub: k.count+' wood · '+k.price+' mon', act: best }; }
     if (best) return { k: best.k, sub: best.sub, act: best };
     return null;
   }
@@ -313,12 +321,18 @@ export function initRooms(api) {
       if(!cur.press||action()?.act!==act||!api.give)return false;
       const now=performance.now();
       if(now-lastSale<500)return true;
-      if(!(P.inv.coin>=9)){sfx('deny');toast('A bundle costs 9 mon.');return true}
+      const {count,price:cost}=api.kindling?.()||{count:3,price:9};
+      if(!(P.inv.coin>=cost)){sfx('deny');toast('A bundle costs '+cost+' mon.');return true}
       lastSale=now;
-      P.inv.coin-=9;
-      api.give('wood',3,P.x,P.y-14);
-      toast('3 wood · −9 mon');
+      P.inv.coin-=cost;
+      api.give('wood',count,P.x,P.y-14);
+      toast(count+' wood · −'+cost+' mon');
       save();
+      return true;
+    }
+    if(d==='writ'||d==='writLedger'){
+      if(action()?.act!==act)return false;
+      if(!api.writ?.(d,b)){toast(act.line,2600);sfx('ui')}
       return true;
     }
     if (d.startsWith('legacy:')) { legacy(d.slice(7), b); return true; }
@@ -391,6 +405,9 @@ export function initRooms(api) {
   const isOpen = () => !!(el && el.classList.contains('open'));
   function tick(dt) {
     if (!inside) return; const [lx, ly] = Lc(P.x, P.y);
+    // Sleeping in the loft can change both the lights and the exterior
+    // preview without walking out and loading the room again.
+    if(cur.loft&&lampDay!==day?.()){lampDay=day?.();cur=lit(cur,b)}
     // A stick still held toward the mat from a tapped entry must be let go first.
     if(!exitArmed&&b.type==='chapter'&&(api.stick?.()[1]||0)<=.3)exitArmed=true;
     if(cur.house){
@@ -439,13 +456,13 @@ export function initRooms(api) {
   const st0 = () => R(); function view() { return inside ? { placed, x: OX / T, y: OY / T, key, L: cur, say, dancing, title: titleOf(cur,b,key) } : null; }
   // The room behind a door we are standing at, for the renderer to build early.
   // Everything runs on copies: looking must not move the story or the save.
-  let ahead=null,aheadAt=null,aheadKind=null,aheadStep=null;
+  let ahead=null,aheadAt=null,aheadKind=null,aheadStep=null,aheadDay;
   function peek(room){
     if(inside||!room)return null;
     const {o,kind}=room,f=P.stats.lostForest,step=f?.step;
     // Story doors are fresh objects on every scan, so match them by kind.
     const at=o.type==='chapter'?'chapter':o;
-    if(at===aheadAt&&kind===aheadKind&&step===aheadStep)return ahead;
+    if(at===aheadAt&&kind===aheadKind&&step===aheadStep&&(!ahead?.L.loft||aheadDay===day?.()))return ahead;
     aheadAt=at;aheadKind=kind;aheadStep=step;ahead=null;
     if(o.type==='relay'&&api.host&&!f?.campaign)return null; // Classic picks a host on arrival
     let L2=LAYOUTS[kind];
@@ -455,6 +472,8 @@ export function initRooms(api) {
       L2=chapterLayout(kind,copy);populate(L2,copy);
     }
     if(o.type==='lodging'||o.type==='relay'||o.kiln&&o.kind==='store')L2=lodgingRoom(o,L,f);
+    if(L2)L2=lit(L2,o);
+    if(L2?.loft)aheadDay=day?.();
     return ahead=L2?{key:kind,L:L2,title:titleOf(L2,o,kind)}:null;
   }
   // The same room, seen from the forest through its own windows and door.

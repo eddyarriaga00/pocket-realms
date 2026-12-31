@@ -1,6 +1,7 @@
 import {benefit} from './road-watch.js';
 import {roadTraders,roadStops} from './road-trade.js';
 import {houses} from './standing.js';
+import {standingFrom,bookEntry,shortage} from './timber-writ.js';
 
 // The marches are trading jurisdictions. They span several exploration cells.
 export const marches={
@@ -108,6 +109,8 @@ export function region(stats,key,day){
   const watch=stats.lostForest?.roadWatch?.[key];
   if(watch?.aid)respect+=watch.held?2:1;
   if(charter)respect+=2;
+  const crossing=standingFrom(stats,key,day);
+  respect+=crossing.respect;fear+=crossing.fear;
   const status=warrants.length?'Wanted':respect>=6?'Honoured':respect>=3?'Trusted':respect?'Known':'Stranger';
   return {respect,fear,warrants,orders,status,seal:!warrants.length&&stats.patron===key,project:charter?.guild};
 }
@@ -176,6 +179,7 @@ const projectRemarks={
 export function report(stats,key,day,speaker){
   const local=region(stats,key,day),m=marches[key];
   if(local.warrants.length)return m.lord+' has a complaint against you. Make amends with '+local.warrants.map(witnessName).join(' and ')+'.';
+  if(key==='iron'&&shortage(stats,day))return speaker?'':m.custom;
   if(local.project){
     const outcomes=walkers[speaker]===key?projectRemarks[speaker]:m.outcome;
     return outcomes[local.project==='work'?0:1];
@@ -208,5 +212,5 @@ export function societyBook(stats,day){
     }
     text+='</details>';
   }
-  return text+'</details>';
+  return text+bookEntry(stats,day)+'</details>';
 }
