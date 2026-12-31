@@ -7,6 +7,7 @@ import {chapterLayout,pillowPending} from './eclipse/interiors.js';
 import {lodgingRoom,lodgingName} from './eclipse/lodgings.js';
 import {loft} from './eclipse/sunwheel.js';
 import {walkable} from './walk-doors.js';
+import {cottageSite} from './eclipse/cottage-place.js';
 import {buildingDoor} from './footprints.js';
 import { N } from './world.js';
 // Every building downtown opens its doors. The Agency, the Hotel, the Workshop, the Academy, the Library, the Hospital,
@@ -171,7 +172,8 @@ const TIPS = ['Flash Step right before a hit lands and the world slows.', 'Relic
   'Benches heal you slowly. Sit, breathe, go.', 'Food trucks: one dish, one buff.', 'Breaks come at night; Rift runs take a party.', 'Bank your cash. The hospital bills your wallet, never your account.'];
 export function initRooms(api) {
   const { P, T, sfx, toast, float, save, gainXP, recentre, onOpen, day, legacy, guild, wardrobe, beat, rankLine, eat, busy, night, dj, onDance, gym, skill } = api;
-  const OX = (N - 32) * T, OY = 8 * T;
+  const seaX = (N - 32) * T, seaY = 8 * T;
+  let OX = seaX, OY = seaY, placed = false;
   const R = () => (P.stats.rooms ||= { read: -1, train: -1, valve: -1, search: -1, plush: 0, visits: {} });
   let roomLine=null,lastSale=-Infinity,exitArmed=false;
   // A story room opens its mat only outside breaches' escapes and final scenes.
@@ -203,7 +205,7 @@ export function initRooms(api) {
     const [lx, ly] = Lc(x, y), rr = r / T; if (lx < -3 || ly < -3 || lx > RW + 3 || ly > RH + 3) return null;
     // The exit trigger is just beyond the south wall. Leave the mat open
     // for ordinary visits and open story doors. Escapes stay shut.
-    if(ly>RH-.9&&ly<RH+1&&Math.abs(lx-RDOOR)<1.05-rr&&(cur.lodging!=null||b.kiln||storyDoor()))return false;
+    if(ly>RH-.9&&ly<RH+1&&Math.abs(lx-RDOOR)<(placed?.64:1.05)-rr&&(cur.lodging!=null||b.kiln||storyDoor()))return false;
     if (lx < rr + 0.22 || ly < rr + 0.22 || lx > RW - rr - 0.22 || ly > RH - rr - 0.15) return true;
     for (const p of cur.pieces) { if (p[5].walk || p[5].wall || p[0] === 'stool'&&!cur.loft) continue; const [x0, y0, x1, y1] = rectOf(p); if (lx > x0 - rr && lx < x1 + rr && ly > y0 - rr && ly < y1 + rr) return true; }
     return false;
@@ -227,11 +229,16 @@ export function initRooms(api) {
         pieces:cur.pieces.map(p=>p[0]==='logo'?[...p.slice(0,5),{...p[5],text:b.name.toUpperCase()}]:p)};
       api.arrive(b);
     }
+    // Story and return visits to Elias happen on the same forest floor.
+    placed=cur.chapter==='keeperHome';
+    if(placed)key='keeperHome';
+    anchor(placed);
     // A tapped crossing cancels the old thumb gesture. Walking through keeps it.
     // Scripted room changes keep their own input and camera choreography.
     if(!room.walk&&(cur.lodging!=null||b.kiln))api.stopAtDoor?.();
     const d = doorOf(b); out = { x: d.x, y: d.y }; inside = true; said = new Set(); say = null;
-    const s = px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
+    // Walking over the sill keeps the actor exactly where the stride left them.
+    const s = placed&&room.walk ? {x:P.x,y:P.y} : px(RDOOR, RH - 0.8); P.x = s.x; P.y = s.y; P.angle = -Math.PI / 2; P.face = 'up'; P.riding = false; P.pk = null; P.jz = 0; P.swim = false; P.sit = null; P.target = null; P.trail = [];
     if(room.resumeQuestion&&cur.house?.alarm&&!cur.house.escape){
       // Rebuild the conversation on clear floor by Elias. Never deserialize
       // indoor coordinates, a camera transform or the proposed answer.
@@ -257,14 +264,15 @@ export function initRooms(api) {
       return;
     }
     if(!walk&&(cur.lodging!=null||b.kiln))api.stopAtDoor?.();
-    close(); dancing=false; inside=false; P.x=out.x; P.y=out.y; P.swim=false;
+    close(); dancing=false; inside=false; P.swim=false;
+    if(!(placed&&walk)){P.x=out.x; P.y=out.y}
     // Face the lane on arrival. The ward's two houses open across the road.
     const side=cur.visiting||b.type==='chapter'?((b.id||key)==='washHome'?3:(b.id||key)==='herbHall'?1:0):
       b.kiln||cur.lodging!=null?b.face||0:0;
     P.angle=[Math.PI/2,Math.PI,-Math.PI/2,0][side];
     P.face=['down','left','up','right'][side];
     if(silent!==true)soundDoor();
-    recentre && recentre(walk); if(silent!==true)save(); }
+    recentre && recentre(walk); if(silent!==true)save(); placed=false; }
   const rectD = (lx, ly, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1));
   // Story errands still need the nearest fixture after its inspection is complete.
   function nearbyFixture() {
@@ -400,10 +408,11 @@ export function initRooms(api) {
     }
     if (dancing) { if (P.moving) dancing = false; else { danceT += dt; if (danceT > 8 && st0().club !== day()) { st0().club = day(); const n = 20 + P.lvl * 2; gainXP(n); float(P.x, P.y - 30, `🪩 The floor is yours · +${n} XP`, '#ff9be3'); onDance && onDance(); save(); } } }
     if (lx < -12 || ly < -12 || lx > RW + 12 || ly > RH + 12) { inside = false; close(); return; } // warped out some other way
-    if (!cur.house?.escape && ly > RH + 0.1 && Math.abs(lx - RDOOR) < 1.4) {
+    // The forest cottage lets go only once the actor is clear of its wall.
+    if (!cur.house?.escape && ly > RH + (placed?.5:.1) && Math.abs(lx - RDOOR) < 1.4) {
       const story=storyDoor();
       if(!story&&b.type==='chapter')return;
-      if(story)out=story.out;
+      if(story&&!placed)out=story.out;
       const through=story?.o||(walkable(b,P.stats.lostForest)?b:null);
       leave(false,!!through);
       if(through)api.walkedOut?.(through);
@@ -425,7 +434,7 @@ export function initRooms(api) {
     }
   }
   const titleOf=(L,o,k)=>L.lodging!=null?L.name.toUpperCase():o?.type==="relay"?o.name.toUpperCase():o&&o.town&&TOWN_SHOP[k]?nameOf(o,k).toUpperCase():'';
-  const st0 = () => R(); function view() { return inside ? { x: OX / T, y: OY / T, key, L: cur, say, dancing, title: titleOf(cur,b,key) } : null; }
+  const st0 = () => R(); function view() { return inside ? { placed, x: OX / T, y: OY / T, key, L: cur, say, dancing, title: titleOf(cur,b,key) } : null; }
   // The room behind a door we are standing at, for the renderer to build early.
   // Everything runs on copies: looking must not move the story or the save.
   let ahead=null,aheadAt=null,aheadKind=null,aheadStep=null;
@@ -446,6 +455,24 @@ export function initRooms(api) {
     if(o.type==='lodging'||o.type==='relay'||o.kiln&&o.kind==='store')L2=lodgingRoom(o,L,f);
     return ahead=L2?{key:kind,L:L2,title:titleOf(L2,o,kind)}:null;
   }
+  // The same room, seen from the forest through its own windows and door.
+  let home=null,homeStep=null,homeStory=null,homeVisit=false;
+  function placedView(){
+    const f=P.stats.lostForest;
+    if(inside||!f?.campaign)return null;
+    const visit=!!(f.done||f.away);
+    if(homeStory!==f||homeStep!==f.step||visit!==homeVisit){
+      const copy=structuredClone(f);
+      const L2=visit?lodgingRoom({type:'lodging',id:'keeperHome',ward:false},L,copy):chapterLayout('keeperHome',copy);
+      if(!visit){
+        populate(L2,copy);
+        if(copy.child&&!copy.child.done){L2.house.people=[];L2.house.next=1e9}
+      }
+      homeStory=f;homeStep=f.step;homeVisit=visit;
+      home={placed:true,x:cottageSite.origin.x,y:cottageSite.origin.z,key:'keeperHome',L:L2,title:visit?L2.name.toUpperCase():'',say:null};
+    }
+    return home;
+  }
   function household(){
     if(!inside||!cur.house)return [];
     const primary=nearbyFixture();
@@ -464,6 +491,11 @@ export function initRooms(api) {
     save(true);
   }
   const mat=px(RDOOR,RH),windowPoint=px(10,.55);
+  function anchor(here){
+    OX=here?cottageSite.origin.x*T:seaX;OY=here?cottageSite.origin.z*T:seaY;
+    Object.assign(mat,px(RDOOR,RH));Object.assign(windowPoint,px(10,.55));
+    Object.assign(landing,px(loft.mid,loft.top-1.14));
+  }
   // During the breach, pointing at the south mat sends players away from
   // Elias. Leave the initial choice open, then follow the actual room props.
   const focus=px(0,0);
@@ -497,5 +529,5 @@ export function initRooms(api) {
     }
     return focus;
   }
-  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(cur.loft&&(P.y-OY)/T<=loft.top?bedroom:roomLine||cur):null},get visiting(){return inside&&cur.visiting},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>cur.visiting?[cur.name,cur.sub]:houseHint(cur,includeSpeech), near, doorNear, peek, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
+  return { get house(){return inside&&cur.house}, get roomSpeech(){return inside&&roomLine}, get kilnHint(){return inside&&cur.kiln?(cur.loft&&(P.y-OY)/T<=loft.top?bedroom:roomLine||cur):null},get visiting(){return inside&&cur.visiting},get quietHome(){return quietHome()}, guidance,household,speak,hint:includeSpeech=>cur.visiting?[cur.name,cur.sub]:houseHint(cur,includeSpeech), near, doorNear, peek, enter, leave, blocked, action, use, tick, view, close, isOpen, get chapter(){return inside&&cur.chapter}, get inside() { return inside; }, get placed() { return inside && placed; }, placedView, get dancing() { return inside && dancing; }, get escaping(){return inside&&cur.house?.escape}, get exitPoint(){return this.escaping?windowPoint:mat}, get out() { return out; }, kindOf, doorOf };
 }

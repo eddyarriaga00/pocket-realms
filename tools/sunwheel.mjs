@@ -60,7 +60,7 @@ for(const mode of ['standard','hardcore']){
     assert.deepEqual([P.x,P.y],[100,100]);
   }
   for(const o of facadeHouses.filter(h=>h.id==='washHome'||h.id==='keeperHome')){
-    const east=o.id==='washHome',x=o.x/T-(east?.24:0),z=o.y/T;
+    const east=o.id==='washHome',x=o.x/T-(east?.24:0),z=o.y/T-(east?0:.24);
     const visit={...f,step:east?12:0,age:east?14:7};
     assert.ok(!walkable(o,{...visit,away:false}));
     assert.equal(lodgingAt([],x*T,z*T,visit),o);

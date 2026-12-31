@@ -6,6 +6,7 @@ import {forestWaysides} from './woodland.js';
 import {hollowScenery} from './hollow.js';
 import {meadowScenery} from './meadow-stops.js';
 import {birds,brokenRoad} from '../eclipse/forest-secrets.js';
+import {cottageSite} from '../eclipse/cottage-place.js';
 import {cottageFall,rockStill} from './house-fall.js';
 import {collapsedHome,fallEase} from '../eclipse/house-fall.js';
 import {dressEaves} from './eaves.js';
@@ -13,7 +14,7 @@ import {deerPath} from '../eclipse/ridge.js';
 import {palmWorld} from './grip.js';
 import {district} from './district.js';
 import {gravelClump,gravelHash,gravelShader} from './gravel.js';
-import {openCottageWindows,openWardWindows,homeThreshold} from './window-views.js';
+import {openCottageWindows,openWardWindows,homeThreshold,cottageCutaway} from './window-views.js';
 import {swatch,hearthGlass,arlenCloth,finishSurface,landmarkSurfaces} from './masonry.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -1553,6 +1554,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     scene.userData.width=name==='post' ? .84 : name==='beacon' ? .64 : name==='font'?1.73:name==='oath'?2.05:Math.max(w,d);
     scene.rotation.y=turn||0;
     scene.position.set(x,terrain(x*16,z*16),z);
+    if(name==='cottage')scene.scale.copy(cottageSite.scale);
     scene.traverse(mesh=>{
       if(!mesh.isMesh)return;
       mesh.castShadow=mesh.receiveShadow=true;
@@ -1651,9 +1653,10 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     if(name==='cottage')dressHearth(scene,glowTex);
     else if(city&&['college','arlen','infirmary'].includes(name))openWardWindows(scene,name);
     if(['college','arlen','infirmary','cottage'].includes(name)){
-      scene.userData.homeDoor=homeThreshold(scene,name,doorDetail(scene,name));
+      scene.userData.homeDoor=homeThreshold(scene,name,name==='cottage'?null:doorDetail(scene,name));
       dressEaves(scene,name,draft);
     }
+    if(name==='cottage')scene.userData.cutaway=cottageCutaway(scene);
     if(stations[name]&&name!=='resin')dressWorkshop(scene,name);
     if(name==='spring'){
       const ripple=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xc8ffff,transparent:true,depthWrite:false}));

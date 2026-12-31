@@ -254,10 +254,11 @@ for(const [kind,{go,turn,from}] of Object.entries(stories)){
     assert.ok(!g.hard(g.save().x,g.save().y,4),kind+' saves outside');
     g.hold(0,-1,()=>false,10);
     assert.ok(g.hold(0,1,()=>!g.ROOM.inside),kind+' walks out');
-    assert.ok(g.c.api.active);assert.equal(g.c.api.turn,0-turn);
+    // The cottage floor is continuous: no authored stride carries you out.
+    assert.equal(g.c.api.active,kind!=='keeperHome');assert.equal(g.c.api.turn,0-turn);
     assert.ok(g.hold(...back,()=>!g.c.api.active));
     for(let i=0;i<20;i++)g.frame(...back);
-    assert.ok(!g.ROOM.inside&&g.c.api.cross===2&&!g.hard(g.P.x,g.P.y,4),kind+' ends clear, no bounce');
+    assert.ok(!g.ROOM.inside&&g.c.api.cross===2&&!g.hard(g.P.x,g.P.y,4),kind+' ends clear, no bounce '+[g.ROOM.inside,g.c.api.cross,g.P.x/16,g.P.y/16]);
   }
   // Passing along the wall is not a push into it.
   const pass=story(kind);
@@ -308,7 +309,9 @@ for(const [kind,extra] of [['washHome',{away:true}],['herbHall',{away:true}],['s
   const g=story(kind,{f:chapter({step:ward?10:5,...extra})}),{go}=stories[kind];
   assert.ok(g.hold(...go,()=>g.ROOM.inside),'returns to '+kind);
   assert.ok(g.ROOM.visiting);
-  assert.ok(g.hold(0,1,()=>!g.ROOM.inside)&&g.c.api.active);
+  assert.equal(g.ROOM.placed,!ward,kind+' stands in the forest only for Elias');
+  assert.ok(g.hold(0,1,()=>!g.ROOM.inside));
+  assert.equal(g.c.api.active,ward);
   assert.ok(g.hold(0-go[0],0-go[1],()=>!g.c.api.active));
   assert.ok(!g.hard(g.P.x,g.P.y,4),kind+' return ends clear');
 }

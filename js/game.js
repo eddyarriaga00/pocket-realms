@@ -17,8 +17,10 @@ import {makeStaging,headingFor,validView} from './eclipse/staging.js';
 import {DEEDS,graveState,atLintel,deedPose,inviteWalk,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
 import {jarMark,jarLine,jarStep,jarPrompt,cricketClearing,freedLanding} from './eclipse/cricket-jar.js';
 import {startWork,workShot,workStep as handStep,workPress,workRelease,workTick,workControls,swing} from './eclipse/handwork.js';
+import {collapsedHome} from './eclipse/house-fall.js';
+import {cottageSite,legacySpot} from './eclipse/cottage-place.js';
 import {walkable as walkDoor,heading as doorHeading,approaching as nearDoor,atThreshold,newStride,stepStride,doorTurnFor,outside as outsideDoor} from './walk-doors.js';
-import {stormEntry,doorRoute,newEntry,yields,stepEntry,doorShot,matStride} from './eclipse/door-entry.js';
+import {stormEntry,doorRoute,newEntry,yields,stepEntry,threshold,mat} from './eclipse/door-entry.js';
 import {springLip,springStep,springRoute,springWalkShot,branchMark,branchFace,shoreFace,branchFrame,branchWalkShot,shoreMark,shoreYaw,shoreWalkShot,packMark,packWalkShot,besideBench} from './eclipse/spring-walk.js';
 import {farewellShot} from './eclipse/sill-shot.js';
 import {wardStart,wardHistory,restoreOpening,yearMemory,firstPlayedStep,sillPrompt} from './eclipse/starts.js';
@@ -567,6 +569,8 @@ function blocked(x, y, r, hop) {
   if(FLOOR===1&&y>229*T&&y<240*T&&hollowSolid(x/T,y/T,r/T)&&woodWorld(P.stats?.lostForest)&&!inWard(P.stats.lostForest))return true;
   if(FLOOR===1&&inClearing(P.stats?.lostForest)&&outlandHit(x/T,y/T,r/T))return true;
   if(!classic&&FLOOR===1&&(fixtureSolid(P.stats?.lostForest,x/T,y/T,r/T)||rogues.solid(P.stats?.lostForest,x/T,y/T,r/T)))return true;
+  // Inside the cottage its own furniture is the collision, not the footprint around it.
+  if(ROOM.placed){const rb=ROOM.blocked(x,y,r);if(rb!==null)return rb}
   if(FLOOR===1&&P.stats?.lostForest?.campaign&&rockHit(x/T,y/T,r/T))return true;
   if(FLOOR===1&&!HUNT?.climbing()&&cedarHit(P.stats?.lostForest,x/T,y/T,r/T))return true;
   if(FLOOR===1 && P.stats?.lostForest && Math.abs(x-429*T)<22*T && forestHit(x/T,y/T,r/T,inWard(P.stats.lostForest),P.stats.lostForest))return true;
@@ -4742,7 +4746,7 @@ function stopAtDoor(){
 }
 function startDoorEntry(){
   const path=doorRoute(P.x/T,P.y/T,(x,z)=>blocked(x*T,z*T,4));
-  if(!path){enterDoorway();return}
+  if(!path){toast('Step closer to the cottage door.');return}
   stopAtDoor();
   doorEntry={...newEntry(path),f:P.stats.lostForest};
   useMoreT=0;renderUsePrompt();
@@ -4754,14 +4758,15 @@ function endDoorEntry(arrived){
 function enterDoorway(){
   const f=P.stats.lostForest,armed=!!doorEntry?.armed;
   doorEntry=null;P.moving=false;
-  enterChapterRoom('keeperHome',{x:P.x,y:P.y});
+  // A stride that reached the latch carries on across the sill without moving the actor.
+  const walk=Math.hypot(P.x/T-threshold.x,P.y/T-threshold.z)<.05;
+  enterChapterRoom('keeperHome',{x:P.x,y:P.y},walk);
   if(!ROOM.inside)return;
   doorTapGuard=performance.now()+400;
   // A resumed escape places the child elsewhere; only the mat gets a stride.
-  if(!G3.gentle&&!ROOM.house.escape){
-    const mat={x:P.x/T,z:P.y/T};
-    P.y+=matStride*T;
-    doorEntry={...newEntry([mat],true),f,armed};
+  if(walk&&!ROOM.house.escape){
+    doorTurn=0;doorCross++;P.moving=true;
+    doorEntry={...newEntry([{...mat}],true),f,armed};
   }
   renderUsePrompt();
 }
@@ -4808,7 +4813,38 @@ function walkSite(reach){
 function beginStride(o,x,z,inward){
   doorWalk={...newStride(o,T,x,z,inward),o,f:P.stats.lostForest,world,safe:{x:x*T,y:z*T}};
 }
+// Elias's door buttons walk the actor. Nothing jumps across the sill.
+let matWalk=null;
+function tapIn(o){
+  if(walkSite(2)!==o){sfx('deny');return false}
+  const path=doorRoute(P.x/T,P.y/T,(x,z)=>blocked(x*T,z*T,4));
+  if(!path){toast('Step closer to the cottage door.');return false}
+  stopAtDoor();
+  beginStride(o,P.x/T,P.y/T,true);doorWalk.reach=2;
+  if(Math.abs(P.x/T-cottageSite.x)>.25)doorWalk.via=path[0];
+  useMoreT=0;renderUsePrompt();return true;
+}
+function tapOut(){
+  stopAtDoor();matWalk={f:P.stats.lostForest};
+  useMoreT=0;renderUsePrompt();
+}
+function matTick(dt){
+  if(matWalk.f!==P.stats.lostForest||!ROOM.placed||P.dead){matWalk=null;return false}
+  // From the side of the mat, line up inside before crossing the jamb.
+  const dx=cottageSite.x*T-P.x,dy=Math.abs(dx)>.25*T?0:(cottageSite.front+.8)*T-P.y;
+  const left=Math.hypot(dx,dy);
+  const step=Math.min(left,3.2*T*dt);
+  if(left){P.x+=dx*step/left;P.y+=dy*step/left;P.angle=Math.atan2(dy,dx);P.face=faceAngle(P.angle)}
+  P.moving=true;
+  if(P.y/T>=cottageSite.front+.55){
+    matWalk=null;P.moving=false;
+    ROOM.leave(false,true);doorTurn=0;doorCross++;useMoreT=0;renderQuest();renderUsePrompt();
+  }
+  return true;
+}
 function walkedOut(o){
+  // The cottage is one continuous floor: keep the view and the stick.
+  if(o.id==='keeperHome'){doorTurn=0;doorCross++;P.moving=true;return}
   doorTurn=-doorTurnFor(o)||0;
   doorCross++;
   beginStride(o,P.x/T,P.y/T,false);
@@ -4843,7 +4879,7 @@ function doorStride(dt,ix,iy){
   }
   const s=stepStride(w,dt,way);
   // A raid, bout, warrant or story beat can close the door after the first step.
-  if(w.goal&&walkSite(1.5)!==w.o){P.x=w.safe.x;P.y=w.safe.y;doorWalk=null;return true}
+  if(w.goal&&walkSite(w.reach||1.5)!==w.o){P.x=w.safe.x;P.y=w.safe.y;doorWalk=null;return true}
   P.x=w.x=s.x*T;P.y=w.y=s.z*T;P.angle=s.yaw;P.face=faceAngle(s.yaw);P.moving=true;
   if(s.done){
     doorWalk=null;
@@ -5197,6 +5233,7 @@ function use(a0) {
   if(a.chapterRoom){
     if(nearbyChapterDoor()?.chapterRoom===a.chapterRoom){
       if(a.chapterRoom==='keeperHome'&&stormEntry(P.stats.lostForest))startDoorEntry();
+      else if(a.chapterRoom==='keeperHome')tapIn(facadeFor('keeperHome'));
       else enterChapterRoom(a.chapterRoom,{x:P.x,y:P.y});
     }
     return;
@@ -5310,8 +5347,10 @@ function use(a0) {
   if (KON.inside && KON.use(a)) return;
   if (SUB.inside && SUB.use(a)) return;
   if (HOME.inside && HOME.use(a)) return;
+  if(matWalk)return;
+  if(ROOM.placed&&a.k==='Leave'&&a.room&&(ROOM.visiting||storyExit('keeperHome'))){tapOut();return}
   if (ROOM.inside && ROOM.use(a)) {if(a.k==='Leave'||a.act?.wing){useMoreT=0;renderQuest();renderUsePrompt()}return;}
-  if (a.k === 'Enter') { if (WANTED.stars) { sfx('deny'); toast('They lock the doors when they see the sirens. Lose the police first.'); return; } if (SKATE.on) SKATE.toggle(false); ROOM.enter(a.room); return; }
+  if (a.k === 'Enter') { if (WANTED.stars) { sfx('deny'); toast('They lock the doors when they see the sirens. Lose the police first.'); return; } if (SKATE.on) SKATE.toggle(false); if(a.room?.o?.id==='keeperHome')tapIn(a.room.o);else ROOM.enter(a.room); return; }
   if (a.k === 'Home') { if (WANTED.stars) { sfx('deny'); toast('Not with the police on you. Lose them first.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Tour') { if (WANTED.stars) { sfx('deny'); toast('The realtor will not show a house to someone with sirens on them.'); return; } HOME.enter(a.hs, a.i); return; }
   if (a.k === 'Buy home') { HOME.buy(a.i); return; }
@@ -9905,6 +9944,7 @@ function update(dt) {
   time += dt;
   if(teaWalk){stepToLamp(teaWalk,dt);return}
   if(doorEntry&&doorEntryTick(dt))return;
+  if(matWalk&&matTick(dt))return;
   if(springWalk){stepToSpring(springWalk,dt);return}
   if(CH.cottageWalk){cottageStep(CH.cottageWalk,dt);return}
   if(windowLanding){
@@ -14447,6 +14487,11 @@ function load() {
         delete forest.supperWalk;
       }
     }
+    // Saves from the smaller cottage can lie under the new floor. Only loading moves them.
+    if(forest?.campaign&&FLOOR===1&&!inWard(forest))for(const spot of [P,forest.storyPlace]){
+      const out=spot&&legacySpot(spot.x/T,spot.y/T);
+      if(out){spot.x=out.x*T;spot.y=out.z*T}
+    }
     // Slots without a saved point must not fall back to the cottage.
     if(forest?.campaign&&forest.away&&!forest.done&&(forest.edition===1||![forest.storyPlace?.x,forest.storyPlace?.y].every(Number.isFinite))){
       const spot=storyReturn(forest);
@@ -15165,7 +15210,7 @@ function childIndoors(on,{bolt=false,breakfast=false,cutaway=false,silent=false}
   if(on){
     if(ROOM.inside)return;CH.outEl=CH.el?{...CH.el}:null;CH.outTo=CH.elTo;
     const door=!bolt&&supperDoor()?{x:440.5*T,y:203.3*T}:{x:P.x,y:P.y};
-    ROOM.enter({kind:'keeperHome',cutaway:bolt||cutaway,o:{type:'chapter',door}});
+    ROOM.enter({kind:'keeperHome',cutaway:bolt||cutaway,walk:CH.crossing,o:{type:'chapter',door}});
     const v=ROOM.view();if(!v){CH.in=false;return}
     const H=v.L?.house;if(H){H.people=[];H.next=1e9} /* the room's own older Elias and his errands belong to another year */
     if(bolt){
@@ -15181,6 +15226,7 @@ function childIndoors(on,{bolt=false,breakfast=false,cutaway=false,silent=false}
       P.face=faceAngle(P.angle);
       return;
     }
+    if(CH.crossing){CH.el={x:v.x+4.4,y:v.y+3.85};CH.elTo=null;return}
     P.x=(v.x+4.05)*T;P.y=(v.y+6.3)*T;P.angle=-Math.PI/2;P.face=faceAngle(P.angle);P.moving=false;P.vx=P.vy=0;
     CH.el={x:v.x+4.4,y:v.y+3.85};CH.elTo=null;camRecentre&&camRecentre();
   }else{
@@ -16096,12 +16142,12 @@ function startLesson(b,c,stage){
 // Finish the spoken latch line before crossing. A reload during this short
 // stride returns to the door checkpoint. The aisle has its own distance save.
 function crossForSupper(c,arrive){
-  if(G3.gentle||ROOM.inside){arrive();return}
+  if(ROOM.inside){arrive();return}
   c.dialogue={beat:c.beat,part:childBeat()?.drillSupper?'return':'door',line:0};
   document.body.classList.add('cottageFade');
-  cottageWalk({to:[440.5,201.53],threshold:true},c,()=>{
+  cottageWalk({to:[440.45,200.46],threshold:true},c,()=>{
     document.body.classList.remove('cottageFade');
-    arrive();
+    CH.crossing=true;arrive();CH.crossing=false;
     if(ROOM.inside){doorTurn=0;doorCross++}
   });
 }
@@ -16120,7 +16166,8 @@ function cottageWalk(b,c,done){
   P.stance='';P.vx=P.vy=P.dashT=P.dashBuf=P.buf=P.sprintK=P.lungeT=P.jT=P.jz=0;
   P.moving=false;
   const v=CH.in&&ROOM.view();
-  const x=v?v.x+6.95:P.x/T,y=v?v.y+9.26:P.y/T;
+  const here=!v||CH.crossing;
+  const x=here?P.x/T:v.x+6.95,y=here?P.y/T:v.y+9.26;
   const sill=!!v&&!!b.drill;
   const dx=(v?v.x+(sill?10:4.05):b.to[0])-x,dy=(v?v.y+(sill?1.22:6.3):b.to[1])-y;
   const saved=v&&c.dialogue?.part==='entry'?c.dialogue.distance:0;
@@ -17932,7 +17979,7 @@ const G3 = {
         yaw:low?1.04:work.id==='hook'?.54:-1.17,pitch:low?.34:.16,
         dist:wide?2.45:2.9,y:low?.59:1.21,low:1,snap:1};
     }
-    if(doorEntry&&!this.gentle)return doorShot(doorEntry,P.x/T,P.y/T);
+    if(doorEntry)return null;
     if(springWalk?.id==='winterChoice')return packWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,true,springWalk.bench);
     if(springWalk?.id==='wreck')return shoreWalkShot(P.x/T,P.y/T,innerWidth>gameHeight);
     if(springWalk?.id==='eastTrack')return branchWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,true);
@@ -17942,7 +17989,7 @@ const G3 = {
       if(CH.cottageWalk.sill)return {id:'windowWalk',at:{x:P.x/T+.16,y:P.y/T-.64},
         yaw:-.12,dist:3.55,pitch:.31,y:1.05,low:1,snap:1};
       return {id:'cottageWalk',at:{x:P.x/T-.55,y:P.y/T-.82},yaw:.55,dist:3.8,
-        pitch:.31,y:1.04,low:1,snap:1};
+        pitch:.31,y:1.04,low:1,k:Math.min(1,CH.cottageWalk.t*2)};
     }
     // Fold the notebook on the player's tap. Back away as the knees
     // straighten, yielding the camera immediately to movement or a drag.
@@ -18114,6 +18161,10 @@ const G3 = {
   get clawBeat(){
     const beat=paused&&sceneDialog()?.farewellBeat;
     return beat&&!beat.seal?beat:null;
+  },
+  get homeView(){
+    return started&&FLOOR===1&&!ROOM.inside&&!inWard(P.stats.lostForest)&&!collapsedHome(P.stats.lostForest)&&
+      Math.hypot(P.x/T-cottageSite.x,P.y/T-cottageSite.z)<24?ROOM.placedView():null;
   },
   get enteringSupper(){return !!CH.cottageWalk?.threshold||CH.fade&&!CH.in&&childBeat()?.mid==='tea'},
   get leavingWindow(){

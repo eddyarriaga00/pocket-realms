@@ -4,6 +4,50 @@
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
+// Check rendered coordinates on both sides. A remote room can look fine in
+// stills while both the camera and character teleport in the frame between.
+async function observe(page){
+  await page.evaluate(()=>{
+    const {chars,scene,camera,T}=__r3;
+    const {P,room}=__game;
+    const cottage=scene.getObjectByName('keeperHome');
+    const blanket=cottage?.getObjectByName('Bridge moon and keeper sun');
+    const visible=o=>{
+      while(o&&o!==scene){if(!o.visible)return false;o=o.parent}
+      return o===scene;
+    };
+    const vector=()=>new T.Vector3();
+    const hero=()=>chars.get(P).ch.root.getWorldPosition(vector());
+    const anchor=blanket?.getWorldPosition(vector());
+    const result={frames:0,crossings:0,step:0,camera:0,turn:0,drift:0,missing:0,hidden:0};
+    let pos=hero(),eye=camera.position.clone(),q=camera.quaternion.clone(),inside=!!room.view(),raf;
+    function sample(){
+      const next=hero();
+      if(!!room.view()!==inside){inside=!inside;result.crossings++}
+      result.frames++;
+      result.step=Math.max(result.step,next.distanceTo(pos));
+      result.camera=Math.max(result.camera,camera.position.distanceTo(eye));
+      result.turn=Math.max(result.turn,camera.quaternion.angleTo(q));
+      if(!visible(blanket))result.missing++;
+      else result.drift=Math.max(result.drift,blanket.getWorldPosition(vector()).distanceTo(anchor));
+      if(!visible(chars.get(P).ch.root))result.hidden++;
+      pos=next;eye.copy(camera.position);q.copy(camera.quaternion);
+      raf=requestAnimationFrame(sample);
+    }
+    sample();
+    window.endSample=()=>{cancelAnimationFrame(raf);return result};
+  });
+}
+async function check(page){
+  const track=await page.evaluate(()=>window.endSample());
+  console.log('Cottage',track);
+  assert.equal(track.crossings,2);
+  assert.ok(track.frames>8&&track.step<.42&&track.camera<.6&&track.turn<.22,'continuous walking and camera');
+  assert.equal(track.missing,0,'same pair of beds outside and inside');
+  assert.equal(track.hidden,0,'hero stayed visible');
+  assert.ok(track.drift<.001,'furniture stayed put');
+}
+
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
@@ -58,6 +102,7 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
         assert.equal(await page.evaluate(()=>__game.G3.doorway?.home),id);
         await shot(id+'-open');
         try{
+          if(id==='keeperHome')await observe(page);
           await cross(true);
           await page.waitForTimeout(420);
           await shot(id+'-in');
@@ -65,6 +110,7 @@ const base=process.env.BASE||'http://127.0.0.1:48252', shots=process.env.SHOTS;
           await cross(false);
           await page.waitForTimeout(620);
           await shot(id+'-out');
+          if(id==='keeperHome')await check(page);
           assert.deepEqual(await page.evaluate(()=>{
             const f=__game.P.stats.lostForest;
             return [!!f.away,f.step,f.child.said.cricket,__game.P.inv.wood];

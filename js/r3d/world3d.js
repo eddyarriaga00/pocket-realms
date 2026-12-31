@@ -123,6 +123,7 @@ import { buildKonbini, buildAtm } from './konbini3d.js';
 import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
 import { buildHome, paintTv } from './home3d.js';
 import { buildRoom } from './rooms3d.js';
+import {cottageSite,inCottage,indoorScale,porchRise} from '../eclipse/cottage-place.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, woodlandWet, canopyFrost as frost } from './kit.js';
@@ -313,8 +314,22 @@ export async function createR3D(G) {
     if(FL!==1||!G.eclipseTerrain||Math.abs(z-ford.z)>3.12||Math.abs(x-ford.x)>1.32)return 0;
     return deckLift(x-ford.x,z-ford.z,G.P?.stats.lostForest?.rescue==='bridge');
   };
-  let loftView=null;
+  let loftView=null,cottageFloor=null;
+  // Rooms built in the forest stand on their own boards, sea rooms on the tide.
+  const cottageY=()=>Math.max(hRaw(cottageSite.x,cottageSite.z),WL+.04)+cottageSite.floor;
+  const roomY=v=>v?.placed?cottageY():WL+.04;
   const gy = (px, py) => {
+    if(cottageFloor!==null){
+      const x=px/TS,z=py/TS;
+      if(inCottage(x,z))return cottageFloor;
+      // The porch meets the actual floor at the head of the steps. Sample
+      // the same surface for the camera, feet and companions on either side.
+      const u=porchRise(x,z)/cottageSite.floor;
+      if(u){
+        const ground=Math.max(hRaw(x,z),WL+.04);
+        return ground+(cottageFloor-ground)*u;
+      }
+    }
     if(loftView&&px>=loftView.x*TS&&px<=(loftView.x+14)*TS&&py>=loftView.y*TS&&py<=(loftView.y+10)*TS)
       return WL+.04+lodgeRise(px/TS-loftView.x,py/TS-loftView.y);
     const b = Math.max(hRaw(px / TS, py / TS), WL + 0.04), k = deckY(px / TS, py / TS); return k ? Math.max(b, b + (hRaw(440.5, 222) + .425 - b) * k) : b; }; // where feet stand: the ground, or just over the water on a bridge
@@ -2072,12 +2087,21 @@ export async function createR3D(G) {
   }
   const unfilledTea={i:0,lv:[0,0],turned:true,older:true};
   function roomDraw(dt, t) {
-    const v = G.room; if (!v) { if (roomFx) roomFx.g.visible = false; roomAhead(); return; }
+    const v = G.room;
+    if (!v) {
+      // From the forest, the windows and door look into the real furnished room.
+      const home=G.homeView;
+      if(!home){ if (roomFx) roomFx.g.visible = false; roomAhead(); return; }
+      aheadView=null;
+      roomFx=rooms.show(roomKeyOf(home),home);
+      roomFx.g.visible=true;roomFx.g.position.set(home.x,cottageY(),home.y);
+      return;
+    }
     aheadView=null;
     roomFx=rooms.show(roomKeyOf(v),v);
     if(roomFx.footstool)roomFx.footstool.visible=false;
     if(roomFx.careProp)roomFx.careProp.visible=false;
-    const F = roomFx, y0 = WL + 0.04, L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
+    const F = roomFx, y0 = roomY(v), L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
     F.sky?.(G.clock.night||!!L.house?.alarm, G.clock.rain);
     for (let q = 0; q < F.screens.length; q++) F.screens[q].material.color.setHSL(0.47 + ((t * 0.04 + q * 0.27) % 1) * 0.47, 0.55, L.dark ? 0.6 : 0.7); // cyan through blue and violet to pink, never yellow
     if(L.house&&F.g.userData.keepsakes){
@@ -3134,7 +3158,7 @@ export async function createR3D(G) {
     }
     // Give the regular view first claim on the instance slots. Beyond it
     // fill only standing trees, up to the fog covering the drawn ground.
-    if(chunks&&!G.indoor){
+    if(chunks&&(!G.indoor||G.room?.placed)){
       const far=scene.fog.far+8;
       const view=camera.matrixWorldInverse.elements;
       for(const patch of chunks.active){
@@ -3764,16 +3788,17 @@ export async function createR3D(G) {
     const height=childhood?(1-(18-age)*.019)*(frameChild?.scale||1):(st.height||1);
     const trail=clearing.visible&&!G.indoor&&!st.ride&&!st.swim&&clearing.userData.soleHeight;
     let sole=trail?trail(x/TS,y/TS):0;
-    if(hero&&doorway?.home&&!G.indoor){
+    if(hero&&!G.indoor){
       // Follow the tread heights on the same approach and return paths.
       // The ward fronts stand three tiles behind their door markers.
-      const dx=x/TS-doorway.x,dz=y/TS-doorway.z,key=doorway.home;
-      const distance=key==='washHome'?dx:key==='herbHall'?-dx:dz;
-      const cottage=key==='keeperHome';
-      const rise=1-T.MathUtils.smoothstep(distance,cottage?-.41:-.99,cottage?.19:-.39);
-      sole=Math.max(sole,rise*(cottage?.6:.465));
+
+      if(doorway?.home&&doorway.home!=='keeperHome'){
+        const dx=x/TS-doorway.x,dz=y/TS-doorway.z,key=doorway.home;
+        const distance=key==='washHome'?dx:key==='herbHall'?-dx:dz;
+        sole=Math.max(sole,(1-T.MathUtils.smoothstep(distance,-.99,-.39))*.465);
+      }
     }
-    const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?1.39:1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
+    const r = c.ch.root; r.scale.setScalar(PS*height*((hero||st.house)&&G.room?.L?.chapter?(G.room.placed?indoorScale(y/TS):1.39):1)); r.position.set(x / TS, gy(x, y) + sole + (st.lift || 0) * (st.ride ? 1 : PS) + (st.swim ? (c.alt = (c.alt ?? st.alt) + (st.alt - (c.alt ?? st.alt)) * Math.min(1, dt * 5)) : (c.alt = undefined, st.alt || 0)), y / TS); c.lean = (c.lean || 0) + ((st.swim ? (c.sp > 0.4 ? 1.16 : 0.1) : 0) - (c.lean || 0)) * Math.min(1, dt * 6); /* a fall takes time: the knees go first, then the body tips back and settles with one small bounce */
     c.fall = st.down ? Math.min(1, (c.fall ?? (c.fresh ? 1 : 0)) + dt / .52) : 0; c.fresh = false;
     const tip = c.fall * c.fall * (3 - 2 * c.fall), settle = c.fall > .78 ? Math.sin((c.fall - .78) / .22 * Math.PI) * .06 : 0;
     // Spin in render space only. The camera, target lock and movement retain their heading.
@@ -5390,8 +5415,8 @@ export async function createR3D(G) {
       always:true,still:true,house:true,height:actor.height,snap:40,vigil:pose,
       talk:!pose.still&&(h.time<1.21||h.time>2.47&&h.time<4.06)
     }).ch;
-    sealVigil(keeper,x/TS,WL+.04,z/TS,pose,
-      sealOpening.set(room.x+sealWindow[0],WL+.04+sealWindow[1],room.y+sealWindow[2]));
+    sealVigil(keeper,x/TS,roomY(room),z/TS,pose,
+      sealOpening.set(room.x+sealWindow[0],roomY(room)+sealWindow[1],room.y+sealWindow[2]));
   }
   function chapterCast(P,dt,t,witness,busy){
     linenSister=null;linenShare=false;
@@ -5537,7 +5562,7 @@ export async function createR3D(G) {
           chore:last?{work:'lastReach',beat}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
             greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
-        if(last)keeperHands(keeper.ch,x/TS,WL+.04,y/TS,a.yaw,Math.sin(Math.PI*Math.max(0,beat))**2,reply.press);
+        if(last)keeperHands(keeper.ch,x/TS,roomY(G.room),y/TS,a.yaw,Math.sin(Math.PI*Math.max(0,beat))**2,reply.press);
       }
       return;
     }
@@ -6025,7 +6050,7 @@ export async function createR3D(G) {
       collegeShot?.action==='steady'?steadyDaniel(P,pl,dt,collegeShot):bandaging?tendDaniel(P,pl,dt,collegeShot):person(P, pl, ferry?shoreMark.x*TS:stitches?branchMark.x*TS:heroX+Math.sin(helm)*seat, ferry?shoreMark.z*TS:stitches?branchMark.z*TS:heroY+Math.cos(helm)*seat, counter&&!P.moving?counter.face:lampEscort&&!P.moving?Math.PI:ferry?shoreYaw:stitches?(collegeShot.gesture?T.MathUtils.lerp(Math.PI/2-branchFace,Math.PI/2-shoreFace,collegeShot.clothBeat.turn):2.35):art?Math.PI/2-art.a:firstBlade?Math.PI:Mo&&mu<.95?rideYaw-Math.PI/2*Math.min(1,Math.max(0,(.92-mu)/.24)):witness?Math.PI-.95*turnHome:waitingAtLamp?Math.atan2(440.5-P.x/TS,202.1-P.y/TS):knocking||vault||cedar||brace?Math.PI:G.started ? (touch?Math.atan2(touch.pose.x-P.x/TS,touch.pose.z-P.y/TS):facing && !P.car ? Math.atan2(facing.x - F.x, facing.y - F.y) : rideBoard ? Math.PI + .72 - rideBoard.head + (rideBoard.trick && rideBoard.trick.k === 'spin' ? rideBoard.trick.u * Math.PI * 3 : 0) : Math.PI / 2 - P.angle) : Math.atan2(camera.position.x - F.x / TS, camera.position.z - F.y / TS) + 0.3, dt, {
       look:porch?.on?porch.choice==='light'?heroLook.set(P.x/TS+.1,gy(P.x,P.y)+.75,P.y/TS+6):
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.92,frameChild.elias.y):
-        G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.branchWalk?heroLook.set(462.23,(marker?.tree.position.y??gy(P.x,P.y))+1.12,209.64):G.shoreWalk?heroLook.set(473.14,gy(P.x,P.y)+.1,217.335):collegeShot?.action==='packWalk'?null:G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,WL+.04+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
+        G.teaWalk?heroLook.set(439.5,gy(P.x,P.y)+.69,210.98):G.branchWalk?heroLook.set(462.23,(marker?.tree.position.y??gy(P.x,P.y))+1.12,209.64):G.shoreWalk?heroLook.set(473.14,gy(P.x,P.y)+.1,217.335):collegeShot?.action==='packWalk'?null:G.springWalk?heroLook.set(443.18,gy(P.x,P.y)+.3,213.2):knocking?heroLook.set(room.x+sill.x,roomY(room)+sill.top,room.y):shot?.action==='welcomeHome'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+1.36,frameChild.elias.y):
         shot?.action==='nightTale'&&frameChild?.elias?
         heroLook.set(frameChild.elias.x,gy(P.x,P.y)+.74+1.03*T.MathUtils.smoothstep(shot.lift,0,1),frameChild.elias.y):
@@ -6060,7 +6085,7 @@ export async function createR3D(G) {
       carving??=makeCarving(scene);
       carving.pose(me.ch,keepsakeMotion,carvingSeconds(keepsakeMotion),G.gentle);
     }else if(carving?.root.visible)carving.root.visible=false;
-    if(knocking&&me)sillHands(me.ch,{x:room.x,y:WL+.04,z:room.y},home.knockAt==null?null:home.knockAt-home.farewellTime,G.gentle,home.replySpan!=null);
+    if(knocking&&me)sillHands(me.ch,{x:room.x,y:roomY(room),z:room.y},home.knockAt==null?null:home.knockAt-home.farewellTime,G.gentle,home.replySpan!=null);
     if(shot?.spread&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot);
     else if(collegeShot?.action==='packWalk'&&collegeShot.bench){
       (api._bundle??=carryBundle(scene)).layOut(heroLook.set(packMark.x,gy(packMark.x*TS,packMark.z*TS),packMark.z));
@@ -6882,6 +6907,7 @@ export async function createR3D(G) {
   let roomHeading = null;
   let camLift = 0, followHeight = 0, followX = 0, followZ = 0, followSpace = null;
   // A walked doorway keeps the view and the stick; only the arm eases to the new space.
+  const cottageDoor={home:"keeperHome"};
   let doorSeen=0, doorGlide=null, doorway=null;
   const lastShot={yaw:0,pitch:.46,dist:9};
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
@@ -8011,7 +8037,7 @@ export async function createR3D(G) {
     if(land.userData.asphalt)land.userData.asphalt.visible=!city;
     const forestGroup=city?borough:clearing;
     (city?clearing:borough).visible=false;
-    forestGroup.visible=!!(G.P.stats.lostForest&&G.FLOOR===1&&!G.indoor&&Math.abs(G.P.x/TS-440)<68&&Math.abs(G.P.y/TS-208)<72);
+    forestGroup.visible=!!(G.P.stats.lostForest&&G.FLOOR===1&&(!G.indoor||G.room?.placed)&&Math.abs(G.P.x/TS-440)<68&&Math.abs(G.P.y/TS-208)<72);
     // Warm the boss while the player reads the cottage scene. Saved games
     // may resume directly in combat. Scenery never waits on this request.
     if(city&&chapter.seen?.shelter&&!refuge){
@@ -8195,6 +8221,8 @@ export async function createR3D(G) {
     // camera: orbit the player
     camInput(dt);
     doorway=G.started?G.doorway:null;
+    cottageFloor=G.started&&FL===1&&chapter?.campaign&&!city&&
+      Math.abs(P.x/TS-cottageSite.x)<12&&Math.abs(P.y/TS-cottageSite.z)<13?cottageY():null;
     const interior=G.started&&G.room;
     loftView=interior?.L?.loft?interior:null;
     const F = foc(), px = F.x / TS, pz = F.y / TS, py = gy(F.x, F.y) + (P.riding ? 1.6 : 1.3 * PS) + (P.pk ? P.pk.alt : 0) + (monoY || 0);
@@ -8244,7 +8272,7 @@ export async function createR3D(G) {
     // Story framing adjusts tgt later in the frame. Keep that offset out of
     // the terrain follower or uneven frame times make a stationary lens bob.
     // College wings reuse the same coordinates as the hall.
-    if (first || transfer || Math.hypot(px - followX, pzT - followZ) > 12) {
+    if (first || transfer&&!(walked&&cottageFloor!==null) || Math.hypot(px - followX, pzT - followZ) > 12) {
       // A room transfer cuts the follow target. Release the old shot on
       // the same frame or the indoor lens looks back across the world.
       storyK=0;storyShot=null;storyId='';storyOff=0;
@@ -8374,9 +8402,7 @@ export async function createR3D(G) {
         yaw += Math.atan2(Math.sin(cineYaw - yaw), Math.cos(cineYaw - yaw)) * e; } }
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
-    // Hold the latch shot through the last steps to the kitchen.
-    const holdDoor=storyShot?.id==='cine-door/0'&&G.enteringSupper;
-    const storyCamera=!show&&(holdDoor?storyShot:G.storyCam);
+    const storyCamera=!show&&G.storyCam;
     if(!G.gentle&&(!G.streetPaused||storyCamera||cr))waterTime.value+=dt;
     if(storyCamera?.action==='admission'){
       admission??=makeAdmission(scene,person,houseCast,relation('Porter',3,1.03),gy,TS);
@@ -8465,6 +8491,18 @@ export async function createR3D(G) {
       const u=Math.min(1,doorGlide.t/.45),k=u*u*(3-2*u);
       yaw=lerpAng(doorGlide.yaw,yaw,k);pitch=doorGlide.pitch+(pitch-doorGlide.pitch)*k;dist=doorGlide.dist+(dist-doorGlide.dist)*k;
       if(u===1)doorGlide=null;
+    }
+    // Keep the camera on the centre line of the real aperture while it
+    // travels through the door. The arm eases in on the path, not at entry.
+    if(cottageFloor!==null&&!G.cine&&!G.cut&&!api.dbgCam&&(!storyCamera||storyCamera.id==='cottageWalk'||storyCamera.id==='walk'||storyCamera.id==='cine-door/0')){
+      const depth=cottageSite.front-followZ;
+      const aisle=1-T.MathUtils.smoothstep(Math.abs(followX-cottageSite.x),.55,2.3);
+      const near=aisle*T.MathUtils.smoothstep(depth,-5,-1.85)*(1-T.MathUtils.smoothstep(depth,2,5.6));
+      yaw=lerpAng(yaw,0,near);
+      tgt.x+=(cottageSite.x-tgt.x)*near;
+      tgt.z+=(followZ-tgt.z)*near; tgt.y+=(followHeight-tgt.y)*near;
+      dist+=(2.8-dist)*near;
+      pitch+=(.12-pitch)*near;
     }
     lastShot.yaw=yaw;lastShot.pitch=pitch;lastShot.dist=dist;
     { const g = G.P.riding && !G.P.mount ? G.P.gallopK || 0 : 0, f0 = camera.userData.fov0 || (camera.userData.fov0 = camera.fov); camera.userData.gk = (camera.userData.gk || 0) + (g - (camera.userData.gk || 0)) * Math.min(1, 1 / 60 * 4); const want = f0 + camera.userData.gk * 7; if (Math.abs(camera.fov - want) > .05) { camera.fov = want; camera.updateProjectionMatrix(); } } /* the world opens out a little at a gallop */
@@ -8649,7 +8687,7 @@ export async function createR3D(G) {
       for(const item of room.L.pieces){
         const kind=item[0];
         if(kind!=='shelf'&&kind!=='locker'&&kind!=='fridge')continue;
-        clearance.box(room.x+item[1],room.y+item[2],item[3]/2,item[4]/2,WL+.04,kind==='shelf'?2:1.9);
+        clearance.box(room.x+item[1],room.y+item[2],item[3]/2,item[4]/2,roomY(room),kind==='shelf'?2:1.9);
       }
       // When a tall prop leaves no usable shoulder shot, keep enough
       // arm for the existing foreground fade to reveal the player.
@@ -8913,10 +8951,10 @@ export async function createR3D(G) {
     const keepsake=storyCamera?.memory&&G.room?.L.chapter==='keeperHome';
     if(keepsake){
       const room=G.room;
-      look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,WL+.04,room.y),storyCamera,G.gentle,winterPlace());
+      look=frameKeepsake(camera,talkAim,keepsakeOrigin.set(room.x,roomY(room),room.y),storyCamera,G.gentle,winterPlace());
     }
     const rest=G.restShot;
-    const restFloor=rest?(G.indoor?WL+.04:gy(rest.x*TS,rest.z*TS)-(rest.kind==='built'?.05:.03)):0;
+    const restFloor=rest?(G.indoor?roomY(G.room):gy(rest.x*TS,rest.z*TS)-(rest.kind==='built'?.05:.03)):0;
     if(rest)look=restCamera(camera,talkAim,rest,restFloor,G.gentle);
     if(G.sleep||sleeper.k)look=sleepCamera(sleeper,camera,look,G.sleep,dt,building?{x0:building.x+.4,x1:building.x+(shop?11.6:13.6),z0:building.y+.5,z1:building.y+19}:null);
     if(sleeper.k)tgt.lerp(sleeper.shot.look,sleeper.k);
@@ -8928,7 +8966,7 @@ export async function createR3D(G) {
       const {faces,band}=storyCamera,h=G.viewportHeight,hero=chars.get(G.P)?.ch;
       if(!mealFit||mealFit.faces!==faces||mealFit.band!==band||mealFit.hero!==hero||
          mealFit.h!==h||mealFit.aspect!==camera.aspect||mealFit.fov!==camera.fov){
-        const points=firstMealPoints(storyCamera,G.room,WL+.04,name=>{
+        const points=firstMealPoints(storyCamera,G.room,roomY(G.room),name=>{
           const bone=(name==='You'?hero:chars.get(houseCast[name])?.ch)?.bones['DEF-head'];
           return bone?.getWorldPosition(new T.Vector3());
         },(x,y,z)=>new T.Vector3(x,y,z));
@@ -9344,6 +9382,8 @@ export async function createR3D(G) {
         // intersection alone used to hide the basin and expose the marker.
         if((storyCamera?.performance==='well'||storyCamera?.well)&&obj.userData.wardWell)obj.visible=true;
         if(obj.userData.ripple&&storyCamera?.action==='wash')obj.visible=true;
+        // The occupied cottage surrounds the lens. Its cutaway handles the view.
+        if(obj.userData.cutaway&&G.room?.placed)obj.visible=true;
         if(!obj.visible && obj.userData.ripple){
           const sightY=camera.position.y+(py-camera.position.y)*along;
           if(sightY>obj.position.y+1.56)obj.visible=true;
@@ -9354,9 +9394,20 @@ export async function createR3D(G) {
           else if(chapter.step===2&&chapter.household?.escape&&
             Math.hypot(obj.position.x-px,obj.position.z-pz)<.54)obj.visible=false;
         }
-        if(obj.userData.homeDoor)obj.userData.homeDoor(doorway,dt,G.gentle,chapter,storyCamera?.roofAge,t);
+        if(obj.userData.homeDoor){
+          const atDoor=!!obj.userData.cutaway&&G.room?.placed&&
+            (camera.position.z>cottageSite.front-.48||pz>cottageSite.front-1.7);
+          obj.userData.homeDoor(atDoor?cottageDoor:doorway,dt,G.gentle,chapter,storyCamera?.roofAge,t);
+        }
         if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle,storyCamera?.roofAge);
+        // After the story pass, which may show pieces again.
+        if(obj.userData.cutaway){
+          const through=G.room?.placed;
+
+          obj.userData.cutaway(!!through&&(camera.position.z<cottageSite.front-.06||
+            Math.abs(camera.position.x-cottageSite.x)>.62));
+        }
         if(storyCamera?.id==='falling-house'&&obj.userData.home){
           obj.visible=true;
           const age=storyCamera.roofAge;

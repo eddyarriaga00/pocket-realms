@@ -16,6 +16,7 @@ const brush=new Proxy(function(){},{get:(_,k)=>k===Symbol.toPrimitive?()=>0:k===
 globalThis.document={createElement:()=>({getContext:()=>brush,width:0,height:0,style:{}}),createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(v){},style:{}})};
 globalThis.Image=class{};
 const T=await import('three');
+const {cottageSite}=await import('../js/eclipse/cottage-place.js');
 const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
 GLTFLoader.prototype.load=function(){}; // optional room kits
 const {subtractBox,openCottageWindows}=await import('../js/r3d/window-views.js');
@@ -28,7 +29,7 @@ assert.deepEqual(subtractBox([0,0,0,1,1,1],[2,2,2,3,3,3]),[[0,0,0,1,1,1]]);
 
 const bytes=fs.readFileSync(new URL('../models/eclipse/cottage.glb',import.meta.url));
 const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
-const damage=cottageFall(scene,null),light=openCottageWindows(scene);
+const damage=cottageFall(scene,null);openCottageWindows(scene);
 scene.getObjectByName('SootSun').visible=false; // a later winter's decal
 // Meshes sharing a material must agree on vertex alpha, or three.js swaps
 // shader variants on every draw.
@@ -58,7 +59,8 @@ for(const side of [-1,1])for(const u of [1.33,1.48,1.79,1.93])for(const y of [1.
   if(pane<0)continue; // this ray ends on the outer frame
   rays++;
   if(!pane)clear++;
-  assert.equal(hits[pane+1]?.object.name,'Cottage room behind the glass',`blocked behind the glass at ${side*u},${y},${dx},${dy}`);
+  // The interior belongs to the real room now: only the far logs remain.
+  assert(!hits[pane+1]||hits[pane+1].point.z<=-1.6||hits[pane+1].point.y<=.6||Math.abs(hits[pane+1].point.x)>=2.45,`blocked behind the glass at ${side*u},${y},${dx},${dy}`);
 }
 assert(rays>90&&clear/rays>.6,`only ${clear} clear of ${rays} rays through glass`);
 console.log(`cottage sightlines: ${rays} of 128 reach the glass and the room, ${clear} past no lead`);
@@ -69,26 +71,20 @@ const hinge=new T.Group();hinge.position.set(2.103,1.5,1.79);
 sash.position.sub(hinge.position);hinge.add(sash);scene.add(hinge);
 hinge.rotation.y=-1.42;scene.updateMatrixWorld(true);
 assert(new T.Box3().setFromObject(pane).getCenter(new T.Vector3()).z<1.5,'glass swings inward with the sash');
-assert.equal(sight(scene,new T.Vector3(1.6,1.5,6),new T.Vector3(1.6,1.5,1.81))[0]?.object.name,'Cottage room behind the glass');
+assert(sight(scene,new T.Vector3(1.6,1.5,6),new T.Vector3(1.6,1.5,1.81)).every(h=>h.point.z<=-1.6));
 hinge.rotation.y=0;scene.updateMatrixWorld(true);
 // Timber still closes the wall between and below the openings.
 for(const [x,y] of [[-2.4,1.5],[0,.4],[2.4,1.5],[-1.6,.6]]){
   const hit=sight(scene,new T.Vector3(x,y,6),new T.Vector3(x,y,0))[0];
   assert(hit&&hit.point.z>1.6,`front closed at ${x},${y}`);
 }
-const inside=scene.getObjectByName('Cottage room behind the glass');
-light(1);const lit=inside.material.color.getHex();light(0);
-assert.notEqual(inside.material.color.getHex(),lit);
 // The collapse carries the glass and hollow with the timber, without NaNs.
-const before=inside.geometry.attributes.position.array.slice();
 const left=scene.getObjectByName('cottage').getObjectByName('Cottage window glass');
 const leftFrame=scene.getObjectByName('Keeper window frame');
 const gap=()=>new T.Box3().setFromObject(left).getCenter(new T.Vector3())
   .distanceTo(new T.Box3().setFromObject(leftFrame).getCenter(new T.Vector3()));
 const fitted=gap();
 damage({campaign:true,edition:1,step:3},undefined,true);
-assert(inside.geometry.attributes.position.array.every(Number.isFinite));
-assert.notDeepEqual(inside.geometry.attributes.position.array,before);
 left.geometry.computeBoundingBox();leftFrame.geometry.computeBoundingBox();
 assert(Math.abs(gap()-fitted)<.15,`caved glass left its frame by ${gap()-fitted}`);
 
@@ -204,6 +200,20 @@ for(const [name,home] of Object.entries({cottage:'keeperHome',arlen:'washHome',i
     for(const label of ['SootSun','StormBrace','PitchPatch','DoorBell'])front.getObjectByName(label).visible=false;
   }else openWardWindows(front,name);
   const tick=homeThreshold(front,name);
+  if(keeper){
+    // The leaf shares its vertex buffer with the entire wall. Measure
+    // only the indexed triangles that actually swing with the hinge.
+    front.updateMatrixWorld(true);
+    const bounds=new T.Box3(),p=new T.Vector3();
+    for(const panel of front.getObjectByName('Door leaf hinge').children){
+      if(panel.name!=='Door leaf')continue;
+      const geo=panel.geometry;
+      for(const i of geo.index.array)bounds.expandByPoint(
+        p.fromBufferAttribute(geo.attributes.position,i).applyMatrix4(panel.matrixWorld).multiply(cottageSite.scale));
+    }
+    const size=bounds.getSize(p);
+    assert(size.x>1.1&&size.x<1.5&&size.y>1.7&&size.y<2.05,'single cottage door at world scale');
+  }
   const probe=x=>{
     front.updateMatrixWorld(true);
     return sight(front,new T.Vector3(x,1.19,4),new T.Vector3(x,1.19,0))[0];
@@ -212,13 +222,14 @@ for(const [name,home] of Object.entries({cottage:'keeperHome',arlen:'washHome',i
   closed();
   tick({home:'somewhere else'},.5,false,{step:5});closed();
   for(let i=0;i<24;i++)tick({home},1/60,false,{step:5});
-  for(const x of [-.24,.13,.29]){
+  for(const x of keeper?[-.12,0,.13]:[-.24,.13,.29]){
     const h=probe(x);
-    assert(h.point.z<1.5,name+' still blocked by '+h.object.name+' at '+h.point.z);
-    assert.equal(h.object.name,keeper?'Cottage room behind the glass':'Threshold');
+    assert(!h||h.point.z<1.5,name+' still blocked by '+h?.object.name+' at '+h?.point.z);
+    if(keeper)assert(!h||h.point.z<=-1.6,'the cottage opens on its real room');
+    else assert.equal(h.object.name,'Threshold');
   }
   tick(null,.5,false,{step:5});closed();
-  tick({home},0,true,{step:5});assert(probe(.13).point.z<1.5);
+  tick({home},0,true,{step:5});assert((probe(.13)?.point.z??-2)<1.5);
   if(keeper){tick({home},0,false,{step:2},0);closed()}
 }
 for(const kind of ['washHome','starHall','herbHall']){

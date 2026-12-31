@@ -5,7 +5,7 @@ export const walkable=(o,f)=>!!f?.campaign&&!!o&&(o.type==='relay'||
 // The four story doors. n points out of the wall; plane, edge and sill are
 // distances along it from the door. turn is the camera swing on the way in.
 const facades={
-  keeperHome:{nx:0,nz:1,plane:.03,edge:-.44,sill:-.51,turn:0},
+  keeperHome:{nx:0,nz:1,plane:-.1,edge:-.72,sill:-.95,turn:0},
   washHome:{nx:1,nz:0,plane:-.16,edge:-.63,sill:-.68,turn:-Math.PI/2},
   herbHall:{nx:-1,nz:0,plane:-.16,edge:-.63,sill:-.68,turn:Math.PI/2},
   // The college front sits further back than the cottage's.
@@ -67,8 +67,16 @@ export function newStride(o,t,x,z,inward){
 }
 export function stepStride(w,dt,way){
   if(way)w.goal=way>0?1:0;
-  const dx=w.to.x-w.from.x,dz=w.to.z-w.from.z;
-  w.u=clamp(w.u+(w.goal?1:-1)*dt*stride/Math.max(.05,Math.hypot(dx,dz)),0,1);
-  return {x:w.from.x+dx*w.u,z:w.from.z+dz*w.u,yaw:w.goal?w.yawIn:w.yawOut,
+  // A tap beside the cottage crosses the porch first. Reversing the
+  // stick retraces the same path, including the bend before the frame.
+  const {from,to,via}=w,mid=via||from;
+  const first=via?Math.hypot(mid.x-from.x,mid.z-from.z):0;
+  const last=Math.hypot(to.x-mid.x,to.z-mid.z),length=first+last;
+  w.u=clamp(w.u+(w.goal?1:-1)*dt*stride/Math.max(.05,length),0,1);
+  const at=w.u*length,approach=at<first;
+  const a=approach?from:mid,b=approach?mid:to;
+  const k=approach?at/first:last?(at-first)/last:1;
+  const yaw=approach?Math.atan2(b.z-a.z,b.x-a.x)+(w.goal?0:Math.PI):w.goal?w.yawIn:w.yawOut;
+  return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k,yaw,
     done:w.goal&&w.u===1?'in':!w.goal&&w.u===0?'out':null};
 }

@@ -63,7 +63,9 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   const plane = (w, h, m, x, y, z, ry = 0) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
   // Run the same floor finish under the cutaway so the low lens sees
   // boards beneath the mat, without extending the walkable room.
-  const depth=H+4;
+  // Elias's room stands in the forest: no sea-room apron or surrounding void.
+  const placed=L.chapter==='keeperHome';
+  const depth=placed?H:H+4;
   { const ft = canvasTex(L.floor==='wood'?256:128, L.floor==='wood'?256:128, FLOORS[L.floor] || FLOORS.tile); ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(W / (L.floor === 'check' ? 1 : 2), depth / (L.floor === 'check' ? 1 : 2)); const s = lam('#5a6274');
     // Box faces are +X, -X, +Y, -Y, +Z, -Z. Only +Y has the floor finish.
     const slab=new T.BoxGeometry(W,.3,depth);
@@ -121,8 +123,8 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) { box(w, 0.08, d, x, L.dark ? 2.2 : 0.04, z, L.chapter ? lam('#24160f') : basic(acc), false); if (L.dark) box(w, 0.05, d, x, 0.4, z, basic('#5fe0c8'), false); else if (!L.chapter && !(cottage && x===.01)) box(w, 0.06, d, x, 1.9, z, basic(acc), false); }
   box(2.1, 0.012, 1.0, 7, 0.006, H - 0.5, lam(L.kiln?'#613528':'#3a4152'), false);
   roomCeiling(g,W,H,WH,L.chapter ? '#362124' : '#343241',L.chapter==='keeperHome',cottage?[7.05,9.21,.74,2.2]:null);
-  const voidM = basic('#0b0d16', { fog: false }); for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t, WH + 0.02], [70, H + t * 2, -35 - t, H / 2, WH + 0.02], [70, H + t * 2, W + 35 + t, H / 2, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
-  { const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
+  const voidM = basic('#0b0d16', { fog: false }); if(!placed)for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t, WH + 0.02], [70, H + t * 2, -35 - t, H / 2, WH + 0.02], [70, H + t * 2, W + 35 + t, H / 2, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
+  if(!placed){ const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
   // small helpers for filling shelves
   const inst = []; const addI = (x, y, z, w, h, d, c) => inst.push([x, y, z, w, h, d, c]);
   // the pieces

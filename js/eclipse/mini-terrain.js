@@ -1,3 +1,4 @@
+import {cottageSite} from './cottage-place.js';
 import {caveEntrances} from './cave-map.js';
 // The storybook sheet behind the small minimap. North up, distances in world tiles.
 import {inWard,inClearing,clearingClutter} from './forest.js';
@@ -181,7 +182,7 @@ function paint(state,world){
     for(const [a,b] of [[[439.2,199],[441.6,200.7]],[[441.5,198.6],[439.8,200.2]]])line([a,b],.3,INK);
     shape([[439.3,201.3],[441.7,201.3],[441.7,202.1],[439.3,202.1]],'#d8ad6c',.16);
   }else{
-    roof(440.5,199.5,2.7,2,'#c77b56');
+    roof(cottageSite.x,cottageSite.z,cottageSite.halfW,cottageSite.halfD,'#c77b56');
     shape([[441.6,197],[442.3,197],[442.3,198.5],[441.6,198.5]],'#c9c3a8',.18);
     disc(440.5,200.8,.32,'#ffe3a0');
   }

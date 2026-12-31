@@ -1443,13 +1443,6 @@ function cottageShell(g,canvasTex){
     c.fillStyle='#8a735c';c.fillRect(0,0,w,h);
     for(let i=0;i<220;i++){c.fillStyle=i%2?'#5c4a3a30':'#8a745e22';c.fillRect(n(i,4)*w,n(i,5)*h,3+5*n(i,6),2+3*n(i,7))}
   });
-  const door=canvasTex(128,160,(c,w,h)=>{
-    c.fillStyle='#2a1913';c.fillRect(0,0,w,h);
-    for(let i=0;i<6;i++){c.fillStyle=['#3a2418','#34201a','#3e2719'][i%3];c.fillRect(2+i*21,2,19,h-4);c.fillStyle='#160d0a';c.fillRect(i*21,0,2,h)}
-    for(const y of [22,80,138]){c.fillStyle='#17110f';c.fillRect(0,y-6,w,12);c.fillStyle='#3a3433';c.fillRect(0,y-5,w,2);for(let x=8;x<w;x+=24){c.fillStyle='#4d4644';c.fillRect(x,y-2,4,4)}}
-    for(const y of [40,124]){c.fillStyle='#1b1615';c.fillRect(84,y-4,36,8);c.fillStyle='#5b5350';c.fillRect(88,y-2,26,3);c.fillStyle='#2a2423';c.fillRect(110,y-7,6,14)}
-    c.fillStyle='#4b4240';c.beginPath();c.arc(30,82,5,0,7);c.fill();
-  });
   const add=(pts,uv,tex,col)=>{
     const geo=new T.BufferGeometry(),p=[],u=[];
     for(const [a,b,c] of [[0,1,2],[0,2,3]])for(const k of [a,b,c]){p.push(...pts[k]);u.push(...uv[k])}
@@ -1462,10 +1455,9 @@ function cottageShell(g,canvasTex){
   const tri=(pts,tex)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts.flat(),3));
     geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,.5,1,1,0],2));geo.computeVertexNormals();const m=new T.Mesh(geo,new T.MeshLambertMaterial({map:tex}));g.add(m)};
   tri([[0,E,0],[0,R,H/2],[0,E,H]],plaster);tri([[W,E,0],[W,E,H],[W,R,H/2]],plaster);
-  /* the wall above the cutaway front, facing in, with the door in it */
+  /* the wall above the cutaway front, facing in, around the hinged exterior door */
   const front=(x0,x1,y0,y1)=>add([[x0,y0,H],[x0,y1,H],[x1,y1,H],[x1,y0,H]],[[0,0],[0,1],[1,1],[1,0]],plaster);
   front(0,6.05,1,E);front(7.95,W,1,E);front(6.05,7.95,2.2,E);
-  add([[5.9,0,H-.02],[5.9,2.24,H-.02],[8.1,2.24,H-.02],[8.1,0,H-.02]],[[1,0],[1,1],[0,1],[0,0]],door);
   /* the low wall below that, from inside, in the same plaster, so nothing pale shows through the cutaway */
   for(const [x0,x1] of [[0,6.05],[7.95,W]])add([[x0,0,H-.005],[x0,1,H-.005],[x1,1,H-.005],[x1,0,H-.005]],[[0,0],[0,1],[1,1],[1,0]],plaster,0xb8a894);
   wallGoods(g);cottageClutter(g,canvasTex);

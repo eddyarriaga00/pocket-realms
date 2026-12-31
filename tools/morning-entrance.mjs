@@ -236,7 +236,7 @@ console.log('Resume story releases low poses, keeps Hardcore, page and dawn choi
 
 // Stride: the rig's gait mix must cover the same floor as the path does.
 const number=(text,pattern)=>Number(text.match(pattern)[1]);
-const scale=number(world,/\?([\d.]+):1\)\); r\.position/);
+const scale=number(world,/indoorScale\(y\/TS\):([\d.]+)\):1\)\); r\.position/);
 assert.equal(scale,number(world,/a\.pace\/PS\*\.8\/actor\.height\/([\d.]+)/),'stride ignores the rig scale');
 const walk=number(rig,/Walk_Loop:([\d.]+),Jog/),jog=number(rig,/Jog_Fwd_Loop:([\d.]+),Sprint/);
 const height=number(world,/lily=relation\('Lily',4,([\d.]+)/);

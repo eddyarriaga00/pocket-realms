@@ -2,7 +2,7 @@
 // the mat. Only safe outdoor coordinates are checkpointed.
 export const threshold={x:440.5,z:201.65};
 const approach={x:440.5,z:202.15};
-export const matStride=.38;
+export const mat={x:440.5,z:200.4};
 const pace=1.85,insidePace=1.1,latchHold=.12;
 
 export const stormEntry=f=>!!(f?.campaign&&f.edition===1&&f.mode!=='hardcore'&&!f.done&&!f.away&&
@@ -13,7 +13,7 @@ function clear(blocked,a,b){
   for(let i=1;i<=n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
   return true;
 }
-// Null means something is in the way: the caller enters as it did before.
+// Null means something is in the way: stay outside rather than crossing a wall.
 export function doorRoute(x,z,blocked){
   const from={x,z};
   if(Math.abs(x-threshold.x)>.6&&clear(blocked,from,approach)&&clear(blocked,approach,threshold))
@@ -45,9 +45,4 @@ export function stepEntry(w,x,z,dt,angle){
   if(footfall)w.foot-=.6;
   return {x:x+dx*k,z:z+dz*k,moving:step>0,yaw,
     done:w.inside&&!w.path.length,footfall};
-}
-// Keep the camera on the same shoulder as the stride continues indoors.
-export function doorShot(w,x,z){
-  return w.inside?{id:'doorMat',at:{x,y:z-.6},yaw:.35,dist:3.9,pitch:.3,y:1.02,low:1,snap:1}:
-    {id:'doorStep',at:{x:(x+threshold.x)/2,y:(z+threshold.z)/2-.3},yaw:.3,dist:4.6,pitch:.25,y:1,low:1};
 }

@@ -1,3 +1,4 @@
+import {cottageSite} from './cottage-place.js';
 import {cotClearance} from '../bed-layout.js';
 import {outsideAt,houseFallEnd} from './house-fall.js';
 import {revealSystem,awakeningThought} from './private-system.js';
@@ -29,7 +30,7 @@ import {stations,available,winterGoal} from './winter.js';
 import {winterLine} from './winter-memories.js';
 // The clearing is part of the seeded Floor 1 terrain. Coordinates are in tiles.
 export const landmarks=[
-  ['cottage',440.5,199.5,2.6,1.86],
+  ['cottage',cottageSite.x,cottageSite.z,cottageSite.halfW,cottageSite.halfD],
   ['beacon',439.5,210.5,.45,.45],
   ['post',441.9,206,.52,.52],
   ['oath',440.5,216.5,.8,.68],

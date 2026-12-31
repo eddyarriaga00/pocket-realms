@@ -62,7 +62,8 @@ check('blocked endpoints',()=>{
 check('district boundary',()=>{
   const [l,t,right,bottom]=trailBox;
   for(const [a,b] of [[[l+.5,207],[l-1.5,207]],[[right+.5,210],[right+2.5,210]],
-    [[440.5,t+.5],[440.5,t-1.5]],[[440.5,bottom+.5],[440.5,bottom+2.5]]]){safe(a,b);safe(b,a)}
+    // Cross north beside the cottage. The old centre line now runs through its hearth.
+    [[449.5,t+.5],[449.5,t-1.5]],[[440.5,bottom+.5],[440.5,bottom+2.5]]]){safe(a,b);safe(b,a)}
 });
 check('short way out and back in',()=>{
   // A fence over the whole district, open one tile past its eastern edge.

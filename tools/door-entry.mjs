@@ -60,7 +60,7 @@ function game({gentle=false,x=440.5,z=203,wall=false,escape}={}){
   ROOM.enter=room=>{log.entered++;enter(room)};
   const c={...entry,T,P,ROOM,G3:{gentle},input:{v:[0,0]},traveling:null,useMoreT:0,
     performance:{now:()=>now},clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),faceAngle:()=>'up',
-    passage:()=>null,blocked:wall?()=>true:blockedPx,releaseControls(){},renderQuest(){},renderUsePrompt(){},
+    toast:none,passage:()=>null,blocked:wall?()=>true:blockedPx,releaseControls(){},renderQuest(){},renderUsePrompt(){},
     playerStep(){log.steps++},log};
   c.moveIn=()=>c.input.v;
   vm.createContext(c);
@@ -92,6 +92,16 @@ function game({gentle=false,x=440.5,z=203,wall=false,escape}={}){
   assert.ok(g.ROOM.household().some(a=>a.k==='Freeze'),'Freeze is offered on the mat, not chosen');
   assert.equal(g.P.stats.lostForest.household?.response,undefined);
 }
+for(const gentle of [false,true])for(const x of [440.5,441.8]){
+  // Outside to inside: no frame may move the actor more than a stride.
+  const g=game({gentle,x});let last={x:g.P.x/T,z:g.P.y/T},far=0;
+  g.c.startDoorEntry();
+  for(let i=0;i<300&&g.c.active();i++){
+    g.c.tick();g.ROOM.tick(1/60);
+    const at={x:g.P.x/T,z:g.P.y/T};far=Math.max(far,Math.hypot(at.x-last.x,at.z-last.z));last=at;
+  }
+  assert.ok(g.ROOM.inside&&!g.c.active()&&far<.05,`storm entry jumped ${far}`);
+}
 { // A held stick is ignored; letting go and pushing again takes control back.
   const g=game();g.c.input.v=[0,1];g.c.startDoorEntry();g.run();
   assert.equal(g.log.entered,1);
@@ -103,7 +113,7 @@ for(const interrupt of [g=>g.P.atkT=.2,g=>g.P.dashT=.2,g=>g.P.jz=1,g=>g.P.dead=t
   const g=game();g.c.startDoorEntry();g.c.tick();interrupt(g);g.c.tick();
   assert.equal(g.c.active(),false);assert.equal(g.log.entered,0);
 }
-{ const g=game({wall:true});g.c.startDoorEntry();assert.equal(g.log.entered,1,'obstructed: enter as before'); }
+{ const g=game({wall:true});g.c.startDoorEntry();assert.equal(g.log.entered,0,'no teleport through an obstruction'); }
 { const g=game({gentle:true});g.c.startDoorEntry();g.run();
   assert.ok(Math.abs(g.P.y-(g.ROOM.exitPoint.y-.8*T))<.001,'reduced motion skips the stride'); }
 { const g=game({escape:'open'});g.c.startDoorEntry();g.c.tick();g.run();
