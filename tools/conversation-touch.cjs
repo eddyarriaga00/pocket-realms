@@ -17,23 +17,28 @@ async function standalone(){
   await p.waitForSelector('#chronicle.in');
   await require('./read-intro.cjs')(p);
   await p.waitForSelector('#chronicle',{state:'detached'});
-  p.setDefaultTimeout(12000);
+  p.setDefaultTimeout(24000);
   await p.evaluate(()=>{
-    Object.assign(__game.P.stats.lostForest,{step:1,seen:{waking:true,reach:true,banners:true}});
+    // Start at supper. The outdoor Recall prompt now starts a walk, not a room transition.
+    Object.assign(__game.P.stats.lostForest,{age:12,child:null,line:null,step:1,supperWalk:'back',seen:{waking:true,reach:true,banners:true}});
     Object.assign(__game.P,{x:440.5*16,y:201.9*16});
   });
   const tap=async text=>{
-    try{await p.locator('#bUse,#useMore button').filter({hasText:text}).first().tap()}
-    catch(e){console.log(await p.locator('#quest,#bUse,#useMore').allTextContents());throw e}
+    try{await p.locator('#bUse,#useMore [data-um]').filter({hasText:text}).first().tap()}
+    catch(e){console.log(await p.locator('#quest,#bUse,#useMore').allTextContents(),await p.locator('#useMore').innerHTML());throw e}
   };
-  await tap('Recall supper');
+  await p.evaluate(()=>__game.room.enter({kind:'keeperHome',o:{type:'chapter',door:{x:440.5*16,y:201.9*16}}}));
   await p.waitForFunction(()=>__game.room.view()?.L.house?.people.length);
   const approach=async()=>p.evaluate(()=>{
     const r=__game.room.view(),el=r.L.house.people[0];
     Object.assign(__game.P,{x:(r.x+el.x+.7)*16,y:(r.y+el.z)*16});
   });
   await approach();await tap('Chat');
-  const click=t=>p.locator('#fireside button').filter({hasText:t}).first().tap();
+  const click=async t=>{
+    await p.locator('#fireside button').filter({hasText:t}).first().tap();
+    // A spoken answer is said by the hero before it takes effect.
+    await p.waitForFunction(()=>document.querySelector('#fireside strong')?.textContent!=='You');
+  };
   await p.waitForSelector('#fireside');
   assert.equal(await p.textContent('#fireside strong'),'Elias');
   for(const [width,height] of [[435,640],[640,435]]){

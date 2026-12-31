@@ -6,6 +6,7 @@ import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js'
 import {focusStory} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
 import {sceneVoice,pageReader} from './voice.js';
+import {replyLine,sayReply} from './hero-reply.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -504,9 +505,50 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         label==='Take the bell'?'bellLift':
         ['Continue','Skip','Listen'].includes(label)?null:'storyStep';
       if(cue)globalThis.__lessonSound?.(cue);
-      fn();
+      const line=replyLine(label);
+      if(line)answerAloud(line,fn);
+      else fn();
     };
     el('footer').append(b);
+  }
+  function showFace(face){
+    const previous=el('.speaker');
+    d.classList.toggle('voiced',!!face);
+    // A reused image can display the previous speaker until the next download finishes.
+    if(!face)previous.hidden=true;
+    else if(previous.getAttribute('src')!==face||previous.hidden){
+      const portrait=new Image();
+      portrait.className='speaker';
+      portrait.alt='';
+      portrait.onerror=()=>{
+        if(!d.contains(portrait))return;
+        portrait.hidden=true;
+        d.classList.remove('voiced');
+      };
+      previous.replaceWith(portrait);
+      portrait.src=face;
+    }
+  }
+  const hasAvatar=Number.isInteger(avatar)&&avatar>=1&&avatar<=6;
+  const heroFace=()=>hasAvatar?heroIcon(avatar,ages.includes(state.age)?state.age:12,true):null;
+  // The choice is applied only after the hero has said it. Leaving or reloading
+  // first returns to the same question.
+  let answering=null;
+  function answerAloud(line,fn){
+    d.voiceLine?.stop();
+    d.voiceLine?.restore?.();
+    d.voiceLine=null;
+    el('footer').replaceChildren();
+    d.classList.remove('choice');
+    gate.restart();
+    el('article').scrollTop=0;
+    d.scrollTop=0;
+    showFace(heroFace());
+    el('h2').textContent='You';
+    el('p').textContent=line;
+    d.tabIndex=-1;d.focus?.({preventScroll:true});
+    answering=sayReply(line,{caption:el('p'),heading:el('h2'),voice:part.voice||sceneVoice(),
+      alive:active,done:()=>{answering=null;fn()}});
   }
   function advance(){
     if(!active())return;
@@ -871,25 +913,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     el('header span').textContent=(part.id==='child'||part.id==='winterEcho') && part.lines.length===1
       ? '' : (state.line+1)+' / '+part.lines.length;
     const speaker=voices.get(title);
-    const player=title==='You'&&Number.isInteger(avatar)&&avatar>=1&&avatar<=6;
-    const previous=el('.speaker');
-    const face=speaker?'icons/eclipse/speaker-'+speaker+'.webp':
-      player?heroIcon(avatar,ages.includes(state.age)?state.age:12,true):null;
-    d.classList.toggle('voiced',!!face);
-    // A reused image can display the previous speaker until the next download finishes.
-    if(!face)previous.hidden=true;
-    else if(previous.getAttribute('src')!==face||previous.hidden){
-      const portrait=new Image();
-      portrait.className='speaker';
-      portrait.alt='';
-      portrait.onerror=()=>{
-        if(!d.contains(portrait))return;
-        portrait.hidden=true;
-        d.classList.remove('voiced');
-      };
-      previous.replaceWith(portrait);
-      portrait.src=face;
-    }
+    showFace(speaker?'icons/eclipse/speaker-'+speaker+'.webp':title==='You'?heroFace():null);
     el('h2').textContent=title==='Aetheris · Examiner Sen'?'Examiner Sen':
       title==='This morning · Elias'?'Elias':title;
     el('p').textContent=state.step===2&&state.line===3?
@@ -1048,7 +1072,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   d.addEventListener('click',e=>{if(active()&&!d.farewellBeat&&!currentInsert()&&part.id!=='seventhMark'&&!d.classList.contains('practical')&&d.classList.contains('cine')&&!d.classList.contains('choice')&&!e.target.closest('button,input,select,textarea,a,summary,[role=button]'))el('footer button')?.click()}); /* tap anywhere to go on */
   d.oncancel=e=>e.preventDefault();
   d.onkeydown=storyKeydown;
-  d.addEventListener('close',()=>d.voiceLine?.stop());
+  d.addEventListener('close',()=>{answering?.cancel();d.voiceLine?.stop()});
   document.body.append(d);dialogue=d;draw();d.showModal();
   gate.start();
   // showModal focuses the first button by itself.

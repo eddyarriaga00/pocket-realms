@@ -1,4 +1,5 @@
 import {lineSeconds} from './line-time.js';
+import {replyLine,sayReply} from './eclipse/hero-reply.js';
 // Conversations: real back-and-forth with anyone in Aozora. The camp folk have hand-written dialogue trees with their own
 // stories, which open up as your bond grows (Friend, then Good Friend). Every stranger on the pavement can be stopped
 // too: each has a name, a job, a mood and a memory of you, and the talk branches on what you say. Replies carry a tone
@@ -69,7 +70,8 @@ export function initConvo(api) {
     return el;
   }
   // Share the game's foreground clock. Leaving the app never spends a reply.
-  let typing = null;
+  let typing = null, reply = null;
+  const hush = () => { reply?.cancel(); reply = null; };
   function type(node, s) {
     const end = cur.node === '__end';
     const i = api.instant() ? s.length : 0;
@@ -79,6 +81,7 @@ export function initConvo(api) {
     el.querySelector('[data-cv="x"]').disabled = true;
   }
   function tick(dt) {
+    reply?.tick(dt);
     const t = typing;
     if (!t || document.hidden) return;
     const before = Math.floor(t.i);
@@ -111,8 +114,18 @@ export function initConvo(api) {
     type(el.querySelector('.cvThem p'), line);
   }
   function choose(i) {
-    const c = cur; if (!c || typing) return; const o = c.opts && c.opts[i]; if (!o) return;
-    const said = typeof o.l === 'function' ? o.l(c) : o.l; let go = o.go, res = null;
+    const c = cur; if (!c || typing || reply) return; const o = c.opts && c.opts[i]; if (!o) return;
+    const said = typeof o.l === 'function' ? o.l(c) : o.l;
+    // Story talks are voiced. The city's Classic chats stay as they were.
+    const line = tale() && replyLine(said);
+    if (!line) return answer(c, o, i, said);
+    el.querySelector('.cvOpts').innerHTML = '';
+    el.querySelector('.cvMe')?.remove();
+    el.querySelector('.cvTop').insertAdjacentHTML('afterend', `<div class="cvMe"><span><b>You</b> ${line}</span></div>`);
+    reply = sayReply(line, { manual: true, alive: () => cur === c && isOpen(), done: () => { reply = null; answer(c, o, i, said); } });
+  }
+  function answer(c, o, i, said) {
+    let go = o.go, res = null;
     if (o.once) c.f.f[o.once] = 1;
     if (o.chk) { const ok = Math.random() < chance(o); go = ok ? o.ok : o.no; res = [ok, ok ? '✓ Charm check passed' : '✗ Charm check failed']; api.skill('charm', ok ? 6 : 2); sfx(ok ? 'coin' : 'deny'); }
     const day = api.day(), key = c.node + ':' + i; if (c.f.d !== day) { c.f.d = day; c.f.used = {}; }
@@ -127,9 +140,9 @@ export function initConvo(api) {
     c.node = go; sfx('ui'); render(said, res);
   }
   function render0(said, line) { const c = cur; c.tree.__end = { s: line, o: [] }; c.node = '__end'; render(said); el.querySelector('.cvOpts').innerHTML = ''; }
-  function close() { if (el) el.classList.remove('open'); typing = null; if (cur) { if (cur.w) { cur.w.talk = 0; cur.w.pause = 0.8; } if (cur.who) cur.who.cutTalk = 0; } cur = null; }
+  function close() { hush(); if (el) el.classList.remove('open'); typing = null; if (cur) { if (cur.w) { cur.w.talk = 0; cur.w.pause = 0.8; } if (cur.who) cur.who.cutTalk = 0; } cur = null; }
   const isOpen = () => !!(el && el.classList.contains('open'));
-  function start(c) { api.onOpen && api.onOpen(); sheet(); cur = c; c.f = mem(c.id); const first = !c.f.met; c.first = first; c.f.met = (c.f.met || 0) + 1; c.node = c.tree.start(c); el.classList.add('open'); render(); sfx('ui');
+  function start(c) { api.onOpen && api.onOpen(); sheet(); hush(); cur = c; c.f = mem(c.id); const first = !c.f.met; c.first = first; c.f.met = (c.f.met || 0) + 1; c.node = c.tree.start(c); el.classList.add('open'); render(); sfx('ui');
     if (!P.stats.cvTip) { P.stats.cvTip = 1; toast((tale() ? '' : '💬 ') + 'Pick what to say. Tones change how people feel about you, and "Charm" replies are checks you can fail.', 4200); } }
 
   /* ---------- the camp folk ---------- */

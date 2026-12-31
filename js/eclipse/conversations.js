@@ -1,4 +1,5 @@
 import {roadTalk} from './road-stories.js';
+import {replyLine,sayReply} from './hero-reply.js';
 import {account,confidence,parcelOffer,trusted} from './ward-memory.js';
 import {bond,greeting as recall,invitation} from './arlen-bonds.js';
 import {confidences} from './confidences.js';
@@ -267,32 +268,44 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
   </style><header><div><small></small><strong id="firesideName"></strong></div><button>Leave</button></header><p aria-live="polite"></p><section></section>`;
   d.querySelector('strong').textContent=name;
   const leave=d.querySelector('button'),caption=()=>d.querySelector('p').textContent;
-  let clip=null;
-  d.onclose=()=>{clip?.stop();d.remove();done()};
+  let clip=null,replying=null;
+  d.onclose=()=>{replying?.cancel();clip?.stop();d.remove();done()};
   const settle=()=>focusStory(d,d.querySelectorAll('section button'));
   // A line read once in this sitting does not hold the player again.
   const told=new Set();
   const gate=readingGate(caption,()=>d.open&&d.isConnected,ready=>{
-    if(!ready||told.has(caption()))return;
+    if(replying||!ready||told.has(caption()))return;
     told.add(caption());
     hold(false);
     settle();
   });
-  const ready=()=>told.has(caption())||gate.check();
+  const ready=()=>!replying&&(told.has(caption())||gate.check());
   function hold(wait){
     leave.disabled=wait;
     for(const b of d.querySelectorAll('section button'))b.disabled=wait;
   }
   leave.onclick=()=>{if(ready())d.close()};
   d.oncancel=e=>{e.preventDefault();if(ready())d.close()};
+  // The hero says a spoken answer before it takes effect. Leaving drops it.
+  function answerAloud(line,apply){
+    clip?.stop();clip=null;
+    gate.restart();
+    d.querySelector('strong').textContent='You';
+    d.querySelector('p').textContent=line;
+    d.querySelector('section').replaceChildren();
+    d.scrollTop=0;
+    leave.disabled=true;
+    replying=sayReply(line,{caption:fullCaptions?null:d.querySelector('p'),heading:d.querySelector('strong'),voice,
+      alive:()=>d.open&&d.isConnected,
+      done:()=>{replying=null;d.querySelector('strong').textContent=name;apply()}});
+  }
   function draw(){
     const {rank,text,options}=view();
     d.querySelector('small').textContent=rank;
     d.querySelector('p').textContent=text;
     d.querySelector('section').replaceChildren(...options.map(o=>{
       const b=document.createElement('button');b.textContent=o.label;
-      b.onclick=()=>{
-        if(!d.open||!d.contains(b)||!ready())return;
+      const apply=()=>{
         const m=f.conversations[name],prior=m.advice,favor=prior?.favor;
         const before=f.dawn?.bonds?.[name],parcel=f.dawn?.parcel;
         const disclosed=m.crossing,shared=f.sharedTale,pending=m.pending,returned=m.returned;
@@ -304,6 +317,12 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
            disclosed!==m.crossing||shared!==f.sharedTale||returned!==m.returned||
            pending&&(!m.pending||question!==pending.ask||response!==pending.reply||sharing!==pending.share))checkpoint?.();
         draw();
+      };
+      b.onclick=()=>{
+        if(replying||!d.open||!d.contains(b)||!ready())return;
+        const line=replyLine(o.label);
+        if(line)answerAloud(line,apply);
+        else apply();
       };
       return b;
     }));

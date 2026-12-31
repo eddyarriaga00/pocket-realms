@@ -1,0 +1,234 @@
+// The hero says a spoken choice before anyone answers. node tools/hero-reply.mjs
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fakeFrames,pass} from './read-time.mjs';
+
+function node(tag='div'){
+  const kids=[],found={},attrs={},classes=new Set();
+  return {tag,kids,found,style:{},dataset:{},textContent:'',innerHTML:'',isConnected:true,hidden:false,disabled:false,open:false,
+    classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),
+      toggle:(c,on=!classes.has(c))=>on?classes.add(c):classes.delete(c)},
+    get children(){return kids},get childElementCount(){return kids.length},get firstChild(){return kids[0]},
+    querySelector(q){return q==='footer button'?this.querySelector('footer').kids[0]:found[q]??=node()},
+    querySelectorAll(q){
+      if(q==='footer button')return this.querySelector('footer').kids;
+      if(q==='section button')return this.querySelector('section').kids;
+      return q==='button'?kids:[];
+    },
+    contains(x){return kids.includes(x)||Object.values(found).some(y=>y===x||y.contains(x))},
+    append:(...x)=>kids.push(...x),replaceChildren:(...x)=>kids.splice(0,kids.length,...x),
+    getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute(){},replaceWith(){},
+    insertAdjacentHTML(where,html){this.added=html},addEventListener(type,fn){this['on'+type]??=fn},
+    focus(){},matches:()=>false,remove(){this.isConnected=false},
+    showModal(){this.open=true},close(){if(!this.open)return;this.open=false;this.onclose?.()}};
+}
+let top;
+globalThis.document={hidden:false,body:{...node(),append:x=>top=x,appendChild:x=>top=x},createElement:node,
+  querySelector:()=>null,getElementById:()=>null,addEventListener(){},removeEventListener(){}};
+globalThis.window=globalThis;
+globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+globalThis.Image=function(){return node('img')};
+fakeFrames();
+
+const {HERO_LINES,replyLine,sayReply}=await import('../js/eclipse/hero-reply.js');
+const {createVoice,setSceneVoice}=await import('../js/eclipse/voice.js');
+
+// A recording that lasts until the test ends it.
+let takes=[];
+const voice={play(speaker,text){
+  const take={speaker,text,live:true,stopped:0,held:()=>take.live&&!take.stopped,stop(){take.stopped++}};
+  takes.push(take);return take;
+}};
+setSceneVoice(voice);
+const hero=()=>takes.findLast(t=>t.speaker==='You');
+
+/* ---------- the shared wait ---------- */
+let count=0,alive=true;
+const say=(more={})=>sayReply('Is she mine?',{alive:()=>alive,done:()=>count++,voice,...more});
+say();pass(30);assert.equal(count,0,'waits for the recording');
+hero().live=false;pass(.1);assert.equal(count,1);
+pass(30);assert.equal(count,1,'once only');
+say({voice:null});pass(.5);assert.equal(count,1,'muted or missing audio still leaves reading time');
+pass(2);assert.equal(count,2);
+say({voice:null});document.hidden=true;pass(30);assert.equal(count,2,'time away does not count');
+document.hidden=false;pass(3);assert.equal(count,3);
+say();alive=false;pass(.1);assert.equal(hero().stopped,1);
+alive=true;hero().live=false;pass(30);assert.equal(count,3,'a closed page never commits');
+say().cancel();pass(30);assert.equal(count,3);
+const ticked=say({manual:true,voice:null});pass(30);assert.equal(count,3,'the game clock drives manual replies');
+for(let i=0;i<60;i++)ticked.tick(.05);
+assert.equal(count,4);
+
+// Audio stops after reading time while the app is away: still nothing commits.
+say();pass(3);document.hidden=true;hero().live=false;pass(30);assert.equal(count,4);
+document.hidden=false;pass(.1);assert.equal(count,5);
+
+// Muting mid-line with the real player keeps the rest of the reading time.
+{
+  let on=true,stopped=0;
+  const ctx={state:'running',get currentTime(){return performance.now()/1000},decodeAudioData:async()=>({duration:60}),
+    createBufferSource:()=>({connect(){},disconnect(){},start(){},stop(){stopped++}})};
+  const player=createVoice(()=>on?{ctx,bus:{}}:null,async()=>({ok:true,arrayBuffer:async()=>null}),
+    {hero:()=>1,cues:{mine:{speaker:'You',avatar:1,text:'Is she mine?'}}}).scope();
+  for(const manual of [false,true]){
+    on=true;stopped=0;let done=0;
+    const reply=sayReply('Is she mine?',{alive:()=>true,done:()=>done++,voice:player,manual});
+    const run=s=>{for(let i=0;i<s*20;i++){pass(.05);if(manual)reply.tick(.05)}};
+    for(let i=0;i<8;i++)await null;run(.3);
+    document.hidden=true;run(30);assert.equal(done,0);document.hidden=false;
+    on=false;run(.3);assert.equal(stopped,1);assert.equal(done,0,'mute is not a skip');
+    run(3);assert.equal(done,1);run(3);assert.equal(done,1);
+  }
+}
+
+/* ---------- labels and portrait routing ---------- */
+const sources=['js/eclipse/seasons.js','js/eclipse/forest.js','js/eclipse/childhood.js','js/eclipse/exam.js','js/eclipse/settlement.js',
+  'js/eclipse/years.js','js/eclipse/conversations.js','js/eclipse/ward-memory.js','js/convo.js','js/game.js']
+  .map(p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')).join('\n');
+const choices=new Set(Object.values(HERO_LINES).flat());
+const names=new Map([['Pip. For his song.','Pip · for his song'],['Thimble. For his size.','Thimble · for his size']]);
+for(const line of choices){
+  const label=names.get(line)??line;
+  assert.ok(sources.includes(label),'no such choice: '+label);
+  assert.equal(replyLine(label),line);
+}
+const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+const recorded=new Set();
+for(const [key,cue] of Object.entries(CAST_CUES)){
+  if(cue.route!=='hero-reply')continue;
+  assert.ok(choices.has(cue.text),key);
+  assert.equal(cue.speaker,'You');
+  assert.equal(+key.split('-')[1],cue.avatar);
+  const id=cue.avatar+' '+cue.text;
+  assert(!recorded.has(id),id);
+  recorded.add(id);
+}
+for(const avatar of [1,2,3,4,5,6])for(const label of HERO_LINES.fireside)assert(recorded.has(avatar+' '+label),label);
+for(const label of ['Goodbye','Continue','Tell a joke about it','Drop the span','Mark trail','Another time','Pay his debt · 40 mon'])
+  assert.equal(replyLine(label),null,label);
+for(const avatar of [1,6]){
+  const paths=[];
+  const player=createVoice(()=>({ctx:{state:'running'},bus:{}}),async url=>{paths.push(url.pathname.split('/').pop());return {ok:false}},
+    {hero:()=>avatar,cues:Object.fromEntries([1,6].map(a=>['reply-'+a,{speaker:'You',avatar:a,text:'Is she mine?'}]))});
+  sayReply('Is she mine?',{alive:()=>true,done(){},voice:player.scope()}).cancel();
+  assert.deepEqual(paths,['reply-'+avatar+'.mp3']);
+}
+
+/* ---------- story page ---------- */
+const {forestScene}=await import('../js/eclipse/forest.js');
+const choice=['“Is she mine?”','Drop the span'];
+function story(){
+  takes=[];const state={step:-1,age:7,line:0};let finished=0;
+  forestScene(state,()=>finished++,()=>{},{lines:[['bank','Kasumi','Words.']],choices:choice.map((l,i)=>[i,l])},1);
+  takes.at(-1).live=false;pass(3);
+  const page=top;
+  return {state,page,buttons:page.querySelector('footer').kids,finished:()=>finished,
+    q:s=>page.querySelector(s).textContent};
+}
+const press=b=>b.onclick({stopPropagation(){}});
+let s=story();
+const [spoken]=s.buttons;
+press(spoken);press(spoken);
+assert.equal(s.q('h2'),'You');assert.equal(s.q('p'),choice[0]);
+assert.equal(takes.filter(t=>t.speaker==='You').length,1);
+assert.equal(s.buttons.length,0,'nothing left to press');
+pass(30);assert.equal(s.finished(),0);assert.equal(s.state.result,undefined);
+hero().live=false;pass(.1);
+assert.equal(s.finished(),1);assert.equal(s.state.result,0);
+s=story();press(s.buttons[0]);s.page.close();hero().live=false;pass(30);
+assert.equal(s.finished(),0);assert.equal(s.state.result,undefined);
+s=story();press(s.buttons[1]);
+assert.equal(s.finished(),1,'actions happen at once');assert.equal(hero(),undefined);
+
+// Older chapters build some spoken choices inline, without part.choices.
+{
+  takes=[];
+  const state={step:18,age:18,line:1};
+  forestScene(state,()=>{},()=>{},{lines:[['bank','Examiner','Ready?'],['bank','Examiner','How many?']]},1);
+  takes.at(-1).live=false;pass(3);
+  press(top.querySelector('footer').kids[0]);
+  assert.equal(hero().text,'One hundred');
+  assert.equal(state.score,undefined);
+  hero().live=false;pass(3);
+  assert.equal(state.score,95);
+}
+
+/* ---------- road reader ---------- */
+const {readStory}=await import('../js/eclipse/road-reader.js');
+let commits=0;
+function road(){
+  takes=[];commits=0;
+  readStory({roadStory:'mile'},{at:'leanto',speaker:'Pass courier',line:'Words.',actions:[{label:'Is she mine?',next:'x'},{label:'“Is she mine?”',next:'y'}]},
+    ()=>{commits++;return {next:{done:true},reply:'Answer.',reward:''}},()=>{},()=>{});
+  takes[0].live=false;pass(3);
+  return top.querySelector('section').kids;
+}
+let buttons=road();
+let said=buttons[1];press(said);press(said);assert.equal(commits,0);
+assert.equal(top.querySelector('small').textContent,'Small Boots');
+assert.equal(top.querySelector('strong').textContent,'You');
+hero().live=false;pass(3);assert.equal(commits,1);
+assert.equal(top.querySelector('#roadLine').textContent,'Answer.');
+said=road()[1];press(said);top.close();hero().live=false;pass(30);assert.equal(commits,0);
+
+/* ---------- fireside ---------- */
+const {openConversation}=await import('../js/eclipse/conversations.js');
+let saved=0;
+function fire(){
+  takes=[];
+  openConversation({},'Elias',null,()=>{},()=>saved++,undefined,1,voice);
+  takes[0].live=false;pass(10);
+  const d=top;
+  return {d,q:q=>d.querySelector(q),find:label=>d.querySelector('section').kids.find(b=>b.textContent===label)};
+}
+let chat=fire();
+const how=chat.find('How are you?');
+how.onclick();how.onclick();
+assert.equal(chat.q('strong').textContent,'You');assert.equal(chat.q('p').textContent,'How are you?');
+assert.equal(takes.filter(t=>t.speaker==='You').length,1);
+assert.equal(chat.q('section').kids.length,0);
+pass(10);assert.equal(chat.q('strong').textContent,'You');
+hero().live=false;pass(.1);
+assert.equal(chat.q('strong').textContent,'Elias');
+assert.equal(takes.at(-1).speaker,'Elias','the answer follows the question');
+chat=fire();chat.find('How are you?').onclick();chat.q('button').onclick();
+assert(chat.d.open,'a double tap cannot fall through to Leave');
+pass(3);chat.q('button').onclick();assert(chat.d.open,'Leave waits for speech');chat.d.close();
+const before=takes.length;hero().live=false;pass(30);
+assert.equal(takes.length,before,'leaving drops the answer');assert.equal(hero().stopped,1);
+
+/* ---------- camp talk ---------- */
+const {initConvo}=await import('../js/convo.js');
+function camp(tale){
+  takes=[];let bumps=0;
+  const api={P:{stats:{cvTip:1},name:'Ren',inv:{}},tale:()=>tale,instant:()=>true,role:()=>'Lamp keeper',day:()=>1,
+    lvl:()=>0,mood:()=>1,portrait(){},sfx(){},toast(){},float(){},save(){},gainXP(){},bond:{pts:()=>0,lvl:()=>[0,'Stranger','#fff'],bump:()=>bumps++}};
+  const cv=initConvo(api);
+  cv.open({id:'local',name:'Local',idle:'Hello.'});
+  for(let i=0;i<100;i++)cv.tick(.05);
+  return {cv,bumps:()=>bumps,sheet:top};
+}
+let t=camp(true);
+t.cv.choose(0);t.cv.choose(0);
+assert.equal(hero().text,'How are you holding up?');assert.equal(takes.length,1);
+assert.match(t.sheet.querySelector('.cvTop').added||t.sheet.added||'',/<b>You<\/b> How are you holding up\?/);
+for(let i=0;i<100;i++)t.cv.tick(.05);
+assert.equal(t.cv.on.node,'hi');assert.equal(t.bumps(),0);
+hero().live=false;t.cv.tick(.05);
+assert.equal(t.cv.on.node,'fine');assert.equal(t.bumps(),1);
+t=camp(true);t.cv.choose(0);t.cv.close();hero().live=false;
+for(let i=0;i<100;i++)t.cv.tick(.05);
+assert.equal(t.bumps(),0,'closing commits nothing');assert.equal(hero().stopped,1);
+t=camp(true);t.cv.choose(0);
+document.hidden=true;hero().live=false;for(let i=0;i<100;i++)t.cv.tick(.05);
+assert.equal(t.bumps(),0,'nothing commits while hidden');
+document.hidden=false;t.cv.tick(.05);assert.equal(t.bumps(),0,'reading time resumes');
+for(let i=0;i<100;i++)t.cv.tick(.05);assert.equal(t.bumps(),1);
+t=camp(true);t.cv.choose(0);const old=hero();
+t.cv.open({id:'other',name:'Other',idle:'Yes?'});old.live=false;
+for(let i=0;i<100;i++)t.cv.tick(.05);
+assert.equal(old.stopped,1);assert.equal(t.bumps(),0);assert.equal(t.cv.on.id,'other','a replacement is left alone');
+t=camp(false);t.cv.choose(0);
+assert.equal(takes.length,0,'Classic chats are unchanged');assert.equal(t.cv.on.node,'fine');
+
+console.log('hero-reply ok:',new Set(Object.values(HERO_LINES).flat()).size,'spoken choices');

@@ -683,6 +683,10 @@ for(const {story:scene,speaker,text,route} of road.lines.concat(road.pages)){
   add({segment:'road stories',chapter:null,scene,speaker,text,route,speech:speaker!=='Narrator',
     files:['js/eclipse/road-stories.js','js/eclipse/watchers-thread.js','js/eclipse/woodland.js','js/eclipse/road-reader.js']});
 }
+const {HERO_LINES}=await import('../js/eclipse/hero-reply.js');
+for(const [scene,lines] of Object.entries(HERO_LINES))for(const text of lines)
+  add({segment:'hero replies',chapter:null,scene,speaker:'You',route:'hero-reply',text,routed:true,speech:true,files:['js/eclipse/hero-reply.js']});
+
 const narrator=new Map(Object.entries(NARRATOR_CUES).map(([stem,cue])=>[cue.text,{stem,route:cue.route}]));
 for(const row of rows){
   const take=narrator.get(row.text);

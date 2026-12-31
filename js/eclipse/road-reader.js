@@ -2,6 +2,7 @@ import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {stories,location,sites,storyById} from './road-stories.js';
 import {pageReader,sceneVoice,narrated} from './voice.js';
 import {readingGate} from './reading.js';
+import {replyLine,sayReply} from './hero-reply.js';
 
 const firstClue='Follow red knots west from the Old Logging Road. Inspect the rope bed under the rock.';
 const coldClue='Light the cold lamp under the Listening Rock, west of the Old Logging Road.';
@@ -69,7 +70,7 @@ export function readStory(offer,s,commit,pin,finish){
   d.innerHTML='<div class="roadWords"><small id="roadName"></small><strong></strong><p id="roadLine" aria-live="polite"></p></div><div class="roadAnswers"><p></p><section></section></div>';
   const title=d.querySelector('small'),speaker=d.querySelector('strong'),line=d.querySelector('#roadLine'),
     next=d.querySelector('.roadAnswers p'),row=d.querySelector('section');
-  let closed=false,acted=false,clip=null;
+  let closed=false,acted=false,clip=null,replying=null;
   // A confrontation waits for both the speaker and any journal narration.
   const gate=offer.roadStory||offer.villain?readingGate(()=>line.textContent,()=>{
     if(!closed&&d.isConnected)return true;
@@ -91,6 +92,7 @@ export function readStory(offer,s,commit,pin,finish){
   function end(){
     if(closed)return;
     closed=true;
+    replying?.cancel();
     clip?.stop();
     if(d.open)d.close();
     d.remove();
@@ -101,7 +103,7 @@ export function readStory(offer,s,commit,pin,finish){
     b.type='button';b.textContent=text;
     if(back)b.className='roadLater';
     if(gate)b.disabled=true;
-    b.onclick=e=>{e.stopPropagation();if(!closed&&d.open&&ready())fn()};
+    b.onclick=e=>{e.stopPropagation();if(!closed&&!replying&&d.open&&row.contains(b)&&ready())fn()};
     row.append(b);return b;
   };
   title.textContent=q.title;
@@ -109,9 +111,7 @@ export function readStory(offer,s,commit,pin,finish){
   speaker.textContent=gate&&s.speaker==='You'?'Your journal':
     gate&&s.speaker==='Nell'?'Nell’s letter':s.speaker;
   line.textContent=s.line;
-  for(const a of s.actions)button(a.label,()=>{
-    if(acted)return;
-    acted=true;
+  function respond(a){
     const answer=commit(a.next);
     if(!answer){end();return}
     d.dataset.answered='yes';
@@ -129,10 +129,23 @@ export function readStory(offer,s,commit,pin,finish){
     else if(answer.following)next.textContent+='  ·  Trail marked';
     speak(offer.villain?s.speaker:'Narrator');
     focusStory(d,row.children);
+  }
+  // Only a spoken action is said first. Closing during it commits nothing.
+  for(const a of s.actions)button(a.label,()=>{
+    if(acted)return;
+    acted=true;
+    const said=replyLine(a.label);
+    if(!said){respond(a);return}
+    clip?.stop();clip=null;gate?.restart();
+    speaker.textContent='You';
+    line.textContent=said;
+    row.replaceChildren();
+    replying=sayReply(said,{caption:line,heading:speaker,alive:()=>!closed&&d.open&&d.isConnected,
+      done:()=>{replying=null;respond(a)}});
   });
   if(s.actions.length)button(s.back||'Another time',end,true);
   else button(s.close||'Fold the note',end);
-  d.addEventListener('cancel',e=>{e.preventDefault();if(ready())end()});
+  d.addEventListener('cancel',e=>{e.preventDefault();if(!replying&&ready())end()});
   d.addEventListener('close',end,{once:true});
   d.onkeydown=e=>{e.stopPropagation();arrowChoice(e,row.children)};
   document.body.append(d);

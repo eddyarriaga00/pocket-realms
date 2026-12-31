@@ -93,7 +93,7 @@ if(process.argv.includes('--require-all'))assert.equal(missing.size,0,'text-only
 fakeFrames();
 const element=()=>({children:[],textContent:'',dataset:{},disabled:false,
   setAttribute(){},focus(){},addEventListener(type,fn){this['on'+type]??=fn},
-  append(child){this.children.push(child)},replaceChildren(){this.children=[]}});
+  contains(child){return this.children.includes(child)},append(child){this.children.push(child)},replaceChildren(){this.children=[]}});
 let dialog;
 globalThis.document={hidden:false,body:{append(){}},createElement(tag){
   const node=element();
