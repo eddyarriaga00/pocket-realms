@@ -102,4 +102,25 @@ for(const gentle of [false,true]){
     else assert.equal(s.height,linenMarks.rest);
   }
 }
+// Both walk in from a few steps back, turn, then reach. An early tap hurries them.
+for(const early of [false,true]){
+  const shot={linen:{t:0,walk:true}},spot=ch=>ch.root.position.clone();
+  pose(shot,false);
+  const from=[...rigs.values()].map(spot);
+  if(early)shot.linen.take={visibleTime:0};
+  let last=from;
+  for(let i=1;i<=140;i++){
+    if(early)shot.linen.take.visibleTime=Math.min(1.6,i/60);
+    const s=pose(shot,false),at=[...rigs.values()].map(spot);
+    at.forEach((p,j)=>assert.ok(Math.hypot(p.x-last[j].x,p.z-last[j].z)<(early?.07:.02),'no jump to the basket'));
+    last=at;
+    if(i===140)assert.ok(Math.max(...s.gaps)<.025,'grip after the walk '+s.gaps);
+  }
+  last.forEach((p,j)=>assert.ok(Math.abs(p.z-from[j].z-.6)<.02,'walked the whole way'));
+}
+{
+  const shot={linen:{t:0,walk:true}};pose(shot,true);
+  const z=[...rigs.values()].map(ch=>ch.root.position.z);
+  assert.ok(z.every(v=>Math.abs(v-room.g.position.z-linenMarks.z)<.01),'reduced motion starts on the mark');
+}
 console.log('First linen on live rigs: ok');

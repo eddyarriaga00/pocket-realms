@@ -64,8 +64,8 @@ import {lampAction,tendLamp,lampLit,waysideEmbers} from './eclipse/road-lamps.js
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
-import {MORNING_WALK,morningEntrance,morningFraming} from './eclipse/household.js';
-import {fallingHouseShot,listenAt,noReply} from './eclipse/house-fall.js';
+import {MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep} from './eclipse/household.js';
+import {fallingHouseShot,listenAt,noReply,lampArrival,witnessShot} from './eclipse/house-fall.js';
 import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,railShot,frameDrink,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare,carryingPail,railMemory} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
@@ -17890,6 +17890,9 @@ function morningTea(){
     room.L.house.people=index?[lily]:[];
     // She walks in only when the reply follows that shot. Otherwise she is at the table.
     shot.walk=!!places&&index===1&&shot.id==='morning-tea-0'&&!G3.gentle;
+    // The first page opens a few steps short of the cups. Later pages start seated there.
+    shot.approach=!!places&&!index&&!G3.gentle;shot.pace=0;shot.hand=1;
+    if(places)P.y=(room.y+(shot.approach?tableStep(0).z:5.99))*T;
     shot.lily=lily;shot.room=room;
     if(index&&!shot.walk)shot.elapsed=2;
     Object.assign(lily,shot.walk?morningEntrance(0):{x:4.45,z:4.104,yaw:-.37,pace:0});
@@ -17923,7 +17926,7 @@ function firstMeal(){
     // Hero, Amelia and camera positions in the room's local coordinates.
     // Both kneel to the basket on the boards, one at each handle.
     const linen=index===2&&room.L.studySketch;
-    shot.linen=linen?{t:0}:null;
+    shot.linen=linen?{t:0,walk:true}:null;
     const [x,z,ax,az,cx,cz,y,yaw,pitch,dist]=linen?[5.63,7,4.27,7,4.95,7,1.05,.16,.42,2.9]:[
       [7.2,6.42,8.24,6.43,7.02,4.62,1.29,.09,.48,3.35],
       [9.39,6.51,10.63,6.48,room.L.deskGift?10.31:10.1,6.88,1.23,-.1,.34,2.81],
@@ -18785,7 +18788,7 @@ const G3 = {
     if(!paused)return null;
     const page=sceneDialog();
     if(!page?.witness)return null;
-    return {name:page.witness,t:this.gentle?6:Math.min(6,sceneSeconds(page))};
+    return lampArrival(page.witness,this.gentle?6:Math.min(6,sceneSeconds(page)));
   },
   get clawBeat(){
     const beat=paused&&sceneDialog()?.farewellBeat;
@@ -18893,10 +18896,7 @@ const G3 = {
     }
     if(page?.scenePart==='farewell'&&page.pageIndex===2&&!ROOM.inside){
       if(page.witness){
-        const u=this.gentle?1:clamp(sceneSeconds(page)/3.3,0,1);
-        const wide=gameHeight<innerWidth;
-        return {id:'birch-return',at:{x:P.x/T+.41,y:P.y/T-.05},yaw:birchWitnessYaw-.15*u,
-          dist:(wide?2.08:2.56)-.17*u,pitch:.13,y:wide?.79:.85,gnd:true,snap:true};
+        return witnessShot(sceneSeconds(page),innerWidth/gameHeight,this.gentle,P.x/T,P.y/T,page.witness);
       }
       // Cut back to the same wrist at the lamp, never fly from the room map.
       return {id:'birch-return',at:{x:P.x/T,y:P.y/T},yaw:-2.54,dist:2.08,pitch:.16,y:.98,gnd:true,snap:true};
@@ -18944,7 +18944,18 @@ const G3 = {
         if(wide)shot.y+=reply ? .26+.24*short : .49+.31*short;
         else if(SET.largeText)shot.y+=reply ? .13 : .31;
         else shot.y+=.07;
-        if(!reply)shot.cupTime=sceneSeconds(page);
+        if(!reply){
+          const t=sceneSeconds(page);
+          if(!shot.approach)shot.cupTime=t;
+          else{
+            const step=tableStep(G3.gentle?TABLE_WALK:t),settle=t-TABLE_WALK;
+            P.y=(shot.room.y+step.z)*T;shot.pace=step.pace;
+            if(step.pace>.22&&!document.hidden&&t>=(shot.footAt??.2)){sfx('step');shot.footAt=t+.44}
+            shot.hand=clamp(settle/TABLE_SETTLE,0,1);
+            shot.cupTime=Math.max(0,settle-TABLE_SETTLE);
+            if(G3.gentle){shot.approach=false;shot.hand=1}
+          }
+        }
         else if(shot.walk){
           const t=G3.gentle?MORNING_WALK+2:sceneSeconds(page),step=morningEntrance(t,shot.lily);
           if(t>=MORNING_WALK+2)shot.walk=false;
@@ -19041,7 +19052,7 @@ const G3 = {
       }
       if(P.stats.lostForest?.campaign&&P.stats.lostForest.step===8&&!P.stats.lostForest.interlude&&
           (k==='splint'||k==='home'&&page.pageIndex===2)&&!G3.indoor){
-        return splintShot(page.pageIndex,(performance.now()-page.pageStart)/1000,this.gentle,innerWidth>gameHeight);
+        return splintShot(page.pageIndex,sceneSeconds(page),this.gentle,innerWidth>gameHeight);
       }
       let cs=page.storyShot;
       if(page.hearChain&&!page.knocks){

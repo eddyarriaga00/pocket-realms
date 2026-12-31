@@ -70,7 +70,7 @@ export function waysideTea(scene){
     },
     // A remembered quarter turn, or a pause with the hand on his cup.
     // Keep the glove clear of the table throughout the reach and release.
-    rim(origin,ch,cup,turned,t){
+    rim(origin,ch,cup,turned,t,weight=1){
       const smooth=T.MathUtils.smoothstep;
       const reach=smooth(t,.14,.84)-smooth(t,2.02,2.93);
       const turn=turned?smooth(t,.89,1.70):0;
@@ -81,7 +81,7 @@ export function waysideTea(scene){
       target.set(cup.position.x+radius*Math.sin(angle),.868+.032*reach+.18*reach*(1-reach),
         cup.position.z+radius*Math.cos(angle)).add(origin);
       rot.setFromAxisAngle(up,(angle-.76)*.65*reach).multiply(rimGrip);
-      holdAt(ch,'R',target,rot,pole.set(.92,-.8,.1),1,.18+.32*reach);
+      holdAt(ch,'R',target,rot,pole.set(.92,-.8,.1),weight,.18+.32*reach);
     },
     table(origin,lily,t){
       place('table');

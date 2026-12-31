@@ -138,7 +138,17 @@ for(const wide of [false,true]){
     assert.equal(shot(1.5).wrist,page===2?1:0);
     assert.equal(shot(1.5).release,0);
     assert.equal(shot(3).release,page===2?1:0);
-    assert.ok(shot(0).dist>shot(4).dist);
+    if(page!==2)assert.ok(shot(0).dist>shot(4).dist);
+    else{
+      assert.ok(shot(4).dist>shot(0).dist);
+      assert.equal(shot(2).rise,0);
+      assert.ok(shot(3).rise>shot(3).assist);
+      assert.equal(shot(4.2).assist,1);
+      for(let i=1;i<300;i++){
+        const a=shot((i-1)/60),b=shot(i/60);
+        for(const field of ['rise','assist','yaw','dist','pitch','y'])assert.ok(Math.abs(a[field]-b[field])<.04);
+      }
+    }
   }
 }
 for(const wreck of ['steps','tide']){

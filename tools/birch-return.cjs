@@ -439,6 +439,20 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await page.waitForFunction(()=>__game.room.view().L.house.people[0]?.pace>1);
         const walker=()=>page.evaluate(()=>{
           const a=__game.room.view().L.house.people[0];
+          // The two heads used to project on screen through solid oak.
+          // Check the real line of sight from the lens to Lily's face.
+          const {T,chars,camera,scene}=__r3;
+          const ch=[...chars].find(([actor])=>actor.name==='Lily')[1].ch;
+          const face=ch.bones['DEF-head'].getWorldPosition(new T.Vector3());
+          const dir=face.sub(camera.position),distance=dir.length();
+          const ray=new T.Raycaster(camera.position,dir.normalize(),camera.near,distance-.15);
+          const cottage=scene.getObjectByName('cottage');
+          if(!cottage)throw Error('Missing cottage exterior');
+          const blocked=ray.intersectObject(cottage,true).some(({object})=>{
+            for(let m=object;m;m=m.parent)if(!m.visible)return false;
+            return true;
+          });
+          if(blocked)throw Error('Cottage hides Lily at '+a.z);
           return [a.x,a.z,a.talking,__game.G3.storyCam.elapsed];
         });
         const entry=await walker();

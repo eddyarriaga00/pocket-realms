@@ -125,20 +125,38 @@ function rubble(scene,glow){
     start:2.02+random()*.78,life:1.38+random()*.9,extent:1.7+2.4*random()});
   const debris=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),pieces.length);
   debris.name='Broken rafters, slates and glass';
+  // Share the existing dust draw. Sparks peel from the eight points of
+  // the seal, then a second spray follows the broken west wall to ground.
+  const sparks=[];
+  for(let i=0;i<48;i++){
+    const seal=i<24,a=i*Math.PI/4;
+    const start=seal?1.22+random()*.32:2.23+random()*.28;
+    const r=seal?.55*(1-ease(start,1.22,1.72)):0;
+    sparks.push({start,life:.5+random()*.56,x:seal?r*Math.sin(a):-.88-1.6*random(),
+      y:seal?1.36+r*Math.cos(a):.13,z:seal?1.98:2.43+random()*.38,
+      vx:seal?Math.sin(a)*(.36+random()):-.23-1.25*random(),
+      vy:seal?.47+Math.cos(a)*1.23:1.39+random()*1.85,
+      size:.045+.058*random(),vz:.16+.77*random()});
+  }
   const cloud=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
-    map:glow,transparent:true,depthWrite:false,color:0xe3b294,opacity:.32,side:T.DoubleSide}),dust.length);
+    map:glow,transparent:true,depthWrite:false,color:0xe3b294,opacity:.32,side:T.DoubleSide}),dust.length+sparks.length);
   cloud.name='Plaster dust';
   const color=new T.Color(),o=new T.Object3D();
   for(const m of [debris,cloud]){
     m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);
   }
   for(let i=0;i<pieces.length;i++)debris.setColorAt(i,color.setHex(pieces[i].color));
+  for(let i=0;i<cloud.count;i++){
+    color.setRGB(1,1,1);
+    if(i>=dust.length)color.setRGB(5,3.6,1.7);
+    cloud.setColorAt(i,color);
+  }
   let last=-1;
   return t=>{
     if(last===t)return;
     last=t;
     debris.visible=t>=.92;
-    cloud.visible=t>2.02&&t<5.06;
+    cloud.visible=t>1.22&&t<5.06;
     if(!debris.visible)return;
     for(let i=0;i<pieces.length;i++){
       const b=pieces[i],age=t-b.start;
@@ -159,6 +177,15 @@ function rubble(scene,glow){
       o.position.set(d.x-u*.89,d.y+u*1.41,d.z+u*1.52);
       o.rotation.set(0,-.23,i+u*.6);o.scale.set(r,r*.79,1);
       o.updateMatrix();cloud.setMatrixAt(i,o.matrix);
+    }
+    for(let i=0;i<sparks.length;i++){
+      const s=sparks[i],a=Math.min(s.life,Math.max(0,t-s.start)),v=a/s.life;
+      const y=s.y+a*(s.vy-2.7*a);
+      const size=y<=.02||v>=1?0:s.size*Math.sin(v*Math.PI);
+      o.position.set(s.x+s.vx*a,Math.max(y,.02),s.z+s.vz*a);
+      o.rotation.set(0,-.23,Math.atan2(s.vy-5.4*a,s.vx));
+      o.scale.set(size*1.7,size*.58,1);
+      o.updateMatrix();cloud.setMatrixAt(dust.length+i,o.matrix);
     }
     cloud.instanceMatrix.needsUpdate=true;
   };

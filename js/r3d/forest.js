@@ -910,7 +910,7 @@ function doorWard(scene){
   const seam=plane(gold,0xffbe75,1.868);
   const seal=plane(marks,0xffdd87,1.921);
   seal.name='Keeper’s sun';
-  const high=new T.Color(0xffeba1),low=new T.Color(0xb96937);
+  const high=new T.Color(0xffeba1),low=new T.Color(0xb96937),char=new T.Color(0x281623);
   return (f,t,calm,fall)=>{
     const active=f.step===1&&!!f.seen?.measure||f.step===2&&!f.seen?.farewell&&!collapsedHome(f)&&(fall==null||fall<1.72);
     const scar=f.step>=2&&f.step<5;
@@ -920,7 +920,11 @@ function doorWard(scene){
     if(active){
       const strength=calm ? .78 : .65+.23*Math.sin(3*t)+.08*Math.sin(7*t);
       seal.material.color.copy(low).lerp(high,strength);
-      if(fall!=null&&!calm)seal.material.color.multiplyScalar(1+3*fallEase(fall,.1,.85));
+      // As the roof shears, draw the eight spokes back into the ring pull.
+      // Restore the undamaged mark if an earlier checkpoint is loaded.
+      const close=fall!=null&&!calm?fallEase(fall,1.22,1.72):0;
+      seal.scale.setScalar(1-close);seal.position.y=1.36*close;
+      if(fall!=null&&!calm)seal.material.color.multiplyScalar(1+3*fallEase(fall,.1,.85)).lerp(char,close);
       seam.material.color.copy(seal.material.color);
     }
   };

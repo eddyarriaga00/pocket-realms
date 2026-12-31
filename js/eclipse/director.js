@@ -353,7 +353,20 @@ export function splintShot(page,seconds,still,wide){
   const lens=page===0?frame(.24,.41,.17-.32*lean,(wide?1.59:1.77)-.22*lean,.39,.35-.08*lean):
     page===1?frame(-.19,.13,.53-.09*lean,(wide?1.76:2.3)-.17*lean,.14,.77):
     frame(.49,.55,-.84-.21*lean,(wide?1.07:1.31)-.16*lean,.09,.65-.04*lean);
-  return {...lens,id:'cine-splint/'+page,action:'splint',page,gnd:true,snap:true,low:1,
+  // On “Help Daniel to the lamp”, release the cuff and rise together.
+  // Start widening before the heads move, keeping the knee and Elena in view.
+  const open=page===2&&!still?smooth(1.04,3.92):0;
+  const rise=page===2&&!still?smooth(2.29,3.48):0;
+  const stand=page===2&&!still?Math.max(0,Math.min(1,(seconds-2.78)/1.28)):0;
+  const assist=stand*stand*(3-2*stand);
+  if(open){
+    lens.at.x-=.45*open;lens.at.y-=.25*open;
+    lens.yaw+=(-.27-lens.yaw)*open;
+    lens.pitch+=.094*open;
+    lens.dist+=((wide?2.76:3.21)-lens.dist)*open;
+    lens.y+=.34*smooth(1.02,2.51);
+  }
+  return {...lens,id:'cine-splint/'+page,action:'splint',page,gnd:true,snap:true,low:1,rise,assist,stand,
     bind:page||still?1:smooth(.19,1.63),listen:page===0?0:still||page===2?1:smooth(0,.89),
     wrist:page===2?(still?1:smooth(.1,1.25)):0,release:page===2&&!still?smooth(1.7,2.65):0};
 }

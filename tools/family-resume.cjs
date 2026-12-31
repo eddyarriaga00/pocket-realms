@@ -26,6 +26,8 @@ const assert=require('node:assert/strict');
       if(!family){
         assert.equal(await page.locator('#forestScene footer button').count(),3);
         await page.tap('#forestScene footer button:has-text("have time")');
+        // The hero speaks the selected reply before Elena puts away the form.
+        await page.locator('#forestScene p').filter({hasText:phrase}).waitFor();
       }
       assert.ok((await page.innerText('#forestScene p')).includes(phrase),await page.innerText('#forestScene p'));
       await page.tap('#forestScene footer button');

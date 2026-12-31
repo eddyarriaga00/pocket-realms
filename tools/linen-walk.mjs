@@ -26,14 +26,16 @@ const {walkingBasket}=await import('../js/r3d/laundry.js');
 const src=fs.readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
 const cut=(from,to)=>{const a=src.indexOf(from),b=src.indexOf(to,a);assert.ok(a>=0&&b>a,from);return src.slice(a,b)};
 const load=new Function('T','person','amelia','G',`const TS=16,daniel={},elena={},leo={},ford={x:440.5,z:224},busy=false,escortWalk=null,sisterWalk=null,
-    clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),schoolBeat=()=>null,inShot=()=>true;
+    clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),schoolBeat=()=>null,inShot=()=>true,
+    gy=()=>0,restMark={x:440.6,z:234.8},viewFrustum=new T.Frustum(),lookPoint=new T.Vector3();
   let frame=0,escortFrame=-1,escortX,escortY,lampEscort,linenSister,linenShare;
   let touchingPet=null;
   ${cut('  const handsFree=','P.jT>0);')}P.jT>0);
   ${cut('  const walkingWith=','  const houseCast=')}
   function draw(f,P,visit){const dt=1/60,t=0;linenSister=null;linenShare=false;
   ${cut('    const escorting=f.publicExam','  // Reassess just the people already collected')}
-  return (f,P)=>{frame++;draw(f,P,f.step);return {sister:linenSister,share:linenShare,frame}}`);
+  return Object.assign((f,P)=>{frame++;draw(f,P,f.step);return {sister:linenSister,share:linenShare,frame}},
+    {daniel,elena,viewFrustum,rise:v=>{roadRise=v},rising:()=>!!roadRise})`);
 
 const TS=16,DT=1/60,heroLook={age:12,avatar:1,sword:false};
 const story={campaign:true,edition:1,step:10,age:12,mode:'standard',dawn:{},seen:{railHome:true}};
@@ -177,3 +179,103 @@ for(const other of [{mode:'hardcore'},{age:15},{step:9},{campaign:false},{dawn:n
   assert.equal(s.carry.basket.visible,false,JSON.stringify(other));
 }
 console.log('linen walk ok, widest shared grip gap',worst.toFixed(3));
+
+// The last close shot leaves Elena on Daniel's left. To reach her
+// escort lane, she has to pass around him, including on a restored page.
+for(const start of [440.5,441.174])for(const distance of [-.5,0,.3,.6,.9,1,1.5,2,4,8]){
+  const r=load(T,()=>null,{},{gentle:false}),f={...story,step:8};
+  const P=hero(start,235.334+distance,-Math.PI/2);
+  const {daniel,elena}=r;
+  for(const [a,x,z] of [[daniel,440.6,235.23],[elena,440.08,235.1466]]){
+    Object.assign(a,{x:x*TS,y:z*TS,walkStep:8,rejoining:true});
+  }
+  r.rise({f,t:.9});
+  let nearest=Infinity,stride=0;
+  for(let i=0;i<360;i++){
+    const x=elena.x,y=elena.y;
+    r(f,P);
+    nearest=Math.min(nearest,Math.hypot(elena.x-daniel.x,elena.y-daniel.y)/TS);
+    stride=Math.max(stride,Math.hypot(elena.x-x,elena.y-y)/TS/DT);
+  }
+  assert.ok(nearest>.41,'Elena crossed Daniel at '+distance+' m, gap '+nearest);
+  assert.ok(stride<=2.401,'Elena rushed the last step at '+stride);
+  assert.ok(!r.rising()&&elena.x>P.x&&daniel.x<P.x,'escort formed');
+}
+// After the splint the pair get up where they sat and walk to the child.
+{
+  const seats=[],r=load(T,(e,look,x,y,yaw,dt,st)=>{
+    if(e===r.daniel)seats.push(st.seated);
+    const bone={updateWorldMatrix(){},matrixWorld:{elements:new Array(16).fill(0)}};
+    return {ch:{bones:{'DEF-thighL':bone},root:{position:{y:0}}}};
+  },{},{gentle:false});
+  // Ford helpers are only reached beside the river; keep well south of it.
+  const f={...story,step:8},from=[[440.6,234.8],[440.08,234.88]],P=hero(440.5,243,-Math.PI/2);
+  const pair=[r.daniel,r.elena];
+  pair.forEach((a,i)=>Object.assign(a,{x:from[i][0]*TS,y:from[i][1]*TS,walkStep:8,rejoining:true,height:1}));
+  r.rise({f,t:0});
+  let last=pair.map(a=>[a.x,a.y]),frames=0;
+  while(r.rising()){
+    r(f,P);assert.ok(++frames<900,'they arrive');
+    pair.forEach((a,i)=>{
+      const step=Math.hypot(a.x-last[i][0],a.y-last[i][1])/TS;
+      assert.ok(step<=2.4*DT+1e-6,'limp pace '+step/DT);
+      if(seats.at(-1)>0){
+        const advance=(i?.62:1)*.43*(1-seats.at(-1));
+        assert.equal(a.x,from[i][0]*TS,'no sideways slide');
+        assert.ok(Math.abs(a.y/TS-from[i][1]-advance)<1e-6,'transfer weight before walking');
+      }
+      last[i]=[a.x,a.y];
+    });
+  }
+  assert.equal(seats[0]>.99,true,'starts seated');
+  assert.ok(seats.every((v,i)=>!i||v<=seats[i-1]+1e-9&&seats[i-1]-v<.05),'rises smoothly');
+  assert.ok(pair.every(a=>Math.hypot(a.x-P.x,a.y-P.y)<3*TS),'back beside the child');
+}
+console.log('splint exit: rise, limp and rejoin ok');
+
+// Seated until seen, in both Duo orientations and every camera direction. The
+// lens is a stand-in for the follow camera: behind the child, looking along yaw.
+for(const [w,h] of [[435,640],[640,435]]){
+  const shown=[];
+  for(let dir=0;dir<8;dir++){
+    const seats=[],r=load(T,(e,look,x,y,yaw,dt,st)=>{
+      if(e===r.daniel)seats.push(st.seated);
+      const bone={updateWorldMatrix(){},matrixWorld:{elements:new Array(16).fill(0)}};
+      return {ch:{bones:{'DEF-thighL':bone},root:{position:{y:0}}}};
+    },{},{gentle:false});
+    const f={...story,step:8},P=hero(440.5,243,-Math.PI/2),pair=[r.daniel,r.elena];
+    pair.forEach((a,i)=>Object.assign(a,{x:(440.6-i*.52)*TS,y:(234.8+i*.08)*TS,walkStep:8,rejoining:true,height:1}));
+    const camera=new T.PerspectiveCamera(w<h?60:48,w/h,.3,600);
+    const aim=yaw=>{
+      camera.position.set(440.5+Math.sin(yaw)*5,3.4,243+Math.cos(yaw)*5);
+      camera.lookAt(440.5,1,243);camera.updateMatrixWorld();
+      r.viewFrustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    };
+    const visible=()=>pair.some(a=>r.viewFrustum.containsPoint(new T.Vector3(a.x/TS,.8,a.y/TS)));
+    // yaw 0 sits the lens south of the child, looking north at the pair.
+    aim(dir*Math.PI/4);r.rise({f,t:0});
+    const inView=visible();shown.push(+inView);
+    for(let i=0;i<120;i++)r(f,P);
+    if(inView)assert.ok(seats.at(-1)<.01,'rises in view '+[w,h,dir]);
+    else{
+      assert.ok(seats.every(v=>v===1),'waits out of view '+[w,h,dir]);
+      assert.equal(r.daniel.y,234.8*TS);
+      aim(0);r(f,P);assert.equal(seats.at(-1),1,'one glance is not enough');
+      for(let i=0;i<90;i++)r(f,P);
+      assert.ok(seats.at(-1)<.01,'rises once looked at '+[w,h,dir]);
+    }
+  }
+  assert.ok(shown[0]&&!shown[4],'north shows them, south does not');
+  console.log('seen at start by camera direction',w+'x'+h,shown.join(''));
+}
+// Walking well away with the camera turned does not leave them sitting.
+{
+  const r=load(T,()=>null,{},{gentle:false}),f={...story,step:8};
+  [r.daniel,r.elena].forEach((a,i)=>Object.assign(a,{x:440.6*TS,y:(234.8+i*.08)*TS,walkStep:8,rejoining:true,height:1}));
+  r.viewFrustum.set(...Array.from({length:6},()=>new T.Plane(new T.Vector3(0,1,0),-1e6)));
+  r.rise({f,t:0});
+  const y=r.daniel.y;
+  for(let i=0;i<90;i++)r(f,hero(440.5,247.5,Math.PI/2));
+  assert.ok(r.daniel.y>y,'follows a child who left');
+}
+console.log('splint exit waits to be seen: ok');

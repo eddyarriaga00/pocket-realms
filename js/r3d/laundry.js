@@ -324,13 +324,18 @@ const stand=sign=>({sign,side:sign<0?'R':'L',frame:sign<0?west:east,
   pose:{house:true,always:true,still:true,snap:40,height:1,unarmedScene:true,weapon:'fist',
     talk:false,pitch:0,alt:0,look:new T.Vector3()}});
 const sister=stand(-1),child=stand(1),legs=['R','L'];
-function carry(mark,actor,look,room,basket,person,dt,tile,reach,lift,talk){
+export const LINEN_WALK=.8,LINEN_STRIDE=.6;
+function carry(mark,actor,look,room,basket,person,dt,tile,reach,lift,talk,walk=1){
   const {sign,side,frame,pose}=mark,m=linenMarks,bend=reach*(1-lift);
-  const {x,y,z}=room.g.position,u=x+m.x+sign*m.side,v=z+m.z;
+  const away=LINEN_STRIDE*(1-smooth(walk,0,1));
+  const {x,y,z}=room.g.position,u=x+m.x+sign*m.side,v=z+m.z-away;
+  // Walk in facing the boards, then turn to the other handle.
+  const moving=walk<1;
+  pose.still=!moving;pose.jog=moving?LINEN_STRIDE*6*walk*(1-walk)/LINEN_WALK/.64*.8/(sign<0?actor.height:1)/1.39:0;
   pose.height=sign<0?actor.height:1;pose.talk=talk;
   pose.pitch=.27*bend+.09*reach;pose.alt=-.39*bend;
   pose.look.set(x+m.x-sign*.5*lift,y+.62+.55*lift,v+.1*lift);
-  const me=person(actor,look,u*tile,v*tile,-sign*1.29,dt,pose);
+  const me=person(actor,look,u*tile,v*tile,-sign*1.29*smooth(walk,.65,1),dt,pose);
   const root=me.ch.root,face=-sign;
   // Squat at the knees. The boots stay flat where they stood upright.
   if(bend>0){
@@ -357,10 +362,14 @@ function carry(mark,actor,look,room,basket,person,dt,tile,reach,lift,talk){
 export function performLinen(shot,room,person,P,look,cast,dt,tile,gentle){
   const beat=shot.linen,taken=beat.take?.visibleTime||0;
   beat.t+=dt;
-  const reach=gentle?1:Math.max(smooth(beat.t,.15,.95),smooth(taken,0,.3));
+  const start=beat.walk&&!gentle?LINEN_WALK:0;
+  // An early tap hurries the last steps. It never jumps them.
+  const walk=start?Math.min(1,Math.max(beat.t/start,beat.take?taken/.3:0)):1;
+  if(beat.take&&walk<1)beat.t=Math.max(beat.t,walk*start);
+  const reach=gentle?1:Math.max(smooth(beat.t-start,.15,.95),smooth(taken,0,.3));
   const lift=!beat.take?0:gentle?1:smooth(taken,.3,1.33);
   const m=linenMarks,basket=room.g.userData.linenBasket;
   basket.position.set(m.x,m.rest+m.lift*lift,m.z);
-  carry(sister,cast.Amelia,cast.Amelia.look,room,basket,person,dt,tile,reach,lift,!gentle&&!beat.take&&beat.t<3.5);
-  return carry(child,P,look,room,basket,person,dt,tile,reach,lift,false);
+  carry(sister,cast.Amelia,cast.Amelia.look,room,basket,person,dt,tile,reach,lift,!gentle&&!beat.take&&beat.t<3.5,walk);
+  return carry(child,P,look,room,basket,person,dt,tile,reach,lift,false,walk);
 }

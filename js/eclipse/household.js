@@ -788,16 +788,23 @@ export function morningEntrance(t,out={}){
   out.arrived=false;
   return out;
 }
+// The child's own few steps to the table, straight north up clear boards.
+export const TABLE_WALK=1,TABLE_SETTLE=.35;
+export function tableStep(t){
+  const u=Math.max(0,Math.min(1,t/TABLE_WALK));
+  return {z:6.85+(5.99-6.85)*ease(u),pace:(6.85-5.99)*6*u*(1-u)/TABLE_WALK};
+}
 // Hold both the walker and the cups, then ease into the authored close-up.
 // Headroom raises only the walk, keeping her face below short-screen captions.
 export function morningFraming(shot,walker,t,room,wide,headroom=0,short=0){
   const u=ease((t-MORNING_WALK+.78)/1.54),mix=(a,b)=>a+(b-a)*u;
   shot.at.x=room.x+mix(walker.x*.4+4.4*.6,4.4);
   shot.at.y=room.y+mix(walker.z*.4+5.4*.6,4.25);
-  shot.yaw=mix(wide?-1.8:-2.2,-1.35);
-  // A shallower sightline brings the distant doorway down without
-  // pushing the near teacups below the controls on short phones.
-  shot.pitch=mix(.52-.17*short,.38);
-  shot.dist=mix(wide?4.6:6.2,1.43);
+  const around=wide?0:ease((t-.25)/3.1);
+  shot.yaw=mix(wide?-1.94:-2.19-.21*around,-1.35);
+  // Keep the long opening shot below the real cottage ceiling. Swing
+  // north of the west wall furniture, then push in as Lily rounds the table.
+  shot.pitch=mix(wide?.24-.06*short:.21,.38);
+  shot.dist=mix(wide?4.6:5.15+1.05*around,1.43);
   shot.y=mix(.62+headroom*(shot.y-.32),shot.y);
 }

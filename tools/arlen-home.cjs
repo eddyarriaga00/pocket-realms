@@ -32,7 +32,11 @@ async function test(browser,route){
       await page.waitForSelector('#forestScene[open] p');
       await page.waitForFunction(()=>window.__r3?.camera);
     }
-    const next=(i=0)=>page.locator('#forestScene footer button').nth(i).tap();
+    const next=async(i=0)=>{
+      await page.locator('#forestScene footer button').nth(i).tap();
+      // Hero answers play over the previous shot before the signature.
+      await page.waitForFunction(()=>!document.querySelector('#forestScene')?.answering);
+    };
     async function rotate(){
       await page.setViewportSize(landscape);
       await page.waitForFunction(()=>Math.abs(__r3.camera.aspect-innerWidth/innerHeight)<.025);

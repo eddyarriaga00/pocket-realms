@@ -1743,8 +1743,9 @@ export function animate(ch, dt, st = {}) {
         }
         case 'keepThread':{
           const lift=1-T.MathUtils.smoothstep(t,1.35,3.14);
-          x=sign*.18;y=-.91;z=.18+.37*lift;
-          fx=-sign*.58;bend=sign>0?-.44+.58*lift:.12+.54*lift;fz=.47;
+          const pull=(st.chore?.pull||0)*(sign>0?.24:1);
+          x=sign*.18;y=-.91;z=.18+.37*lift-.21*pull;
+          fx=-sign*.58;bend=(sign>0?-.44+.58*lift:.12+.54*lift)+.27*pull;fz=.47;
           break;
         }
         case 'breakGrip':{

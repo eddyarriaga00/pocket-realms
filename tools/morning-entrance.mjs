@@ -1,6 +1,6 @@
 // Lily's first-morning walk: clear path, steady pace, settled mark and framing.
 import assert from 'node:assert/strict';
-import {MORNING_WALK,morningEntrance,morningFraming} from '../js/eclipse/household.js';
+import {MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep} from '../js/eclipse/household.js';
 import {humNotes} from '../js/eclipse/red-post.js';
 import {chapterLayout} from '../js/eclipse/interiors.js';
 const settled={x:4.45,z:4.104,yaw:-.37};
@@ -90,7 +90,7 @@ function scene({line=0,gentle=false,choices={},early=true,width=390,height=844,l
   const notes=[];
   const env={humNotes,setStance(){},ROOM:{inside:false,chapter:'keeperHome',enter(){},view:()=>room},P,T:1,G3,SET:{largeText},document:{hidden:false},sfx(id){if(humNotes.includes(id))notes.push(id)},
     innerWidth:width,gameHeight:height,earlyTrail:()=>early,faceAngle:()=>'up',sceneSeconds:()=>clock.t,
-    clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),MORNING_WALK,morningEntrance,morningFraming};
+    clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep};
   const make=(body,...args)=>new Function(...Object.keys(env),...args,body).bind(null,...Object.values(env));
   const meal=make(between(game,'function morningTea(){','// Both the short Supper route')+'return morningTea()')();
   const frame=make(between(game,"if(shot.action==='morningTea'){","if(shot.action==='winterCare'"),'shot','page');
@@ -133,6 +133,28 @@ for(const [choices,early,key,want] of [[{turnedCup:true},true,'turned',true],[{l
 }
 console.log('live, cold, reduced motion and earlier-choice scene paths passed');
 
+// The first page: a short walk to the cups before the hand goes out.
+{
+  const s=scene(),before=structuredClone(s.P.stats),mark=20+5.99;
+  s.meal.onPage(0);assert.ok(s.shot.approach&&Math.abs(s.P.y-(20+6.85))<1e-9);
+  let y=s.P.y;
+  for(let i=0;i<=60;i++){
+    s.at(i/60);assert.equal(s.shot.cupTime,0,'cup waits for the walk');
+    assert.ok(s.P.y<=y+1e-9&&y-s.P.y<.03,'even steps north');y=s.P.y;
+    assert.ok(s.shot.hand<=1e-9,'no hand while walking');
+  }
+  assert.ok(Math.abs(s.P.y-mark)<1e-9&&s.shot.pace<1e-9);
+  s.at(TABLE_WALK+TABLE_SETTLE);assert.ok(s.shot.cupTime<1e-9);assert.ok(s.shot.hand>.999);
+  s.at(TABLE_WALK+TABLE_SETTLE+1);assert.ok(Math.abs(s.shot.cupTime-1)<1e-9);
+  s.meal.onPage(1);assert.ok(Math.abs(s.P.y-mark)<1e-9&&!s.shot.pace,'an early Continue leaves nobody mid-step');
+  assert.deepEqual(s.P.stats,before,'walk touched the save');
+  assert.equal(tableStep(9).z,5.99);
+}
+for(const options of [{gentle:true},{early:false}]){
+  const s=scene(options);s.meal.onPage(0);assert.ok(!s.shot.approach);
+  s.at(.5);assert.equal(s.shot.cupTime,.5,'no walk '+JSON.stringify(options));
+}
+
 // Captions sit at the top. These bounds guard the modelled head bone only;
 // face extent, animation and real caption/footer boxes need a browser.
 function walkFrames(width,height,largeText=false){
@@ -141,6 +163,8 @@ function walkFrames(width,height,largeText=false){
   let last,top=1;
   for(let i=0;i<=(MORNING_WALK+2)*60;i++){
     s.at(i/60);
+    const {eye}=screen(s.shot,width/height,[0,0,0]);
+    assert.ok(eye[1]<2.4,'camera crossed the cottage ceiling on '+[width,height,i]);
     const head=point(s.lily.x,.84,s.lily.z),at=[width,height,(i/60).toFixed(2)].join(' ');
     assert.ok(head.depth>0&&Math.abs(head.x)<.95&&head.y<.75,'head left the frame '+at);
     if(last!=null)assert.ok(Math.abs(head.y-last)<.012,'head jumps in frame '+at);
@@ -184,6 +208,23 @@ for(const height of [435,480,500,550,580,581,620,720,759,760,800]){
 }
 console.log('caption headroom passed');
 
+// Continue pressed mid-walk or mid-reach: the next page is the same one a
+// reload builds, with no step, hand or saved choice left over.
+for(const [when,t] of [['mid-walk',.5],['mid-reach',TABLE_WALK+TABLE_SETTLE+.5]]){
+  const s=scene({choices:{turnedCup:true}}),before=structuredClone(s.P.stats);
+  s.meal.onPage(0);s.at(t);
+  assert.equal(s.shot.pace>0,when==='mid-walk');
+  assert.equal(s.shot.cupTime>0,when==='mid-reach');
+  s.meal.onPage(1);
+  const cold=scene({choices:{turnedCup:true},line:1});cold.meal.onPage(1);
+  assert.deepEqual([s.P.x,s.P.y,s.shot.pace,s.shot.id],[cold.P.x,cold.P.y,cold.shot.pace,cold.shot.id],when);
+  assert.ok(s.shot.walk&&!s.shot.approach&&s.lily.z>9,when+' Lily still enters in order');
+  s.at(MORNING_WALK+2);cold.at(0);
+  sameShot(s.shot,cold.shot,when+' settles on the reload shot');onMark(s.lily);
+  assert.deepEqual(s.P.stats,before,when+' touched the save');
+}
+console.log('early Continue passed');
+
 // The shipped Resume story branch, stance handler and early-story guard,
 // through the tea page callbacks and frames. Only their surroundings are stubs.
 function resume({stance,line,mode,choices={}}){
@@ -193,7 +234,7 @@ function resume({stance,line,mode,choices={}}){
   const P={x:440,y:202,stats:{lostForest:f}};
   const nothing=()=>{},clock={t:0};
   let meal,entries=0;
-  const env={P,T:1,humNotes,MORNING_WALK,morningEntrance,morningFraming,SET:{},
+  const env={P,T:1,humNotes,MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep,SET:{},
     G3:{gentle:false},document:{hidden:false,body:{classList:{add:v=>classes.add(v),toggle:(v,on)=>on?classes.add(v):classes.delete(v)}}},
     ROOM:{inside:false,chapter:'keeperHome',enter(){entries++;room={x:10,y:20,L:{house:{people:[{}]}}}},view:()=>room},$:()=>button,
     SKATE:{},BUS:{},CAB:{},MONO:{},sprintLock:false,setSprint:nothing,childActive:()=>false,childBeat:nothing,childResume:nothing,

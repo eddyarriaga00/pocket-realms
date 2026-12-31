@@ -16,7 +16,7 @@ GLTFLoader.prototype.loadAsync=function(url){
   const b=fs.readFileSync(new URL('../'+url,import.meta.url));
   return new Promise((ok,no)=>this.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',ok,no));
 };
-const {collapsedHome,fallingHouseShot,houseFallEnd,outsideAt,noReply,listenAt}=await import('../js/eclipse/house-fall.js');
+const {collapsedHome,fallingHouseShot,houseFallEnd,outsideAt,noReply,listenAt,lampArrival,witnessShot}=await import('../js/eclipse/house-fall.js');
 const {cottageFall,rockStill,breakingRoom}=await import('../js/r3d/house-fall.js');
 const f={campaign:true,edition:1,step:2,dialogueStop:'farewell',line:1};
 const witness={...f,line:2};
@@ -51,7 +51,27 @@ for(const aspect of [.46,.68,1,1.47,2.25]){
   for(const still of [true,false]){
     const waiting=noReply(listenAt,aspect,still,440.3,210.5);
     assert.equal(waiting.quietCord,still?1:0);
-    assert.equal(noReply(end,aspect,still,440.3,210.5).quietCord,1);
+    const folded=noReply(end,aspect,still,440.3,210.5);
+    assert.equal(folded.quietCord,1);
+    const tug=t=>noReply(listenAt+t,aspect,still,440.3,210.5).pull;
+    assert.deepEqual([tug(0),tug(.60),tug(1.08),folded.pull],[0,0,0,0]);
+    assert(Math.abs(tug(.35)-(still?0:1))<1e-6);
+    assert(Math.abs(tug(.81)-(still?0:.72))<1e-6);
+    for(const name of ['Daniel','Elena','Lily','Amelia']){
+      const frame=t=>witnessShot(t,aspect,still,440.3,210.5,name);
+      if(still)assert.deepEqual(frame(0),frame(6));
+      else{
+        const first=frame(0);
+        for(const k of ['yaw','pitch','dist','y','at'])assert.deepEqual(first[k],folded[k]);
+        assert.equal(first.witnessLight,1.28);
+        let last=first;
+        for(let i=1;i<=150;i++){
+          const shot=frame(i/30);
+          for(const k of ['yaw','pitch','dist','y'])assert(Math.abs(shot[k]-last[k])<.08);
+          last=shot;
+        }
+      }
+    }
     let prev;
     for(let i=0;i<=end*60;i++){
       const shot=fallingHouseShot(i/60,aspect,still);
@@ -63,6 +83,18 @@ for(const aspect of [.46,.68,1,1.47,2.25]){
       prev=shot;
     }
   }
+}
+for(const fps of [24,30,60]){
+  let prev=lampArrival('Daniel',0);
+  for(let i=1;i<=fps*5;i++){
+    const next=lampArrival('Daniel',i/fps);
+    const travel=Math.hypot(next.dx-prev.dx,next.dz-prev.dz);
+    assert(next.dx<=prev.dx&&next.dz<=prev.dz&&travel<1.15/fps);
+    assert(next.notice>=next.turn);
+    if(prev.planted)assert.equal(travel,0);
+    prev=next;
+  }
+  assert(prev.planted&&prev.turn===1);
 }
 for(let i=0;i<end*60;i++){
   yard(f,i/60);
