@@ -540,7 +540,7 @@ for(let ch=1;ch<=6;ch++){
 }
 
 /* ---------- passing remarks: ask the game for the words it would show ---------- */
-const {neighborLine}=await import('../js/eclipse/demeanor.js');
+const {neighborLine,gearLines}=await import('../js/eclipse/demeanor.js');
 const {trailLife,greetings,familiarGreeting}=await import('../js/eclipse/trail-life.js');
 const {roadGreeting,roadTraders}=await import('../js/eclipse/road-trade.js');
 const standingBook=await import('../js/eclipse/standing.js');
@@ -572,6 +572,9 @@ function greet(branch,name,line,turn,extra){
   speakers(name,line,turn);
   for(const [speaker,text] of heard)passing(branch,speaker,text,extra);
 }
+
+for(const [id,items] of Object.entries(gearLines))
+  for(const line of Object.values(items))greet('recognises equipment',NAMES[id],line,1);
 
 // Camp neighbours: any contact with a greeting is listed without naming them here.
 for(const [id,name] of Object.entries(NAMES))for(const familiar of [-2,-1,0,1,2])for(const visit of [0,1]){

@@ -160,7 +160,7 @@ import { initFeed } from './feed.js';
 import { initSubway } from './subway.js';
 import { initHome } from './home.js';
 import { initRooms } from './rooms.js';
-import {createTouches,porchSpot,vaultAt,hasProof,windowSeat} from './eclipse/touches.js';
+import {createTouches,porchSpot,vaultAt,hasProof,windowSeat,tributeAt,tributeReady,hasTribute,tributes} from './eclipse/touches.js';
 import { initRescue } from './rescue.js';
 import { initStreet } from './street.js';
 import { initChests } from './chests.js';
@@ -4286,7 +4286,7 @@ function approachingRoom(){
   return a?.room?.o?ROOM.peek(a.room):null;
 }
 // Physical Eclipse actions: the printer's drawer, the loft seat, a porch wall and a low fence.
-const touches=createTouches({P,T,sfx,save:()=>save(),
+const touches=createTouches({P,T,sfx,burialBeat:GRAVES_AT,save:()=>save(),
   dust:()=>burst(P.x,P.y,'#cbbd93',12,34,.4),
   blocked:(x,z)=>blocked(x*T,z*T,4),occupied:touchOccupied});
 function touchOccupied(x,z){
@@ -4306,10 +4306,16 @@ function touchOffer(){
   const x=P.x/T,z=P.y/T,meadow=!f.done&&x>430&&x<451&&z>245&&z<258;
   const inn=world.sites?.find(o=>o.type==='relay'&&o.id===4);
   const porch=inn&&Math.abs(x-inn.x/T-2.05)<.85&&Math.abs(z-inn.y/T-1.95)<.85;
-  if(!meadow&&!porch)return null;
+  const grave=tributeAt(f,x,z,GRAVES_AT);
+  if(!meadow&&!porch&&!grave)return null;
   if(!touchReady()||!(porch?lodgingFree():roadsideHands())||HUNT?.onRoad()||rivals.fighting||
     fieldEventActive(P.stats.lostForest)||enemies.some(e=>!e.dead&&e.kind!=='hare'&&Math.hypot(e.x-P.x,e.y-P.y)<6*T))return null;
   const clear=p=>!blocked(p.x*T,p.z*T,4)&&!touchOccupied(p.x,p.z);
+  if(grave){
+    const {stand,sub}=tributes[grave];
+    // Loot underfoot and story prompts keep the button.
+    return clear(stand)&&!groundAction()?{k:hasTribute(f,grave)?'Kneel':'Leave flowers',sub,touch:'tribute',key:grave}:null;
+  }
   if(porch){
     const spot=porchSpot(inn.x/T,inn.y/T);
     return Math.hypot(x-spot.x,z-spot.z)<.85&&clear(spot)?{k:'Lean',sub:'Porch wall',touch:'lean',spot}:null;
@@ -4322,9 +4328,9 @@ function useTouch(a){
   else if(a.touch==='read')touches.read();
   else if(a.touch!=='wait'){
     const offer=touchOffer();
-    if(offer?.touch!==a.touch)return;
+    if(offer?.touch!==a.touch||offer.key!==a.key)return;
     if(P.stance)setStance('');
-    P.sit=null;touches[a.touch](offer.spot);
+    P.sit=null;touches[a.touch](offer.key||offer.spot);
   }
   useMoreT=0;renderUsePrompt();
 }
@@ -10167,6 +10173,7 @@ function update(dt) {
     if(staged)P.dashT=P.sprintK=P.buf=P.dashBuf=0;
     const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
+    const pushX=ix,pushY=iy; // resting actions read the stick, not the eased step they keep at zero
     const grief = childActive() && !!childBeat()?.graves; if (grief) { ix *= .62; iy *= .62; P.dashT = 0; P.dashBuf = 0; } /* nobody runs to a burial */
     P.moving = mag > 0.02 || P.dashT > 0; // the stick is already dead-zoned and curved, so any input at all is a step
     const boxing=P.wep==='fist'&&!P.riding&&P.comboT>0&&!rivals.fighting;
@@ -10235,7 +10242,7 @@ function update(dt) {
       }
     }
     const sx0 = P.x, sy0 = P.y;
-    if (!touches?.tick(dt,ix,iy,!!ROOM.inside) && !doorStride(dt, ix, iy)) {
+    if (!touches?.tick(dt,pushX,pushY,!!ROOM.inside) && !doorStride(dt, ix, iy)) {
       if (P.dashT > 0) move(P, ix * sp * dt, iy * sp * dt);
       else walk(ix * sp * dt, iy * sp * dt, dt);
     }
@@ -11045,12 +11052,15 @@ function drawPeople(){
   if(house?.departure&&house.text&&earlyTrail(P.stats.lostForest))return;
   const tale=inTale();
   const W=ui.width,H=ui.height,D=DPR;
+  // The passing subtitle already identifies the speaker. Leave room for it
+  // on compact displays, and restore the label when the caption goes away.
+  const speaking=tale&&subtitles.passer?.isConnected&&subtitles.passer.speakerName;
   nearby.sort((a,b)=>a.range-b.range);
   ux.save();
   ux.strokeStyle='#120e13';ux.lineWidth=3*D;
   for(const c of nearby){
     const e=c.actor;
-    if(e.sayT>0||!r3.projectHead(c))continue;
+    if(e.sayT>0||speaking&&e.npc&&e.name===speaking||!r3.projectHead(c))continue;
     const peer=e.id!=null&&net.peers.get(e.id)===e;
     if(!e.name&&!e.who&&CV&&e.cross!==undefined){
       const index=r3.walkers().indexOf(e);
@@ -14069,6 +14079,15 @@ function collectPins() {
   // Only chart discoveries after the player has interacted. Pin the walkable
   // side of each light, so the route never ends inside the mesh.
   const forest=P.stats.lostForest;
+  // One shared destination after the first visit, so the markers never
+  // overlap or give away a loss before the player has seen it.
+  if(trail&&FLOOR===1&&forest?.tributes){
+    const key=hasTribute(forest,'parents')?'parents':hasTribute(forest,'elias')?'elias':null;
+    if(key&&tributeReady(forest,key,GRAVES_AT)){
+      const {x,z}=tributes[key].stand;
+      out.push(['goal',x,z,'East road memorial',2,'#e7c59b']);
+    }
+  }
   if(FLOOR===1&&forest?.away&&woodWorld(forest)&&inClearing(forest)){
     if(hollowState(forest).found)out.push(['goal',hollow.x,hollow.z+.75,'The Listening Rock',3,'#f3c686']);
     for(const site of outposts)if(lampLit(forest,site.id))
@@ -18285,10 +18304,11 @@ const G3 = {
     // Clear a passing remark after fast travel or a change of room.
     const caption=subtitles.lastElementChild;
     if(caption?.classList.contains('passer')){
-      caption.originX=P.x;caption.originY=P.y;
+      caption.originX=P.x;caption.originY=P.y;caption.speakerName=name;
       subtitles.passer=caption;
     }
-    return true;
+    // A warning or a remembered event can displace the suggested remark.
+    return greeting;
   },
   homeCall(age){
     if(paused||cine||talkNpc||$('#subs').childElementCount||document.getElementById('siteBanner'))return false;
@@ -18327,6 +18347,7 @@ const G3 = {
   get sleep(){return sleeping&&!sleeping.reduced?sleeping.bed||null:null},
   get restShot(){return sleeping&&!sleeping.reduced&&!sleeping.bed?sleeping:null},
   get studio(){return STUDIO},
+  burialBeat:GRAVES_AT,
   get namedBlade(){return started?wornSword():undefined},
   get purchase(){
     if(purchase&&time>=purchase.until&&purchase.n!==talkNpc)purchase=null;
@@ -18359,6 +18380,12 @@ const G3 = {
   get shoreWalk(){return springWalk?.id==='wreck'},
   get storyCam(){
     const held=touches.act;
+    if(held?.kind==='tribute'&&!this.gentle){
+      // Keep the hands and marker together in profile, clear of the action button.
+      const {stand,mark}=tributes[held.key],family=held.key==='parents';
+      return {id:'tribute-'+held.key,gnd:true,at:{x:(stand.x+mark.x)/2,y:(stand.z+mark.z)/2},
+        yaw:family?1.88:1.28,pitch:.42,dist:2.04,fitAspect:.86,y:.51};
+    }
     if(held?.kind==='vault'&&!this.gentle){
       const {mid,nx,nz}=held.spot;
       return {id:'pasture-rail',at:{x:mid.x,y:mid.z},gnd:true,

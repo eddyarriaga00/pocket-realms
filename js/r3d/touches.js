@@ -3,9 +3,9 @@
 import * as T from 'three';
 import {workshop} from './joinery.js';
 import {loft} from '../eclipse/sunwheel.js';
-import {holdAt,gripFrame,plant} from './pose.js';
+import {holdAt,gripFrame,plant,reach} from './pose.js';
 import {palmLocal} from './grip.js';
-import {press,windowSeat,proofTimes,drawerTimes,porchTop,fenceTop,ease} from '../eclipse/touches.js';
+import {press,windowSeat,proofTimes,drawerTimes,porchTop,fenceTop,ease,tributes,tributeTimes} from '../eclipse/touches.js';
 
 // Built with the room, so the drawer and cushion are shared by every visit.
 export function touchFixtures(L,g,work){
@@ -72,7 +72,7 @@ function proofArt(){
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;
 }
 
-export function makeTouches(scene){
+export function makeTouches(scene,posy){
   const sheet=new T.Mesh(new T.PlaneGeometry(.2,.25),
     new T.MeshBasicMaterial({map:proofArt(),side:T.DoubleSide,color:0xe8dcc4}));
   sheet.name='Printed proof';sheet.visible=false;scene.add(sheet);
@@ -235,8 +235,54 @@ export function makeTouches(scene){
     hand(hero,'L',goal,fingers,palm,ease(u,.1,.28)*(1-ease(u,.6,.76)),.35);
   }
 
+  const bouquets=[];
+  function tribute(act,hero,height,gentle){
+    const r=hero.root,w=gentle?1:act.weight||0,elapsed=act.t-act.walk;
+    if(elapsed<0)return;
+    r.updateWorldMatrix(true,true);
+    const low=Math.min(at(hero,'shinL',a).y,at(hero,'shinR',b).y);
+    r.position.y+=(height(r.position.x,r.position.z)+.056-low)*w;
+    const carrying=!act.placed&&act.out==null,release=tributeTimes.place;
+    // On the first visit ease the hands back after opening the fingers.
+    // A return visit is just a bow. No flowers reappear in the hands.
+    const lay=gentle?+(carrying||!!act.laid):(carrying||act.laid)?
+      w*ease(elapsed,tributeTimes.kneel,release-.25)*(1-ease(elapsed,release+.09,release+.72)):0;
+    turn(hero,'spine001',X,.56*lay);
+    turn(hero,'spine002',X,.26*w+.34*lay);
+    turn(hero,'neck',X,.16*w);
+    r.updateWorldMatrix(true,true);
+    forward(hero);
+    const flowers=tributes[act.key].flowers;
+    // The last few inches are a short fall. The two grave markers each
+    // get their own bunch, staying in the corresponding hand until release.
+    const drop=gentle?0:Math.max(0,Math.min(1,(elapsed-release+.25)/.25));
+    for(let i=0;i<flowers.length;i++){
+      const q=flowers[i],arm=i?'L':'R';
+      if(lay){
+        goal.set(q.x,height(q.x,q.z)+.06,q.z);
+        pole.set(0,-.2,0).addScaledVector(side,i?1:-1);
+        reach(hero,arm,goal,lay,pole);
+        hero.bones['DEF-upper_arm'+arm].updateWorldMatrix(true,true);
+      }
+      if(carrying&&posy&&!gentle){
+        let bunch=bouquets[i];
+        if(!bunch){bunch=bouquets[i]=posy();scene.add(bunch)}
+        bunch.visible=true;
+        at(hero,'hand'+arm,bunch.position);
+        bunch.rotation.y=r.rotation.y*(1-lay);
+        if(drop){
+          const p=bunch.position;
+          p.x+=(q.x-p.x)*drop;
+          p.z+=(q.z-p.z)*drop;
+          p.y+=(goal.y-.02-p.y)*drop*drop;
+        }
+      }
+    }
+  }
+
   return (act,{hero,clerk,room,floor,height,gentle})=>{
     if(!act||act.kind!=='proof')sheet.visible=false;
+    for(const bunch of bouquets)bunch.visible=false;
     if(room){
       const {drawer,cushion}=room.userData;
       if(drawer&&act?.kind!=='proof')drawer.position.z=0;
@@ -245,6 +291,7 @@ export function makeTouches(scene){
     if(!act||!hero)return;
     if(act.kind==='proof'&&room)proof(act,hero,clerk,room,floor);
     else if(act.kind==='seat'&&room)seat(act,hero,room,floor,gentle);
+    else if(act.kind==='tribute')tribute(act,hero,height,gentle);
     else if(act.kind==='lean')lean(act,hero,height);
     else if(act.kind==='vault')vault(act,hero,height);
   };

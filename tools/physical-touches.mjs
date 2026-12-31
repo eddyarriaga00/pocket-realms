@@ -5,7 +5,7 @@ import {checkpoint,restoreProgress} from '../js/checkpoint.js';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {meadowSolid} from '../js/eclipse/meadow-layout.js';
-import {createTouches,porchSpot,vaultAt,clerkAt,proofTimes,press,windowSeat,hasProof} from '../js/eclipse/touches.js';
+import {createTouches,porchSpot,vaultAt,clerkAt,proofTimes,press,windowSeat,hasProof,tributeAt,tributes,hasTribute} from '../js/eclipse/touches.js';
 
 const noop=()=>{},T=16;
 const P={stats:{lostForest:{campaign:true,edition:1,age:12,step:0,away:true}},inv:{coin:20},x:0,y:0};
@@ -178,9 +178,10 @@ for(const [at,land] of [[.45,spot.from],[1.17,spot.to]]){
 
 // The game's own offer: who gets which action, and nothing costly far away.
 const src=readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
-const from=src.indexOf('function touchOffer(){'),to=src.indexOf('function useTouch(',from);
+const from=src.indexOf('function touchOffer(){'),to=src.indexOf('function roomTouch(',from);
 let gates=0;
-const game={P:{stats:{},x:0,y:0},T,FLOOR:1,Math,porchSpot,vaultAt,enemies:[],HUNT:null,rivals:{},
+let loot=false;
+const game={P:{stats:{},x:0,y:0},T,FLOOR:1,GRAVES_AT:20,Math,porchSpot,vaultAt,tributeAt,tributes,hasTribute,groundAction:()=>loot,enemies:[],HUNT:null,rivals:{},
   world:{sites:[{type:'relay',id:4,x:50.5*T,y:60.5*T}]},roadsideHands:()=>(gates++,true),
   lodgingFree:()=>true,touchReady:()=>true,fieldEventActive:()=>false,blocked:()=>false,touchOccupied:()=>false};
 vm.createContext(game);vm.runInContext(src.slice(from,to),game);
@@ -196,6 +197,20 @@ for(const mode of ['standard','hardcore'])for(const away of [false,true]){
 assert.equal(offered({campaign:true,done:true},door.x,door.z),'Lean','the lodge still stands');
 assert.equal(offered({campaign:true,done:true},...rail),undefined,'no rails left to climb');
 assert.equal(offered({},door.x,door.z),undefined,'Classic');
+const fallen={campaign:true,step:3},{x:gx,z:gz}=tributes.parents.stand;
+assert.equal(offered(fallen,gx,gz),'Leave flowers');
+assert.equal(offered({...fallen,tributes:{parents:1}},gx,gz),'Kneel');
+const oldOffer=vm.runInContext('touchOffer()',game);
+const placed=[];
+Object.assign(game,{touches:{tribute:key=>placed.push(key)},useMoreT:0,renderUsePrompt(){}});
+offered(fallen,tributes.elias.stand.x,tributes.elias.stand.z);
+game.oldOffer=oldOffer;
+vm.runInContext('useTouch(oldOffer)',game);
+assert.deepEqual(placed,[],'a late tap cannot leave flowers at the next marker');
+vm.runInContext('useTouch(touchOffer())',game);
+assert.deepEqual(placed,['elias']);
+loot=true;assert.equal(offered(fallen,gx,gz),undefined,'loot underfoot keeps the button');loot=false;
+assert.equal(offered({},gx,gz),undefined,'Classic has no markers');
 gates=0;offered({campaign:true},100,100);assert.equal(gates,0);
 
 // The open way round: past the end post there is no vault and no wall.

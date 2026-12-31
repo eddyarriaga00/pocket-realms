@@ -136,3 +136,39 @@ export function neighborLine(id,familiar,turn=0){
   if(!Object.hasOwn(hellos,id))return '';
   return familiar>=0&&turn%2?returning[id]:hellos[id][familiar+2];
 }
+
+// Only the gear visible on the rendered hero counts. Each neighbour remembers
+// what they have commented on for this outing, even after the player walks away.
+export const gearLines={
+  kaji:{
+    reedwhistle:'Reedwhistle. Hear it sing when you swing?',
+    lampwake:'Lampwake. The old riders carried those.',
+    bellows:'Bellows Edge. Let the weight do the work.',
+    bannerwarden:'Bannerwarden. I’d know that guard anywhere.',
+    glassfang:'Glassfang. Mind that edge when you oil it.',
+    stillwater:'Stillwater. All that time underwater, and no rust.',
+    heron:'Heron’s Reach. Give yourself room to swing.',
+    hearthkeeper:'Hearthkeeper. A healer’s blade, that one.',
+    barkVest:'Birchguard, eh? Keep those strips dry.',
+    ironCoat:'River iron. How’s it sitting on your shoulders?',
+    nightMantle:'Shadeweave. Watch how it changes at dusk.',
+  },
+  bram:{
+    barkVest:'Birchguard, is it? I use the same bark on my roof.',
+    ironCoat:'I can hear that iron coat halfway across the bridge.',
+    heron:'Mind the railing with that long blade, will you?',
+    stillwater:'Is that Stillwater? Let me see if there’s a speck of rust.',
+  },
+  pell:{
+    lampwake:'Lampwake? Haven’t seen one since the last rider came through.',
+    nightMantle:'That mantle gets darker every time I look at it.',
+    glassfang:'Glassfang. I’d trade half my stock for that.',
+  },
+};
+export function gearRemark(id,familiar,mind,hero){
+  if(familiar<0||!hero||!Object.hasOwn(gearLines,id))return;
+  const lines=gearLines[id];
+  for(const item of [hero.shownSword,hero.ch.mesh?.material.userData.wornPiece]){
+    if(item&&Object.hasOwn(lines,item)&&!mind.remarked?.has(item))return {item,line:lines[item]};
+  }
+}

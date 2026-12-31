@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {demeanor,attend,regard,passingGlance,spoke,faceToward,familiarity,neighborLine} from '../js/eclipse/demeanor.js';
+import {demeanor,attend,regard,passingGlance,spoke,faceToward,familiarity,neighborLine,gearRemark,gearLines} from '../js/eclipse/demeanor.js';
 import {quietRoad,patrol,greetings,deliveries,deliver} from '../js/eclipse/trail-life.js';
 import {equippedSword} from '../js/eclipse/swords.js';
 import {wornArmour} from '../js/eclipse/armour.js';
@@ -106,7 +106,7 @@ function slice(from,to){
   assert.ok(a>=0&&b>a,from);
   return world.slice(a,b);
 }
-const manners={quietRoad,demeanor,attend,regard,deliveries,spoke,faceToward,familiarity,neighborLine};
+const manners={quietRoad,demeanor,attend,regard,deliveries,spoke,faceToward,familiarity,neighborLine,gearRemark};
 function build(env,body){
   if(env.regard){
     const glance=slice('  function noticeGear(mind,known)','\n  }')+'\n  }';
@@ -170,14 +170,15 @@ function camp({classic=false,...npc}={}){
   const drawn={},lines=[],voice={speaker:null,level:0};
   const n={id:'bram',name:'Old Bram',x:0,y:0,face:'down',...npc};
   const speakers=[];
-  const G={time:0,clock:{day:1},npcs:[n],bots:[],greetTraveler:(who,line)=>{speakers.push(who);lines.push(line);return true}};
+  const G={time:0,clock:{day:1},npcs:[n],bots:[],greetTraveler:(who,line)=>{speakers.push(who);lines.push(line);return line}};
   const P={x:24,y:0,moving:false,stats:{}};
-  const loop=build({...manners,G,P,coins:null,saleLook:null,coinCount(){},gy:()=>0,t:0,dt:DT,TS:16,DIRS:{down:0},h2:()=>.5,classicWorld:classic,voiceFrame:voice,
+  const chars=new Map();
+  const loop=build({...manners,G,P,chars,coins:null,saleLook:null,coinCount(){},gy:()=>0,t:0,dt:DT,TS:16,DIRS:{down:0},h2:()=>.5,classicWorld:classic,voiceFrame:voice,
     minds,heroBusy:()=>!!(G.cine||G.talkNpc),swing(){},residentLook:()=>({}),
     person:(a,look,x,y,yaw,dt,st)=>{Object.assign(drawn,st);return null}},
     'return ()=>{'+slice('    // in the city the other players','    let shades=0;')+'}');
   build({api,G,minds,passers,attend,demeanor},slice('  api.spokeToTraveler=','  const heroBusy='));
-  return {G,P,n,drawn,lines,speakers,voice,api,redraw:loop,step(seconds){for(let i=0;i<seconds*30;i++){G.time+=DT;loop()}}};
+  return {G,P,chars,n,drawn,lines,speakers,voice,api,redraw:loop,step(seconds){for(let i=0;i<seconds*30;i++){G.time+=DT;loop()}}};
 }
 {
   const c=camp();
@@ -433,3 +434,41 @@ function cut(from,to){
   assert.deepEqual([load.at,load.held],['start',0]);
 }
 console.log('Passing, lingering, leaving, cooldowns, scenes, Reduce Motion and old saves passed');
+
+{
+  const {SWORDS}=await import('../js/eclipse/swords.js');
+  const {ARMOUR}=await import('../js/eclipse/armour.js');
+  const hero={ch:{mesh:{material:{userData:{}}}}};
+  for(const {id} of [...SWORDS,...ARMOUR])assert.ok(gearLines.kaji[id],id);
+  for(const [npc,lines] of Object.entries(gearLines))for(const [item,line] of Object.entries(lines)){
+    const sword=SWORDS.some(x=>x.id===item);
+    assert.ok(sword||ARMOUR.some(x=>x.id===item),item);
+    hero.shownSword=sword?item:null;
+    hero.ch.mesh.material.userData.wornPiece=sword?null:item;
+    assert.equal(gearRemark(npc,0,{},hero).line,line);
+    assert.equal(gearRemark(npc,-1,{},hero),undefined);
+    assert.equal(gearRemark(npc,2,{remarked:new Set([item])},hero),undefined);
+  }
+  const c=camp({id:'kaji',name:'Kaji'});
+  c.P.stats.lostForest={campaign:true};
+  c.chars.set(c.P,hero);
+  hero.shownSword='heron';
+  hero.ch.mesh.material.userData.wornPiece='ironCoat';
+  const accept=c.G.greetTraveler;
+  c.G.greetTraveler=()=>false;
+  c.step(2);c.G.greetTraveler=accept;c.step(6);
+  assert.deepEqual(c.lines,[gearLines.kaji.heron],'a blocked subtitle did not spend the line');
+  const revisit=()=>{c.P.x=140;c.step(121);c.P.x=24;c.step(3)};
+  revisit();
+  assert.equal(c.lines[1],gearLines.kaji.ironCoat);
+  revisit();
+  assert.equal(c.lines[2],neighborLine('kaji',0,2));
+  assert.equal(c.lines.length,3);
+  // The villager finished speaking but it was news about the road.
+  hero.shownSword='stillwater';
+  c.G.greetTraveler=()=>accept('Kaji','Road closed.');
+  revisit();
+  c.G.greetTraveler=accept;
+  revisit();
+  assert.deepEqual(c.lines.slice(3),['Road closed.',gearLines.kaji.stillwater]);
+}

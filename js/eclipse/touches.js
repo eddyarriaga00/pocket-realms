@@ -19,6 +19,34 @@ export const hasProof=P=>P.stats.rooms?.proof===1;
 // The back wall of Sunwheel's porch, clear of the futons and hanging lamp.
 export const porchSpot=(cx,cz)=>({x:cx+2.05,z:cz+1.95,rest:cz+porchWall+.21,wall:cz+porchWall,cx,cz});
 
+// The east road markers. Only the confirmed dead: your parents, buried in
+// chapter two, and Elias, lost sealing the breach. Matches what world3d draws.
+export const tributeTimes={kneel:.5,place:1.1,leave:2.9};
+export const tributes={
+  parents:{sub:'Your parents',mark:{x:450.66,z:292.93},stand:{x:450.66,z:292.36},
+    flowers:[{x:450.33,z:292.68},{x:450.95,z:292.88}]},
+  elias:{sub:'For Elias',mark:{x:451.65,z:293.67},stand:{x:451.87,z:294.22},
+    flowers:[{x:451.74,z:293.9}]}
+};
+export function tributeReady(f,key,burialBeat=Infinity){
+  if(!f?.campaign)return false;
+  // The player can revisit the graves as a child after the burial.
+  // An interrupted flashback must never reveal a later loss.
+  if(f.child&&!f.child.done)return key==='parents'&&burialBeat>=0&&f.child.beat>burialBeat;
+  if(!f.child&&!(f.step>=3||f.done))return false;
+  return key==='parents'||key==='elias'&&!!(f.step>=3||f.done);
+}
+export const hasTribute=(f,key)=>f?.tributes?.[key]===1;
+export function tributeAt(f,x,z,burialBeat){
+  if(x<449||x>453||z<291||z>296)return null;
+  let best=null,near=1;
+  for(const [key,site] of Object.entries(tributes)){
+    const d=Math.hypot(x-(site.mark.x+site.stand.x)/2,z-(site.mark.z+site.stand.z)/2);
+    if(d<near&&tributeReady(f,key,burialBeat)){near=d;best=key}
+  }
+  return best;
+}
+
 // The nearest rail section, with a standing mark and a landing either side.
 export function vaultAt(x,z){
   let best=null,near=.95;
@@ -48,7 +76,7 @@ export function clerkAt(a){
     facing:u===1?{x:press.hero.x-work.x,z:press.hero.z-work.z}:null};
 }
 
-export function createTouches({P,T,save,sfx,dust,blocked,occupied,now=()=>performance.now()}){
+export function createTouches({P,T,save,sfx,dust,blocked,occupied,burialBeat,now=()=>performance.now()}){
   let a=null,ready=0;
   const free=p=>!blocked(p.x,p.z)&&!occupied(p.x,p.z);
   const put=p=>{P.x=p.x*T;P.y=p.z*T};
@@ -56,11 +84,12 @@ export function createTouches({P,T,save,sfx,dust,blocked,occupied,now=()=>perfor
     if(Math.hypot(x,z)<1e-4)return;
     P.angle=Math.atan2(z,x);P.face=Math.abs(x)>Math.abs(z)?x>0?'right':'left':z>0?'down':'up';
   };
-  function finish(){a=null;ready=now()+350;P.moving=false}
+  // A second marker can be used straight away. Its button already shows.
+  function finish(){ready=now()+(a?.kind==='tribute'?0:350);a=null;P.moving=false}
   function begin(kind,data){
     if(a||now()<ready)return false;
     a={kind,t:0,forest:P.stats.lostForest,armed:false,from:{x:P.x/T,z:P.y/T},...data};
-    if(kind==='seat'||kind==='lean'){
+    if(kind==='seat'||kind==='lean'||kind==='tribute'){
       const dx=a.spot.x-a.from.x,dz=a.spot.z-a.from.z;
       a.walk=Math.min(.52,Math.hypot(dx,dz)/2.6);
     }
@@ -73,8 +102,9 @@ export function createTouches({P,T,save,sfx,dust,blocked,occupied,now=()=>perfor
     if(a.kind==='vault')put(a.u<.5||a.back?a.spot.from:a.stride||a.spot.to);
     finish();
   }
+  const restful=()=>a.kind==='seat'||a.kind==='lean'||a.kind==='tribute';
   function stand(){
-    if(!a||a.kind!=='seat'&&a.kind!=='lean'||a.out!=null)return false;
+    if(!a||!restful()||a.out!=null)return false;
     a.out=a.t;a.upright=a.weight??0;return true;
   }
   function read(){
@@ -91,7 +121,7 @@ export function createTouches({P,T,save,sfx,dust,blocked,occupied,now=()=>perfor
     if(a.kind==='proof')proof();
     else if(a.kind==='vault')vault(dt);
     else{
-      if(pushing&&a.armed)stand();
+      if(pushing&&(a.armed||a.kind==='tribute'))stand();
       if(a.out==null&&a.t<a.walk){
         const dx=a.spot.x-a.from.x,dz=a.spot.z-a.from.z,k=ease(a.t,0,a.walk);
         put({x:a.from.x+dx*k,z:a.from.z+dz*k});P.moving=true;face(dx,dz);
@@ -100,10 +130,26 @@ export function createTouches({P,T,save,sfx,dust,blocked,occupied,now=()=>perfor
       if(a.out==null)put(a.spot);
       if(a.reading!=null)a.reading+=dt;
       a.weight=a.out==null?ease(a.t,a.walk,a.walk+settle):a.upright*(1-ease(a.t,a.out,a.out+rise));
-      face(0,1);
+      if(a.kind==='tribute')remember();else face(0,1);
       if(a.out!=null&&a.t>=a.out+rise){finish();return false}
     }
     return true;
+  }
+  // The flowers are only left once the hand reaches the ground.
+  function remember(){
+    const site=tributes[a.key];
+    face(site.mark.x-site.stand.x,site.mark.z-site.stand.z);
+    if(a.out!=null)return;
+    const at=a.t-a.walk;
+    if(!a.placed&&at>=tributeTimes.place){
+      a.placed=a.laid=true;
+      const f=a.forest;
+      if(!hasTribute(f,a.key)){
+        if(!f.tributes||typeof f.tributes!=='object'||Array.isArray(f.tributes))f.tributes={};
+        f.tributes[a.key]=1;sfx('rustle');save();
+      }
+    }
+    if(at>=tributeTimes.leave)stand();
   }
   function proof(){
     const times=a.give?proofTimes:drawerTimes;
@@ -154,13 +200,18 @@ export function createTouches({P,T,save,sfx,dust,blocked,occupied,now=()=>perfor
     get act(){return a},begin,tick,interrupt,stand,read,
     // An attack or jump ends a restful pose, and waits out the others.
     busyHands(){
-      if(a?.kind==='seat'||a?.kind==='lean'){interrupt();return false}
+      if(a&&restful()){interrupt();return false}
       return !!a;
     },
     lean(spot){return free(spot)&&begin('lean',{spot})},
     vault(spot){
       if(!free(spot.from)||!free(spot.to))return false;
       return begin('vault',{spot,u:0,start:{x:P.x/T,z:P.y/T}});
+    },
+    tribute(key){
+      const spot=tributes[key]?.stand;
+      return !!spot&&tributeReady(P.stats.lostForest,key,burialBeat)&&free(spot)&&
+        begin('tribute',{key,spot,placed:hasTribute(P.stats.lostForest,key)});
     },
     sit(room){
       const spot={x:room.x+windowSeat.stand.x,z:room.z+windowSeat.stand.z};
@@ -174,7 +225,7 @@ export function createTouches({P,T,save,sfx,dust,blocked,occupied,now=()=>perfor
       if(!a)return null;
       if(a.kind==='proof'||a.kind==='vault'||a.out!=null||a.weight!==1)return {k:'Wait',touch:'wait'};
       if(a.kind==='seat'&&a.out==null&&a.reading==null&&hasProof(P))return {k:'Read proof',sub:'Window seat',touch:'read'};
-      return {k:'Stand',sub:a.kind==='seat'?'Window seat':'Porch wall',touch:'stand'};
+      return {k:'Stand',sub:a.kind==='seat'?'Window seat':a.kind==='tribute'?tributes[a.key].sub:'Porch wall',touch:'stand'};
     },
     extras(first){return first.touch==='read'?[{k:'Stand',sub:'Window seat',touch:'stand'}]:[]},
     // Checkpoints keep the near side until the landing is under both boots.
