@@ -50,8 +50,8 @@ export function bankNote(f){
 }
 export function bridgeMemory(f,fallback){
   if(!f.boardBound||f.rescue==='bridge')return fallback;
-  if(f.cutterCrossed)return 'Two muddy boot prints mark your knot. The reed cutter still comes this way.';
-  if(f.boundAge===7)return 'You step on the knot you tied at seven. Five winters, and still no knock.';
+  if(f.cutterCrossed)return 'You tap the plank with your heel. Muddy boot prints cross the spot you fixed. The reed cutter still uses this bridge.';
+  if(f.boundAge===7)return 'You test the plank with your heel. The knot you tied when you were seven still holds it tight.';
   return 'You test the binding with your heel. All you hear is the rustle of reeds.';
 }
 

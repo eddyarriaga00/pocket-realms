@@ -109,6 +109,15 @@ const step=()=>walk(CH,{x:5,y:0},1,{lantern:true,to:[20,0],r:2},.1,(...a)=>said.
 step();assert.deepEqual(said,[]);
 speaking=false;step();step();
 assert.deepEqual(said,[['Elias',HOME,'bark']]);
+// The return trip never asks for a light that is already burning.
+const homeCalls=new Set();
+for(let i=0;i<WAIT.length*2;i++){
+  CH.barkT=0;
+  walk(CH,{x:5,y:0},1,{lantern:true,watcher:[1,1],to:[20,0],r:2},.1,(name,line)=>{
+    homeCalls.add(line);
+  },()=>'wait',()=>{},WAIT,FAR,AHEAD);
+}
+assert.deepEqual(homeCalls,new Set(WAIT.slice(1)));
 // A notice leaves a speaking passer alone; a story line takes its place.
 r=rig();r.chat('Elias',HOME,'passer');await r.run();
 r.chat('','Found a stick.','sys');await r.run();assert(!r.sources[0].stopped);
@@ -233,6 +242,18 @@ for(const mute of [true,false]){
   assert.equal(CH.homeNotes,null);assert.equal(P.stats.looked,2);assert(child.seen['2.1']);
   assert.deepEqual(a.urls,['road-trail-7.mp3','story-1.mp3','path-stone.mp3']);
 }
+// A delayed recording holds the foot still. Losing audio during the
+// downswing finishes the tap in game time without repeating the impact.
+{
+  const heel=new Function('CH','P','dt','DEEDS','sfx',cut('  if(CH.heel){','  if(CH.deed){repairTick'));
+  const clip={time:0},state={heel:{t:0,clip}},events=[];
+  const tick=()=>heel(state,{},.1,{stamp:{seconds:.62}},k=>events.push(k));
+  for(let i=0;i<12;i++)tick();
+  assert.equal(state.heel.t,0);assert.deepEqual(events,[]);
+  clip.time=.35;tick();assert.equal(state.heel.t,.35);
+  clip.time=null;tick();tick();tick();
+  assert.deepEqual(events,['step']);assert.equal(state.heel,null);
+}
 // The age-seven stamp: heel and remark start together, once, after any story recording.
 {
   const walk=CHILD.find(b=>b.mid==='mark'),at=walk.look.findIndex(l=>l[5]==='listen'),L=walk.look[at],T=32;
@@ -248,7 +269,7 @@ for(const mute of [true,false]){
       const CH={voice:a.voice.scope(),look:at},sounds=[];
       const say=(name,line,cls)=>a.chat(name,line,cls);
       const args=[say,()=>{},k=>sounds.push(k),[],heelLine];
-      return {a,child,P,CH,sounds,heard:()=>a.urls.filter(u=>u==='story-3.mp3').length,
+      return {a,child,P,CH,sounds,heard:()=>a.urls.filter(u=>u===(cricket?'bridge-'+cricket.toLowerCase()+'.mp3':'story-3.mp3')).length,
         press:()=>{CH.look=at;tap(CH,walk,child,P,T,...args,()=>{})},
         tick:()=>step(CH,walk,P,T,...args),
         said:()=>a.rows.filter(row=>row.dataset.k==='Narrator|'+text).length};
@@ -256,11 +277,7 @@ for(const mute of [true,false]){
     // Quiet trail: the tap acts at once.
     let r=start();r.press();await r.a.run();
     assert.equal(r.CH.heel.id,'stamp');assert.equal(r.said(),1);assert(r.child.heardStream);
-    if(cricket){
-      // Until these two takes exist, never lose the name or read the wrong line.
-      assert(text.includes(cricket));assert.deepEqual(r.a.urls,[]);
-      continue;
-    }
+    if(cricket)assert(text.includes(cricket));
     assert.equal(r.heard(),1);assert.equal(r.a.sources.length,1);
     await r.a.end();r.tick();r.tick();await r.a.run();assert.equal(r.a.sources.length,1);
     // A story recording holds the whole action. Waiting ticks add nothing.

@@ -88,7 +88,7 @@ export const CHILD=[
       [...plank,'The bridge','You tap the new plank with your heel. The stream swallows the sound. Even the cricket in your jar keeps singing.',null,'listen'],
       [440.5,216.5,'The red banners','Elias mends the red banners every autumn. “A stranger can see them long before they see the cottage.” “I’ve never seen a stranger here.” The right hem keeps slapping the post. There’s a loop just within reach.',null,'banner']],
     pre:[['measure','The red post','Every year on this night, Elias cuts a notch in the red post to mark your height. You count six marks below his knife. Tonight makes seven.']],mid:'mark',
-    lines:[['notches','The seventh mark','“Three of my fingers,” you say. “Only two of yours.” Elias tries it both ways. “Then we’ll use yours.” He ties the white thread around your wrist, leaving room for you to grow.']],
+    lines:[['notches','The seventh mark','Elias ties a white thread around your wrist. You’ve grown three fingers taller since last year. Three of yours. Only two of his.']],
     choices:[['tall','“Am I tall for seven?”'],['why','“Why measure me tonight?”']],key:'mark',
     reply:{tall:['measure','Elias','“Tall enough to reach my best biscuits. Even magic has a limit, but I haven’t found yours yet.” He folds the knife. “Come on. Kasumi’s trough has a leak. She hasn’t had a drink since noon.”'],
       why:['measure','Elias','“You came up this road seven years ago tonight. I never knew the hour you were born, so this is when we celebrate.” He folds the knife. “Let’s get Kasumi a drink. Then we’ll light the lamp.”']}},
@@ -135,7 +135,7 @@ export const CHILD=[
     choices:[['far','“Nobody ever comes this far.”'],['why','“What if the monsters see the light too?”']],key:'lamp',
     reply:{far:['lantern','Elias','“Someone did. Seven years ago tonight. Your mother.”'],
       why:['lantern','Elias','“They do. That’s why I wait till you’re inside. Seven years ago tonight, your mother saw this light. I’d have lit every lamp in the forest for her.”']}},
-  {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',landmark:'the wayside lamp',hint:'Elias holds out the flint and steel. Strike when the ring closes on the wick.',after:'There. Now a stranger can find the cottage. You lit the lamp tonight. If someone knocks, you’ll help me welcome them.'},
+  {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',landmark:'the wayside lamp',hint:'Elias holds out the flint and steel. Strike when the ring meets the rim.',after:'There. Now a stranger can find the cottage. You lit the lamp tonight. If someone knocks, you’ll help me welcome them.'},
   {cue:'lamp',kind:'walk',age:7,hour:.675,elias:[439.4,209.7],eliasTo:[439.7,203.4],lantern:1,watcher:[440.5,217.6],to:DOOR,r:1.7,verb:'Go in',snd:'door',inside:1,title:'Walk home with Elias',landmark:'the cottage door',hint:'Follow his lantern back up the path to the cottage.',
     look:[[440.3,211.6,'Behind you','The lamplight barely reaches the red banners. Someone as tall as Elias stands between them, watching you. Elias puts a hand on your shoulder and turns you toward home. He keeps it there all the way to the door.','far'],[...ROADSIDE.herbs,'The herb bed','Mugwort, shiso and something bitter Elias won’t name. When you had a fever, he stayed up four nights brewing tea. The whole house smelled like this garden.']],
     say:[[2,'Your mother could light that lamp from the far side of a river. I needed flint even then.'],[7,'Do not look behind you. Something has come down to the banners to see the light. Something always does.'],[14,'Soup is on. Wash your hands before you touch the anatomy book. I mean it this time.']],
@@ -321,7 +321,7 @@ export const bannerReply=answer=>answer==='tuck'
   ?'The hem holds. You can hear the water again.'
   :'You step back. A gust lifts the red cloth above the ferns.';
 export const heelLine=cricket=>
-  'You stamp on the plank. The stream swallows the thump. '+cricket+' keeps singing. The water hides your steps.';
+  'You tap the plank with your heel. The stream drowns out the sound. '+cricket+' keeps singing.';
 export function bannerMemory(c,fallback){
   if(c.said?.banner==='tuck')return 'Your fold is still there. At seven you stood on tiptoe to reach it. Now it barely reaches your shoulder.';
   if(c.said?.banner==='loose')return 'The hem brushes your cheek. You left it loose to guide a stranger. Today it guided you home.';

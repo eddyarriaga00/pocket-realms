@@ -33,7 +33,11 @@ for(const wide of [false,true]){
   assert.deepEqual(tug({t:0},true),tug({second:true,t:1},true));
   const mark=(ph,t)=>postShot({mp:{x:0,y:0,fx:0,fy:1},ph,t},!wide,true);
   assert.ok(mark(4,2).dist<mark(5,0).dist);
-  for(const ph of [4,5])assert.deepEqual({...mark(ph,2),elapsed:0},mark(ph,0));
+  for(const ph of [4,5])assert.deepEqual({...mark(ph,6),elapsed:0},mark(ph,0));
+  const active=(ph,t)=>postShot({mp:{x:0,y:0,fx:0,fy:1},ph,t},!wide,false);
+  const end=active(4,5),reply=active(5,0);
+  for(const k of ['dist','yaw','pitch','y'])assert.ok(Math.abs(end[k]-reply[k])<1e-6);
+  assert.deepEqual(end.at,reply.at);
 }
 
 // The impact follows the fall. The last line reads before his eyes close.

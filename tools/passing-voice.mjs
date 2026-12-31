@@ -22,6 +22,12 @@ try{
 }finally{rmSync(dir,{recursive:true,force:true})}
 assert.equal(rows.filter(r=>r.scene==='The hare'&&r.segment==='childhood'&&r.text.includes('=')).length,0);
 assert(rows.some(r=>r.branch==='outdoor notch'&&r.recorded?.endsWith('/meadow-1379.mp3')));
+for(const [branch,n] of [['outdoor lamp',8],['outdoor notch',4]]){
+  const lesson=rows.filter(r=>r.branch===branch);
+  assert.equal(lesson.length,n,branch);
+  for(const line of lesson)assert(line.speaker==='Elias'&&line.recorded,line.text);
+}
+assert(rows.some(r=>r.route==='story-page'&&r.reader==='Narrator'&&r.recorded?.endsWith('/post-thread.mp3')));
 const listed=(speaker,text)=>rows.some(r=>r.speaker===speaker&&r.text===text&&r.routed);
 const need=(speaker,text)=>assert(listed(speaker,text),speaker+' is missing: '+text);
 

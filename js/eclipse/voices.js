@@ -6,7 +6,7 @@ the blunt knife|Know why I keep a knife that won’t cut bread?|You used it to d
 the left boot|I slept with one boot on last night. Go on, laugh.|I heard you stirring. By the time I found the other boot you were snoring again.
 the spare chair|I tried to chop that chair up for kindling once.|I got as far as the first leg. That’s why it rocks.
 the bell in the fog|One night the bell rang under my pillow. I’d left it outside.|I found a wet circle on the sheet. I slept on the step till morning.
-the crooked mark|That first nick in the doorpost is a little high.|You were standing on my toes. I didn’t have the heart to move.
+the crooked mark|See that crooked mark on the red post? The very first one.|You were standing on my toes. I didn’t have the heart to move.
 @Elena|Give me the other end of this sheet. We can talk while we fold.|There’s always another sheet.
 the blue stitches|Two crosses go on every fever sheet.|My first winter I couldn’t read the labels. Nobody had to know.
 the little sock|I keep finding a single sock in the bread crock.|Leo says it’s the only place in winter his feet get warm.

@@ -140,8 +140,20 @@ for(const cricket of ['Pip','Thimble']){
   add({segment:'childhood',chapter:1,scene:'The seventh mark',branch:'cricket named '+cricket,speaker:r[1],text:r[2],route:'story-page',files:CH_FILES});
 }
 
-add({segment:'childhood',chapter:1,scene:'The seventh mark',branch:'outdoor notch',speaker:'Elias',
-  text:'He blows the dust out of the cut. “Seven.”',route:'subtitle',speech:true,files:['js/game.js']});
+// Physical lessons use live HUD speech, outside the page/quest arrays.
+// Keep their short reactions in the same missing-recording audit as the walks.
+for(const [scene,branch,lines] of [
+  ['The seventh mark','outdoor notch',['Heels down. Now look straight ahead.','He blows the dust out of the cut. “Seven.”',
+    'How many fingers fit between those two marks?','Take your time.']],
+  ['The wayside lamp','outdoor lamp',['Hold it steady.','Slow down.','Take your time.','Good.','Again.','You did it.',
+    'Stay where the light reaches.',CHILD.find(b=>b.game==='flint').after]]
+]){
+  for(const text of lines){
+    const files=['js/game.js','js/eclipse/seventh-mark.js','js/eclipse/childhood.js'];
+    if(!files.some(f=>read(f).includes(text)))throw Error('Missing lesson line: '+text);
+    add({...walking,scene,branch,text,files});
+  }
+}
 
 const {jarLine}=await import('../js/eclipse/cricket-jar.js');
 for(const [branch,jar] of [['tap',{}],['injured',{rel:true,injured:true}],['release',{rel:true}]])
@@ -657,7 +669,7 @@ const out={
     'ages 12-18':'Story steps 0-21 include the storm, daybreak and red banners. See chapter rows for cards 4-6.',
     'quest chapters':'Chapters 1-6 (shown as Aetheris lessons in Eclipse). Chapter 7 starts at quest s7 and is excluded.'},
   routed:'Supported path for matching text. Only recorded and heroFiles identify available audio. Inline candidates need manual checks.',
-  otherPaths:['Unlisted incidental dialogue beyond the lantern, post and hush calls','Cup, flint and jar prompts (game sheets)','Trade offers',
+  otherPaths:['Unlisted incidental dialogue beyond the lantern, post and hush calls','Cup and jar prompts (game sheets)','Trade offers',
     'Keeper, road, visit and lodging books','Classic city passer-by remarks',
       'Star Hall and campus resident hints','Chapter 7 onward quests and The Long Dive prologue cutscenes'],
   counts:{segment:count('segment'),kind:count('kind'),route:count('route')},

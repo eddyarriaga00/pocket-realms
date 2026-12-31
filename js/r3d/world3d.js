@@ -4829,7 +4829,9 @@ export async function createR3D(G) {
       fist(keeper,'R',pip?.42:.89,pip?.47:.03);
     }else if(shot.post===4||shot.post===5){
       const tying=shot.post===4;
-      const present=tying?sm(t,0,.66):1-sm(t,0,.83);
+      // Lower the wrist once the knot is secure, even if the player
+      // takes a while to answer. Keep the loop on the resting hand.
+      const present=tying?sm(t,0,.66)*(1-sm(t,2.36,3.28)):0;
       leanOverPost(keeper,tying?.44*sm(t,.12,.79)*(1-sm(t,1.62,2.47)):0);
       at.set(-.103,.632,.35).applyMatrix4(g.matrixWorld);
       reach(child,'L',at,present,pole.set(0,-1,.65));

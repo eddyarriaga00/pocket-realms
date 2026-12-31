@@ -543,7 +543,23 @@ body.marking #subs{bottom:calc(var(--sb,0px) + 27vh)!important;top:auto!importan
 #flintStrike{position:fixed;left:50%;bottom:calc(var(--sb,0px) + 10vh);width:92px;height:92px;margin-left:-46px;z-index:30;border:1px solid #e9e3d8;border-radius:50%;background:rgba(10,9,14,.72);color:#e9e3d8;font:600 13px/1 Cinzel,serif;letter-spacing:.16em;text-transform:uppercase;touch-action:none;user-select:none;-webkit-user-select:none;padding:0}
 #flintStrike[hidden]{display:none}#flintStrike:active{background:#e9e3d8;color:#0c0b10}
 #flintStrike i{position:absolute;inset:-2px;border:2px solid #ff9a6a;border-radius:50%;transform:scale(calc(1 + var(--r,1)*.65));opacity:calc(1 - var(--r,1)*.6);pointer-events:none}
-@media (orientation:landscape) and (max-height:480px){#flintStrike{width:70px;height:70px;margin-left:-35px;bottom:calc(var(--sb,0px) + 12vh);font-size:11px}}
+@media (orientation:landscape) and (max-height:480px){#flintStrike{width:70px;height:70px;margin-left:-35px;bottom:calc(var(--sb,0px) + max(52px,12vh));font-size:11px}}
+#flintStrike.waiting{opacity:.55}#flintStrike.waiting i{visibility:hidden}
+/* The tap hint sits under the ring; captions sit above it. */
+#flintHint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb,0px) + 6px);z-index:30;margin:0;white-space:nowrap;color:#e9e3d8;font:600 12px/1.2 Cinzel,serif;letter-spacing:.04em;text-shadow:0 1px 3px #000;pointer-events:none}
+#flintHint[hidden]{display:none}
+#flintStrike.ready{border-color:#ffe4a6;color:#fff0be;background:#553919e8;box-shadow:0 0 15px #ffb65266}
+#flintStrike.ready i{border-color:#ffe4a6}
+/* Keep the top caption at its natural height. A bottom inset stretches the
+   caption's dark backing across the hands on compact landscape screens. */
+body.r3d.marking:has(#flintStrike) #subs{top:calc(var(--st,0px) + 2vh)!important;bottom:auto!important}
+@media (horizontal-viewport-segments:2){
+  #flintStrike,#flintHint,#markHold{left:calc(env(viewport-segment-left 1 0,50vw) + env(viewport-segment-width 1 0,50vw) / 2)}
+  :root body.r3d.marking:has(#flintStrike,#markStage) #subs{
+    left:calc(env(viewport-segment-width 0 0,50vw) / 2 / var(--uiz,1))!important;
+    max-width:calc((env(viewport-segment-width 0 0,50vw) - 24px) / var(--uiz,1))!important;
+  }
+}
 
 /* the flour board */
 .fm .fm-b .smoke{opacity:0}.fm .fm-b.burnt .st{fill:#221712!important}.fm .fm-b.burnt .hd{animation:fmEmber 2.6s ease-out forwards}.fm .fm-b.burnt .smoke{animation:fmSmoke 2.6s ease-out forwards}

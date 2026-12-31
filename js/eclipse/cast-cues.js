@@ -1,6 +1,14 @@
 // Only exact matches play. The selected hero is identified by portrait, independent
 // of the save name. Breaks give studio time, caption prefix and an optional speaker change.
 export const CAST_CUES = {
+  "post-gap": {"speaker": "Elias", "route": "subtitle", "text": "How many fingers fit between those two marks?"},
+  "post-straight": {"speaker": "Elias", "route": "subtitle", "text": "Heels down. Now look straight ahead."},
+  "lamp-lit": {"speaker": "Elias", "route": "subtitle", "text": "You did it."},
+  "lamp-good": {"speaker": "Elias", "route": "subtitle", "text": "Good."},
+  "lamp-again": {"speaker": "Elias", "route": "subtitle", "text": "Again."},
+  "lamp-slow": {"speaker": "Elias", "route": "subtitle", "text": "Slow down."},
+  "lamp-time": {"speaker": "Elias", "route": "subtitle", "text": "Take your time."},
+  "lamp-steady": {"speaker": "Elias", "route": "subtitle", "text": "Hold it steady."},
   "jar-shibu": {"speaker": "You", "text": "You tap the lid. One chirp. You tap twice. Still just one. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 1, "first": "Narrator", "breaks": [[5.724, "“What shall", "You"]]},
   "jar-shino": {"speaker": "You", "text": "You tap the lid. One chirp. You tap twice. Still just one. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 2, "first": "Narrator", "breaks": [[5.724, "“What shall", "You"]]},
   "jar-vivi": {"speaker": "You", "text": "You tap the lid. One chirp. You tap twice. Still just one. “What shall I call you?”", "route": "story-page", "heading": "One voice left", "avatar": 3, "first": "Narrator", "breaks": [[5.724, "“What shall", "You"]]},
@@ -267,8 +275,8 @@ export const CAST_CUES = {
   "meadow-2088": {"speaker": "Elias", "route": "talk", "text": "I got as far as the first leg. That’s why it rocks."},
   "meadow-2089": {"speaker": "Elias", "route": "talk", "text": "One night the bell rang under my pillow. I’d left it outside."},
   "meadow-2090": {"speaker": "Elias", "route": "talk", "text": "I found a wet circle on the sheet. I slept on the step till morning."},
-  "meadow-2091": {"speaker": "Elias", "route": "talk", "text": "That first nick in the doorpost is a little high."},
-  "meadow-2092": {"speaker": "Elias", "route": "talk", "text": "You were standing on my toes. I didn’t have the heart to move."},
+  "post-memory": {"speaker": "Elias", "route": "talk", "text": "See that crooked mark on the red post? The very first one."},
+  "post-toes": {"speaker": "Elias", "route": "talk", "text": "You were standing on my toes. I didn’t have the heart to move."},
   "meadow-2159": {"speaker": "Leo", "route": "talk", "text": "I took a pear off the sill. Now they’re blaming the mouse. Should I own up?"},
   "meadow-2160": {"speaker": "Leo", "route": "talk", "text": "See, this is why I tell the mouse things first."},
   "meadow-2161": {"speaker": "Leo", "route": "talk", "text": "Didn’t think about the trap, did you? Neither did I."},

@@ -16,7 +16,7 @@ export function holdAtPost(m,sound,say){
     owner=null;m.held=0;
     if(m.ph!==1||!m.k)return;
     btn.textContent='Keep holding';
-    if(!m.slips++)say('Elias','“Take a breath. I’ll keep my thumb right here.”');
+    if(!m.slips++)say('Elias','Take your time.');
   };
   const blur=()=>release(owner);
   const key=e=>{
@@ -58,8 +58,13 @@ export function postShot(m,portrait,calm){
     // The knot is under the choice text in a head-height two-shot. Cut to
     // the wrist as the loop closes, then return to both faces on the reply.
     const close=calm?.56:e;
-    return shot('markTie',.32,.105,.29-.13*close,1.37-.34*close,
-      .29+.12*close,(portrait?.78:.8)-.071*close);
+    // Finish the knot, then ease back for the comparison and the choice.
+    // The last frame meets the first reply without a second push in.
+    const out=calm?0:Math.min(1,Math.max(0,(m.t-2.35)/1.7)),back=out*out*(3-2*out);
+    const frame=(a,b)=>a+(b-a)*back;
+    return shot('markTie',frame(.32,.29),frame(.105,.14),frame(.29-.13*close,.44),
+      frame(1.37-.34*close,portrait?1.82:2.05),frame(.29+.12*close,.16),
+      frame((portrait?.78:.8)-.071*close,portrait?.98:1.02));
   }
   if(m.ph===5)return shot('markReply',.29,.14,.44-.11*e,
     (portrait?1.82:2.05)-.14*e,.16,portrait?.98:1.02);

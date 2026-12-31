@@ -9,7 +9,8 @@ const { webkit } = require('playwright');
       hasTouch: true,
       serviceWorkers: 'block',
     });
-    const err = [];
+    const err = [],voices=[];
+    p.on('request',r=>{if(r.url().includes('/sounds/voice/'))voices.push(r.url().split('/').at(-1))});
     p.on('console', (msg) => {
       if (/shader error/i.test(msg.text())) err.push(msg.text().slice(0, 500));
     });
@@ -125,6 +126,12 @@ const { webkit } = require('playwright');
     await snap('choice');
     await p.waitForFunction(()=>{const m=measurePost();return m.loop&&m.joining<.09});
     await snap('knot');
+    await p.waitForFunction(()=>document.querySelector('#forestScene')?.voiceLine?.time>.25);
+    assert.equal(voices.filter(v=>v==='post-thread.mp3').length,1);
+    for(const key of ['post-straight','meadow-1379','post-gap'])assert(voices.includes(key+'.mp3'),key);
+    await p.waitForFunction(()=>document.querySelector('#forestScene')?.voiceLine?.time>4.4);
+    await snap('compare');
+    assert.ok((await p.evaluate(()=>measurePost())).loop);
     await p.tap(process.env.WIDE?'#forestScene footer button:first-child':'#forestScene footer button:nth-child(2)');
     await p.waitForTimeout(650);
     await snap('answer');

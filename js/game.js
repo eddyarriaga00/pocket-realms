@@ -14900,9 +14900,9 @@ function cineShot(k,who){
 // A hidden tab can keep painting or stop receiving frames altogether.
 // Use the same visible page time for the camera, hand contact and sound.
 function trailSeconds(page){
-  // The close-up and the sword hand share the narrator's clock. Keep
+  // The sword draw and the wrist knot follow the narrator's clock. Keep
   // visible time in step so a muted or interrupted take can finish.
-  if(page.bladeWork==='drawSteel'){
+  if(page.bladeWork==='drawSteel'||(page.scenePart==='seventhMark'&&page.dataset?.shot==='notches')){
     const heard=page.voiceLine?.time;
     if(heard==null)return sceneSeconds(page);
     page.lastFrame=performance.now();
@@ -15301,7 +15301,7 @@ function childEnter(resuming = false, atLandmark = false){
   if(!resumeSteps)delete c.o;
   CH.listen=0;CH.notes=0;CH.hush=0;
   if(!b.eastBank||resuming)CH.hareReply=null;
-  CH.homeNotes=null;CH.waveHome=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
+  CH.homeNotes=null;CH.waveHome=0;CH.roadPause=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
   if(resuming&&b.mid==='mark'&&(part||practice||c.cut7)){
     forestPlace((b.to[0]-.5)*T,b.to[1]*T);
@@ -15360,7 +15360,7 @@ function childEnter(resuming = false, atLandmark = false){
   if(resuming&&b.game==='flint'&&c.lit){
     // Older builds could save the burning lamp before advancing the walk.
     forestPlace(lampExit.x,lampExit.y);
-    chat('Elias',b.after);childNext();return;
+    const reply=flintReply(b.after);childNext();chat('Elias',reply);return;
   }
   if(b.game==='flint'&&Number.isInteger(practice)&&practice>=1&&practice<=3){
     forestPlace(b.to[0]*T,(b.to[1]+.65)*T);
@@ -15616,12 +15616,12 @@ function readHomeNote(b,c,index){
   if(index===0)c.brickTrack=true;
   if(stamp){
     c.heardStream=true;
-    CH.heel={id:'stamp',t:0};
     sfx('brook');
     sfx('cricketFar');
     rings.push({x:L[0]*T,y:L[1]*T,life:1.5,max:1.5,r:30,col:'#a6dcf5'});
   }
-  trailReading(stamp?'Narrator':'You',stamp&&c.said?.cricket?heelLine(c.said.cricket):L[3],'me');
+  const clip=trailReading(stamp?'Narrator':'You',stamp&&c.said?.cricket?heelLine(c.said.cricket):L[3],'me');
+  if(stamp)CH.heel={id:'stamp',t:0,clip};
   P.stats.looked=(P.stats.looked||0)+1;
   save();
 }
@@ -15735,9 +15735,9 @@ function childUse(handsDone){
     }
     sfx(b.snd||'ui');
     if(home)ride(false);
-    if(b.homeTrail&&index===1)CH.heel={id:'stamp',t:0};
     const words=b.homeTrail&&index===1?bridgeMemory(f,p[2]):b.homeTrail&&index===2&&!handsDone?bannerMemory(c,p[2]):p[2];
     const clip=trailReading(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
+    if(b.homeTrail&&index===1)CH.heel={id:'stamp',t:0,clip};
     const fa=b.faceAt?.[index];
     if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}
     c.i=index+1;delete c.o;CH.fled=0;CH.alert=0;
@@ -16284,17 +16284,35 @@ function markStart(done,phase=0){
   P.x=(mp.x+mp.fx*.20)*T;P.y=(mp.y+mp.fy*.20)*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
   const btn=document.createElement('button');btn.id='markHold';btn.type='button';btn.textContent='Hold still';btn.hidden=true;
   const m=CH.mark={ph:0,t:0,k:0,held:0,slips:0,done,a,px:P.x,py:P.y,mp,ex0:CH.el.x,ey0:CH.el.y,ex:mp.x+mp.fx*.26+sx*.36,ey:mp.y+mp.fy*.26+sy*.36,btn};
-  holdAtPost(m,sfx,chat);
+  holdAtPost(m,sfx,(speaker,text)=>{if(!m.clip?.live)m.clip=chat(speaker,text)});
   P.vx=P.vy=P.dashT=P.lungeT=0;
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
   if(phase){
     CH.el.x=m.ex;CH.el.y=m.ey;m.ph=phase;
     if(phase===2)m.k=1;
-    else{btn.hidden=false;chat('Elias','“Chin level. Hold still.”')}
-  }else chat('Elias','“Heels to the wood. Chin level. No standing on your toes this year.”');
+    else btn.hidden=false;
+  }
+  if(phase!==2)m.clip=chat('Elias','Heels down. Now look straight ahead.');
   return true;
 }
 /* The wayside lamp, lit in the world: Elias steps in with his lantern, the child strikes steel on flint until the tinder takes, lifts the lit taper to the glass, and the road has a light. */
+// The lamp question decides how Elias closes the lesson, including after a reload.
+function flintReply(after){
+  const f=P.stats.lostForest;
+  return earlyTrail(f)&&f.child.said?.lamp==='why'?'Stay where the light reaches.':after;
+}
+// Strikes and phase changes wait for Elias: a recording to its end, or muted, long enough to read.
+const flintBusy=m=>!!(m.line||m.clip?.live||m.read>0);
+function flintHint(m){
+  const waiting=flintBusy(m),ready=m.ph===1&&!waiting&&1-(m.rt%1.5)/1.5<.24;
+  if(m.waiting===waiting&&m.ready===ready&&m.shown===m.ph&&m.count===m.hits)return;
+  m.waiting=waiting;m.ready=ready;m.shown=m.ph;m.count=m.hits;
+  const text=m.ph!==1?'':(waiting?'Wait':ready?'Strike now':'Tap when the ring meets the rim')+' · '+m.hits+'/3';
+  m.hint.textContent=text;
+  m.hint.hidden=!text;
+  m.btn.classList.toggle('waiting',waiting);
+  m.btn.classList.toggle('ready',ready);
+}
 function flintStart(after,hits=0){
   const lp=r3&&r3.lampPos&&r3.lampPos();if(!lp||!CH.el)return false;
   // Always approach from the open side of the post, even after a detour or reload.
@@ -16304,21 +16322,26 @@ function flintStart(after,hits=0){
   const hx=lp.x+dx*.6,hy=lp.y+dy*.6,a=Math.atan2(-dy,-dx);
   P.x=hx*T;P.y=hy*T;P.angle=a;P.face=faceAngle(a);P.moving=false;
   const btn=document.createElement('button');btn.id='flintStrike';btn.type='button';btn.innerHTML='<i></i><span>Strike</span>';btn.hidden=true;document.body.appendChild(btn);
-  const m=CH.flint={lamp:lp,ph:hits===3?2:hits?1:0,t:0,hits,n:hits,st:9,ok:0,rt:0,after,a,px:P.x,py:P.y,fx:-dx,fy:-dy,sx,sy,hx,hy,ex0:CH.el.x,ey0:CH.el.y,ex:hx+sx*.62+dx*.12,ey:hy+sy*.62+dy*.12,btn};
-  btn.addEventListener('pointerdown',e=>{e.preventDefault();if(m.ph!==1||m.st<.4)return;const v=1-(m.rt%1.5)/1.5;m.n++;m.st=0;m.ok=v<.24?1:0;m.contact=true;
-    if(m.ok){m.hits++;rememberPractice(P.stats.lostForest.child,m.hits);if(m.hits<3)chat('Elias',['A spark. Again.','It caught the edge. Once more.'][m.hits-1]);else{m.ph=2;m.t=0;btn.hidden=true;sfx('rustle');chat('Elias','Steady. Now lift the flame to the glass.')}}
-    else{chat('Elias',v>.6?'Too early. Wait for the ring.':'Close. A breath later.')}});
+  const hint=document.createElement('p');hint.id='flintHint';hint.hidden=true;document.body.appendChild(hint);
+  const m=CH.flint={hint,line:null,clip:null,read:0,lamp:lp,ph:hits===3?2:hits?1:0,t:0,hits,n:hits,st:9,ok:0,rt:0,after,a,px:P.x,py:P.y,fx:-dx,fy:-dy,sx,sy,hx,hy,ex0:CH.el.x,ey0:CH.el.y,ex:hx+sx*.62+dx*.12,ey:hy+sy*.62+dy*.12,btn};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();if(paused||m.ph!==1||m.st<.53||flintBusy(m))return;const v=1-(m.rt%1.5)/1.5;m.n++;m.st=0;m.ok=v<.24?1:0;m.contact=true;
+    if(m.ok){m.hits++;rememberPractice(P.stats.lostForest.child,m.hits);if(m.hits<3)m.line=['Good.','Again.'][m.hits-1];else{m.ph=2;m.t=0;btn.hidden=true;sfx('rustle')}}
+    else m.line=v>.6?'Slow down.':'Take your time.';
+    flintHint(m)});
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
   if(hits){
     CH.el.x=m.ex;CH.el.y=m.ey;btn.hidden=hits===3;
-    chat('Elias',hits===3?'Lift it to the glass.':hits===2?'One more spark.':'Two more strikes. Watch the ring.');
-  }else chat('Elias','Hold the steel low. Strike down across the flint when the ring closes.');
+    m.line=hits===3?null:'Hold it steady.';
+  }else m.line='Hold it steady.';
+  flintHint(m);
   return true;
 }
 function flintTick(dt){
   const m=CH.flint,c=P.stats.lostForest.child;m.t+=dt;m.st+=dt;
   if(m.contact&&m.st>=.12){m.contact=false;buzz(m.ok?18:6);sfx(m.ok?'equip':'deny')}
   P.x=m.px;P.y=m.py;P.moving=false;
+  m.read=Math.max(0,m.read-dt);
+  if(m.line&&!m.contact&&(m.ph!==0||m.t>=1.05)&&!sceneVoice()?.busy?.()){m.clip=chat('Elias',m.line);m.read=lineSeconds(m.line);m.line=null}
   if(m.ph===3&&m.t>2.94){
     // Once the taper is down, take one step away from the solid post.
     const t=Math.min(1,(m.t-2.94)/.82),u=t*t*(3-2*t);
@@ -16328,12 +16351,12 @@ function flintTick(dt){
   const turn=m.ph===3&&earlyTrail(P.stats.lostForest)?Math.min(1,Math.max(0,(m.t-.7)/.7)):0;
   P.angle=m.a+1.76*turn*turn*(3-2*turn);P.face=faceAngle(P.angle);
   if(m.ph===0){const u=Math.min(1,m.t/2),e=u*u*(3-2*u);CH.el.x=m.ex0+(m.ex-m.ex0)*e;CH.el.y=m.ey0+(m.ey-m.ey0)*e;if(m.t>=2.4){m.ph=1;m.t=0;m.btn.hidden=false}}
-  else if(m.ph===1){m.rt+=dt*(1+m.hits*.22);m.btn.style.setProperty('--r',(1-(m.rt%1.5)/1.5).toFixed(3))}
-  else if(m.ph===2){if(m.t>=1.7&&!c.lit){c.lit=true;save(true);sfx('bell');buzz(30)}if(m.t>=3.2){m.ph=3;m.t=0;
-    if(m.after)chat('Elias',earlyTrail(P.stats.lostForest)?(c.said?.lamp==='why'?
-      'I’ll watch the trees. You watch the road. If someone comes, we’ll welcome them together.':
-      'From the bend, they’ll see our light. And tonight, you’re the one who lit it.'):m.after)}}
-  else if(m.t>=4.4){m.btn.remove();CH.flint=null;document.body.classList.remove('catching','marking');if(!m.after)siteBanner('Lamp Lit','Every road must carry a stranger home','lit');paused=overlayOpen();resetTiming();releaseControls();sfx('quest');childNext()}
+  // Each try starts from a wide ring once Elias has finished.
+  else if(m.ph===1){m.rt=flintBusy(m)?0:m.rt+dt*(1+m.hits*.22);m.btn.style.setProperty('--r',(1-(m.rt%1.5)/1.5).toFixed(3))}
+  else if(m.ph===2){if(m.t>=1.7&&!c.lit){c.lit=true;save(true);sfx('bell');buzz(30);m.line='You did it.'}if(m.t>=3.2&&!flintBusy(m)){m.ph=3;m.t=0;
+    if(m.after)m.line=flintReply(m.after)}}
+  else if(m.t>=4.4&&!flintBusy(m)){m.btn.remove();m.hint.remove();CH.flint=null;document.body.classList.remove('catching','marking');if(!m.after)siteBanner('Lamp Lit','Every road must carry a stranger home','lit');paused=overlayOpen();resetTiming();releaseControls();sfx('quest');childNext();return}
+  flintHint(m);
 }
 function markTick(dt){
   const m=CH.mark,c=P.stats.lostForest.child;m.t+=dt;
@@ -16351,9 +16374,9 @@ function markTick(dt){
     if(!m.held)return;
     m.k=Math.min(1,m.k+dt/2.1);
     m.btn.style.setProperty('--still',m.k);
-    if(m.k>=1){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;save(true);sfx('chop');buzz(18);chat('Elias','He blows the dust out of the cut. “Seven.”')}}
-  else if(m.ph===2){if(m.t>=2.3){m.ph=3;m.t=0;sfx('cord');chat('Elias','“Put your fingers here. One, two… three. In one year.”')}}
-  else if(m.t>=2.6){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
+    if(m.k>=1&&!m.clip?.live){m.k=1;m.ph=2;m.t=0;m.btn.hidden=true;c.cut7=1;save(true);sfx('chop');buzz(18);m.clip=chat('Elias','He blows the dust out of the cut. “Seven.”')}}
+  else if(m.ph===2){if(m.t>=2.3&&!m.clip?.live){m.ph=3;m.t=0;sfx('cord');m.clip=chat('Elias','How many fingers fit between those two marks?')}}
+  else if(m.t>=2.6&&!m.clip?.live){const done=m.done;m.off();CH.mark=null;document.body.classList.remove('catching','marking');save();done()}
 }
 function lastKnock(c){
   if(earlyTrail(P.stats.lostForest)){keepCarry(c,CH.threw);endCarry(c)}
@@ -16417,7 +16440,8 @@ function childTick(dt){
   if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
   if(CH.heel){
-    const last=CH.heel.t,now=last+dt;
+    // Wait for the reading to start on a cold cache. Silent play uses game time.
+    const last=CH.heel.t,now=Math.max(last,CH.heel.clip?.time??last+dt);
     if(P.moving||P.jT>0||P.atkT>0||now>=DEEDS.stamp.seconds)CH.heel=null;
     else{
       CH.heel.t=now;
@@ -16580,11 +16604,13 @@ function childTick(dt){
   }
   if(b.say){
     CH.t+=dt;
+    // Give the last words room to land, especially on a loaded, already-lit lamp.
+    if(b.lantern)CH.roadPause=CH.voice?.speaking?.() ? .55 : Math.max(0,CH.roadPause-dt);
     // Elias only warns us while the figure is still at the banners.
     if(b.watcher&&!CH.watch&&CH.sayI===1)CH.sayI++;
     const n=b.say[CH.sayI];
     // The next timed line waits while the last one is still being said.
-    if(n&&CH.t>=n[0]&&!CH.voice?.busy?.()){
+    if(n&&CH.t>=n[0]&&!CH.roadPause&&!CH.voice?.busy?.()){
       if(b.mid==='mark'){
         const c=P.stats.lostForest.child;
         const line=postCall(c,P.x/T,P.y/T,n[1]);
@@ -16606,8 +16632,15 @@ function childTick(dt){
     catchingUp=pace==='catch';
     CH.barkT=(CH.barkT||0)-dt;
     const ahead=left>1.5&&Math.hypot(CH.elTo.x-P.x/T,CH.elTo.y-P.y/T)<left-2.4;
-    if(CH.barkT<=0&&!CH.voice?.speaking?.()&&pace!=='there'&&Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>=b.r){
-      if(CH.wait){const L=gap>11?LANTERN_FAR:LANTERN_WAIT;chat('Elias',L[(CH.barkI=(CH.barkI||0)+1)%L.length],'bark');CH.barkT=gap>11?8:11}
+    if(CH.barkT<=0&&!CH.roadPause&&!CH.voice?.speaking?.()&&pace!=='there'&&Math.hypot(P.x/T-b.to[0],P.y/T-b.to[1])>=b.r){
+      if(CH.wait){
+        const lines=gap>11?LANTERN_FAR:LANTERN_WAIT;
+        // The first waiting line is about lighting the lamp. It is already lit on the way home.
+        const first=b.watcher&&lines===LANTERN_WAIT?1:0;
+        CH.barkI=(CH.barkI||0)+1;
+        chat('Elias',lines[first+CH.barkI%(lines.length-first)],'bark');
+        CH.barkT=gap>11?8:11;
+      }
       else if(ahead){chat('Elias',LANTERN_AHEAD[(CH.barkI=(CH.barkI||0)+1)%LANTERN_AHEAD.length],'bark');CH.barkT=14}
     }
     const dark=elHold?Math.max(0,Math.min(1,(gap-4)/7)):0;

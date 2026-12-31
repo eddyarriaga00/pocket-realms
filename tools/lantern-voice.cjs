@@ -31,6 +31,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/roots-'+width+'.jpg'});
         assert.equal(requests.filter(f=>f==='road-roots.mp3').length,1);
         assert(requests.includes('road-trail-47.mp3'));
+        // Wait for the next remark. The outbound version tells the child
+        // the lamp needs lighting, but the return trip starts with it lit.
+        await p.waitForFunction(()=>Array.from(document.querySelectorAll('#subs .line')).some(row=>
+          row.clip?.live&&row.clip.time>.1&&row.querySelector('span').textContent==='Stay where the light reaches.'),null,{timeout:50000});
+        assert(requests.includes('road-stay.mp3'));
+        assert(!requests.includes('road-wait.mp3'));
         assert.deepEqual(errors,[]);
         console.log(width,requests);
       }catch(e){

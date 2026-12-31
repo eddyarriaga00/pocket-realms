@@ -1,12 +1,15 @@
 // Exact, authored readings. A changed sentence waits for a new take.
 export const NARRATOR_CUES = {
+  "post-thread": {"route": "story-page", "text": "Elias ties a white thread around your wrist. You’ve grown three fingers taller since last year. Three of yours. Only two of his."},
+  "bridge-thimble": {"route": "subtitle", "text": "You tap the plank with your heel. The stream drowns out the sound. Thimble keeps singing."},
+  "bridge-pip": {"route": "subtitle", "text": "You tap the plank with your heel. The stream drowns out the sound. Pip keeps singing."},
   "path-stem": {"route": "subtitle", "text": "She’s missing a back leg. You tip the jar against a stem so she can climb out."},
   "path-leap": {"route": "subtitle", "text": "He leaps into the tall grass. The gold cricket chirps back from the jar."},
   "path-sleeve": {"route": "subtitle", "text": "You brush the moss away with your sleeve. This year you can read the number standing up."},
   "path-red": {"route": "subtitle", "text": "The new plank knocks under your heel. Through the trees, you spot a flash of red."},
   "path-loop": {"route": "subtitle", "text": "One banner has come loose. You tuck the end through the loop, just as Elias showed you."},
-  "path-cutter": {"route": "subtitle", "text": "Two muddy boot prints mark your knot. The reed cutter still comes this way."},
-  "path-winter": {"route": "subtitle", "text": "You step on the knot you tied at seven. Five winters, and still no knock."},
+  "path-bridge-crossing": {"route": "subtitle", "text": "You tap the plank with your heel. Muddy boot prints cross the spot you fixed. The reed cutter still uses this bridge."},
+  "path-bridge-twine": {"route": "subtitle", "text": "You test the plank with your heel. The knot you tied when you were seven still holds it tight."},
   "path-reeds": {"route": "subtitle", "text": "You test the binding with your heel. All you hear is the rustle of reeds."},
   "path-fold": {"route": "subtitle", "text": "Your fold is still there. At seven you stood on tiptoe to reach it. Now it barely reaches your shoulder."},
   "path-guide": {"route": "subtitle", "text": "The hem brushes your cheek. You left it loose to guide a stranger. Today it guided you home."},
