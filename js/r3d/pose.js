@@ -141,9 +141,12 @@ function restoreShoe(thigh,shin,foot){
   foot.quaternion.copy(_q.invert().multiply(shoe)).normalize();
 }
 export function stepOnto(ch,side,target,pole,rise){
+  plantFlat(ch,side,target,pole,T.MathUtils.smoothstep(rise,0,.027*ch.root.scale.y));
+}
+// Move an ankle without rolling its boot, blended over the current pose.
+export function plantFlat(ch,side,target,pole,w){
   const B=ch.bones,thigh=B['DEF-thigh'+side],shin=B['DEF-shin'+side],foot=B['DEF-foot'+side];
-  const w=T.MathUtils.smoothstep(rise,0,.027*ch.root.scale.y);
-  if(!w)return;
+  if(w<=0)return;
   if(w<1)saveLimb(thigh,shin,foot);
   shoe.copy(thigh.quaternion).multiply(shin.quaternion).multiply(foot.quaternion);
   thigh.parent.updateWorldMatrix(true,false);

@@ -122,7 +122,7 @@ import {clerkAt} from '../eclipse/touches.js';
 import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
-import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt } from './pose.js';
+import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt, plantFlat } from './pose.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T, MOONLIT, SCENIC } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
@@ -5642,20 +5642,43 @@ export async function createR3D(G) {
   }
   // Three live skeletons. Daniel's right knee gives under him while the
   // splinted left leg stays long. Both helpers reach for moving bones.
+  const lampTarget=new T.Vector3();
   function steadyDaniel(P,look,dt,shot){
-    const {x,z}=lampCatch,{reach:hold,dip,breath,settle}=shot;
+    const {reach:hold,dip,breath,settle,stride,step,pace,close,
+      join=0,transfer=0,count=0,shoulder,turnSpeed=0}=shot;
+    const {x,z}=lampCatch;
+    // Only blend to the live escort marks for a nearby approach. The
+    // story also permits a player to start this from across the road.
+    const dx=P.x/TS-(x-.394),dz=P.y/TS-(z-.22),near=dx*dx+dz*dz<.64;
+    const shiftX=near?dx:0,shiftZ=near?dz:-.24;
+    const advance=.64*(1-stride);
+    const walk=.8/(PS*1.39);
+    const patientX=x-.05*dip*(1-join)+(shiftX-.034)*join;
+    const patientZ=z+advance-.092*dip*(1-join)+(shiftZ-.135)*join;
     const y=gy(x*TS,z*TS);
-    const patient=person(daniel,daniel.look,(x-.05*dip)*TS,(z-.092*dip)*TS,Math.PI+.12,dt,{
+    const patient=person(daniel,daniel.look,patientX*TS,patientZ*TS,Math.PI+.12-.04*join,dt,{
+      jog:(pace+turnSpeed*Math.hypot(shiftX-.011,shiftZ-.093))*walk/daniel.height,
       always:true,still:true,height:daniel.height,snap:40,splint:true,talk:shot.speaking,
       pitch:.036+.21*dip-.021*breath,roll:-.083*dip,alt:-.145*dip,
       look:lookPoint.set(x-.36*settle,y+.28+.44*settle,z-.42)});
     const man=patient.ch,target=fordWrist,pole=fordPole;
-    plant(man,'R',target.set(x+.115,y+.06,z-.082),dip,pole.set(.46,0,-1));
-    plant(man,'L',target.set(x-.093,y+.06,z-.29*dip),dip,pole.set(-.4,0,-1));
-    const helper=person(elena,elena.look,(x+.366)*TS,(z+.082)*TS,-2.64,dt,{
+    plant(man,'R',target.set(x+.115,y+.06,z-.082),dip*(1-join),pole.set(.46,0,-1));
+    plant(man,'L',target.set(x-.093,y+.06,z-.29*dip),dip*(1-join),pole.set(-.4,0,-1));
+    const helper=person(elena,elena.look,(x+.366+(shiftX+.02)*join)*TS,
+      (z+.082+advance+(shiftZ-.122)*join)*TS,-2.64-.58*join,dt,{
+      jog:(pace+turnSpeed*Math.hypot(shiftX+.02,shiftZ-.122))*walk/elena.height,
       always:true,still:true,height:elena.height,snap:40,pitch:.05+.14*dip,
       roll:-.041,look:lookPoint.set(x,y+.78+.05*breath,z-.21)});
-    const hero=person(P,look,(x-.472+.078*hold)*TS,(z-.22)*TS,1.31+.28*hold,dt,{
+    // The normal escort update is suspended while these rigs are directed.
+    // Leave it at the rendered positions even if input interrupts the turn.
+    if(shot.join!=null&&near){
+      daniel.x=patientX*TS;daniel.y=patientZ*TS;
+      elena.x=helper.ch.root.position.x*TS;elena.y=helper.ch.root.position.z*TS;
+      daniel.walkStep=elena.walkStep=8;
+    }
+    const hero=person(P,look,(x-.472+.078*hold-.42*(1-step)+shiftX*join)*TS,
+      (z-.22+.09*(1-step)+shiftZ*join)*TS,1.31+.28*hold+(Math.PI-1.59)*join,dt,{
+      jog:(close+turnSpeed*Math.hypot(shiftX,shiftZ))*walk/(1-(18-look.age)*.019),
       always:true,still:true,snap:40,pitch:.12*dip,weapon:'fist',unarmedScene:true,
       look:heroLook.set(x,y+.88+.12*settle,z-.11)});
     const child=hero.ch,healer=helper.ch;
@@ -5666,11 +5689,21 @@ export async function createR3D(G) {
     man.root.localToWorld(target.set(-.145,1.22,.26));
     reach(healer,'R',target,hold,pole.set(.4,-.52,-1));
     child.root.localToWorld(target.set(.11,1.02,.18));
-    reach(man,'L',target,hold,pole.set(.13,-.86,-.41));
+    if(transfer){
+      if(shoulder)child.bones['DEF-upper_armR'].localToWorld(lampTarget.set(0,-.035,0));
+      else man.root.localToWorld(lampTarget.set(.115,.88,.31));
+      target.lerp(lampTarget,transfer);
+    }
+    reach(man,'L',target,hold,pole.set(.13-.45*transfer,-.86+(shoulder?1.26:.26)*transfer,-.41+1.41*transfer));
     man.bones['DEF-upper_armL'].localToWorld(target.set(0,-.13,.053));
-    reach(child,'R',target,hold,pole.set(.2,-1,-.5));
+    if(transfer){
+      if(shoulder)man.root.localToWorld(lampTarget.set(.15,1,-.15));
+      else child.root.localToWorld(lampTarget.set(-.41,1.17+.14*count,.31));
+      target.lerp(lampTarget,transfer);
+    }
+    reach(child,'R',target,hold,pole.set(.2+.2*transfer,-1+(shoulder?.5:0)*transfer,-.5+(shoulder?1.5:.64)*transfer));
     man.root.localToWorld(target.set(.195,.961,-.13));
-    reach(child,'L',target,hold,pole.set(-.2,-.7,.62));
+    reach(child,'L',target,hold*(1-transfer),pole.set(-.2,-.7,.62));
     return hero;
   }
   // All blocking is relative to the footboard. The last cut reverses
@@ -5685,7 +5718,7 @@ export async function createR3D(G) {
   const cartRight=gripFrame(.78,-.62,0,-.62,-.78,0);
   const cartLeft=gripFrame(-.78,-.62,0,.62,-.78,0);
   function walkWest(P,look,dt,shot){
-    const {beat,settle,give,grip,talk,startle,take,cup,steady,letGo,lift,squeeze}=shot;
+    const {beat,settle,give,grip,talk,startle,take,cup,steady,letGo,lift,squeeze,sit,swing,help}=shot;
     const gate=beat==='gate',tea=beat==='tea',sign=gate?-1:1;
     const {x,z}=shot.mark,y=gy(x*TS,z*TS)+.037;
     if(!handcart){handcart=familyCart();teaFlask=familyFlask();scene.add(handcart,teaFlask)}
@@ -5694,20 +5727,34 @@ export async function createR3D(G) {
     handcart.rotation.y=gate?Math.PI:0;
     const target=fordWrist,pole=fordPole;
     const lower=beat==='board'?1-settle:beat==='banner'?1-.34*startle:0;
-    const patient=person(daniel,daniel.look,x*TS,(z+sign*(.064+.18*lower))*TS,gate?Math.PI:.43,dt,{
-      always:true,still:true,snap:40,height:daniel.height,seated:1-.7*lower,splint:true,
-      pitch:.1+.24*lower+(tea?.14*steady:0),talk:talk&&(beat==='daniel'||tea&&give>.98),
+    const facing=gate?Math.PI:.43;
+    // A stumble gives at the knee and falls toward the child's ready hand.
+    const stumble=beat==='banner'?startle:0;
+    const patient=person(daniel,daniel.look,(x+.08*stumble)*TS,(z+sign*(.064+.246*(1-sit)))*TS,facing,dt,{
+      always:true,still:true,snap:40,height:daniel.height,seated:1,splint:true,
+      pitch:.1+(tea?.14*steady:0),talk:talk&&(beat==='daniel'||tea&&give>.98),
       look:lookPoint.set(x+.39*sign,y+(tea?.79+.18*grip:.91),z+.61*sign)}).ch;
+    // Weight moves forward over his boots while the hips are in transit.
+    patient.bones['DEF-spine002'].rotateX(.34*Math.sin(Math.PI*sit)+.2*stumble);
     const hip=patient.bones['DEF-thighL'];
     hip.updateWorldMatrix(true,false);
-    patient.root.position.y+=y+.50+.134*lower-hip.matrixWorld.elements[13];
+    patient.root.position.y+=y+.50+.02*(1-swing)+.09*(1-sit)-.05*stumble-hip.matrixWorld.elements[13];
+    patient.root.updateWorldMatrix(true,true);
+    const ahead=Math.sin(facing),deep=Math.cos(facing);
+    for(const [side,out,forward] of [['L',.1,.08],['R',-.1,.02]])
+      plantFlat(patient,side,target.set(x+out*deep+forward*ahead,y+.061,z+sign*.31-out*ahead+forward*deep),
+        pole.set(ahead,.2,deep),1-swing);
     const brace=beat==='board'||beat==='banner'||beat==='ready';
     // Stand outside the axle when leaning in beside the wheel.
     const asking=beat==='child',answer=beat==='elena',familyReply=asking||answer||beat==='daniel';
     const helperX=gate?-.93:(tea||familyReply)?.535:.46;
-    const helper=person(elena,elena.look,(x+helperX)*TS,(z+(gate?.17:beat==='chock'?-.448:tea?-.084:-.148))*TS,gate?Math.PI:tea?-.68:-.39,dt,{
-      always:true,still:true,snap:40,height:elena.height,talk:talk&&beat==='elena',pitch:.07+.095*lower+(tea?.13*give-.1*letGo:0),
-      look:lookPoint.set(x+(brace?.06:.44)*sign,y+(brace?.965:familyReply?.84-.14*squeeze:.76),z+.43*sign)}).ch;
+    // At the gate Elena walks round the wheel to offer Daniel an arm.
+    const walking=gate&&help>0&&help<1;
+    const helper=person(elena,elena.look,(x+(gate?helperX+.47*help:helperX))*TS,
+      (z+(gate?.17-.47*help:beat==='chock'?-.448:tea?-.084:beat==='banner'||beat==='board'?.05:-.148))*TS,
+      gate?Math.PI-.74*Math.min(1,help*4)-.82*T.MathUtils.smoothstep(help,.7,1):tea?-.68:-.39,dt,{
+      always:true,still:!walking,snap:40,height:elena.height,talk:talk&&beat==='elena',pitch:.07+.095*lower+(tea?.13*give-.1*letGo:0),
+      look:lookPoint.set(x+(gate?0:brace?.06:.44)*sign,y+(brace?.965:familyReply?.84-.14*squeeze:.76),z+(gate?-.3:.43))}).ch;
     // The question ends with an outstretched palm. Reconstruct that
     // identical pose on Elena's first frame, including a direct reload.
     const turn=asking?give:answer?1:0;
@@ -5726,25 +5773,35 @@ export async function createR3D(G) {
       plant(child,'R',target.set(x+.404,y+.08,z+.395-.15*give),1,pole.set(.31,.53,-1));
       return hero;
     }
-    const sister=person(amelia,amelia.look,(x-.356*sign)*TS,(z+.811*sign)*TS,gate?Math.PI:2.8,dt,{
+    const glanceX=1.172*shot.checkLily+.74*shot.checkLeo;
+    const sister=person(amelia,amelia.look,(x-.356*sign)*TS,(z+.811*sign)*TS,
+      gate?Math.PI:2.8+.69*shot.checkLily+.33*shot.checkLeo,dt,{
       always:true,still:true,snap:40,height:amelia.height,pitch:.07+.14*settle,
-      look:lookPoint.set(x+(.22-.87*settle)*sign,y+.76,z-.18*sign)}).ch;
+      look:lookPoint.set(x+(.22-.87*settle-glanceX)*sign,y+.76+.09*shot.checkLeo,z-.18*sign)}).ch;
     person(leo,leo.look,(x+(gate?.69:-.52))*TS,(z+(gate?.16:-.345))*TS,gate?Math.PI:.74,dt,{
       always:true,still:true,snap:40,height:leo.height,look:lookPoint.set(x,y+.97,z+.21*sign)});
     person(lily,lily.look,(x+(gate?1.07:-.952))*TS,(z+.029*sign)*TS,gate?Math.PI:1.07,dt,{
       always:true,still:true,snap:40,height:lily.height,look:lookPoint.set(x,y+.91,z+.08*sign)});
+    // One palm takes his weight on the rail before the hips leave their support.
+    const lean=gate||beat==='board'?Math.min(1,sit*3)*(1-swing):0;
+    if(lean)holdAt(patient,'R',target.set(x-.262*sign,y+.587,z+.205*sign),cartRight,pole.set(-sign,-.3,-.2*sign),lean,.6);
     if(gate){
+      if(help>.6){
+        patient.bones['DEF-upper_armL'].localToWorld(target.set(0,-.06,-.04));
+        reach(helper,'L',target,(help-.6)*2.5,pole.set(-.6,-.3,.1));
+      }
       holdAt(sister,'L',target.set(x+.233,y+.581,z-.91),cartLeft,pole.set(.51,-.5,.34),1,.71);
       holdAt(child,'R',target.set(x-.233,y+.581,z-.91),cartRight,pole.set(-.51,-.5,.34),1,.71);
     }else{
       patient.bones['DEF-shinR'].localToWorld(target.set(0,-.08,.08));
-      reach(patient,'R',target,1,pole.set(-1,-.2,.1));
+      reach(patient,'R',target,swing,pole.set(-1,-.2,.1));
       holdAt(sister,'L',target.set(x-.233,y+.581,z+.857),cartRight,pole.set(-.52,-.38,.6),settle,.71);
       if(brace){
         patient.bones['DEF-upper_armL'].localToWorld(target.set(0,-.06,-.04));
         reach(helper,'R',target,1,pole.set(-.6,-.3,-.1));
         patient.bones['DEF-forearmL'].localToWorld(target.set(0,0,.02));
-        reach(child,'R',target,1,pole.set(.46,-.4,.26));
+        // Let go as the blankets take his weight, before he moves out of reach.
+        reach(child,'R',target,1-T.MathUtils.smoothstep(sit,.15,.65),pole.set(.46,-.4,.26));
         if(startle)reach(child,'L',target.set(x+.35,y+1.08,z+.54),startle,pole.set(.4,-.2,.8));
       }else if(tea){
         // Four distinct contacts on the same vessel. Leave Elena on the
@@ -9207,7 +9264,10 @@ export async function createR3D(G) {
     // The free camera shortens against the porch wall. Blend that
     // correction in during the last part of the turn, so control returns
     // at exactly the same lens position on both sides of the handoff.
-    const landingClear=storyCamera?.id==='window-drop'?1-T.MathUtils.smoothstep(storyCamera.k,0,.38):0;
+    // Wait until the camera has passed the wayside post before testing
+    // the free orbit. Earlier probes shorten the arm against the lamp.
+    const landingClear=storyCamera?.id==='window-drop'?1-T.MathUtils.smoothstep(storyCamera.k,0,.38):
+      storyCamera?.action==='steady'&&storyCamera.join!=null?1-T.MathUtils.smoothstep(storyCamera.k,0,.015):0;
     const slimTrees=(orbit||landingClear>0)&&FL===1&&chapter?.campaign&&chapter.mode==='standard';
     // Extend the existing sightline fade up the foreground trunk so it doesn't
     // end in midair over the hero. Keep normal shading for authored shots.

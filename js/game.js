@@ -66,7 +66,7 @@ import {groundPace,stanceGain,horseGait} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
 import {MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep} from './eclipse/household.js';
 import {fallingHouseShot,listenAt,noReply,lampArrival,witnessShot} from './eclipse/house-fall.js';
-import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,railShot,frameDrink,gripShot,splintShot,steadyShot,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,railShot,frameDrink,gripShot,splintShot,steadyShot,lampReplyShot,lampReturnTime,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare,carryingPail,railMemory} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -1904,7 +1904,7 @@ function incomingRush(e,n,contact){
   return true;
 }
 // Only the active shot owns this clock. Quest data never contains camera state.
-let shadeTake=null,shadeGraceUntil=-1,teaReturn=null,shoreReturn=null;
+let shadeTake=null,shadeGraceUntil=-1,teaReturn=null,shoreReturn=null,lampReply=null;
 // One active physical strike and one queued input (P.buf). Neither is a
 // persistent item. Practice cuts, scripted duels and Hardcore retain their clocks.
 let activeStroke=null;
@@ -18097,6 +18097,10 @@ function showForest(pickup){
         },()=>{},atLanding?reaction:{...reaction,seconds:4.6});
         return;
       }
+      if(stop.id==='rest'&&f.step===8&&f.edition===1&&f.dawn&&f.mode!=='hardcore'&&!G3.gentle&&
+          (page.result==='song'||page.result==='shoulder')){
+        lampReply={f,x:P.x,y:P.y,pageStart:performance.now(),visibleTime:0};
+      }
       if(stop.id==='soundPost'||stop.id==='echo')sfx('answerCord');
       if(stop.id==='mareWater'&&springStep(f)){
         P.angle=Math.PI/2-springFace(f.seen?.farewell);P.face=faceAngle(P.angle);
@@ -18583,6 +18587,14 @@ const G3 = {
   get shoreWalk(){return springWalk?.id==='wreck'},
   get storyCam(){
     const held=touches.act;
+    if(lampReply){
+      const f=P.stats.lostForest,t=sceneSeconds(lampReply);
+      if(t>=lampReturnTime||this.gentle||held||paused||ROOM.inside||f!==lampReply.f||f.step!==8||
+         f.away||f.line!=null||P.dead||P.moving||P.riding||P.sit||P.stance||P.atkT>0||P.car||P.art||P.pk||P.aimT>0||
+         P.dashT>0||P.jz>0||Math.hypot(P.x-lampReply.x,P.y-lampReply.y)>.12*T||
+         r3?.cam.manualAt>lampReply.pageStart||globalThis.__camOverride)lampReply=null;
+      else return lampReplyShot(f.seen.rest,t,innerWidth>gameHeight);
+    }
     if(held?.kind==='tribute'&&!this.gentle){
       // Keep the hands and marker together in profile, clear of the action button.
       const {stand,mark}=tributes[held.key],family=held.key==='parents';
@@ -19022,7 +19034,7 @@ const G3 = {
         const home=family.step===9&&k==='city'&&page.pageIndex===4;
         const heard=home?page.voiceLine?.time:null;
         if(heard!=null){page.visibleTime=heard;page.lastFrame=performance.now()}
-        const t=home?(heard??sceneSeconds(page)):(performance.now()-page.pageStart)/1000;
+        const t=home||page.scenePart==='safeRoad'?(heard??sceneSeconds(page)):(performance.now()-page.pageStart)/1000;
         const arrival=wardArrivalShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true);
         if(arrival){
           const cue=arrival.beat==='stone'?.95:arrival.beat==='cord'?1.06:arrival.beat==='roof'?.63:null;
@@ -19043,10 +19055,10 @@ const G3 = {
         }
       }
       if(k==='splint'&&P.stats.lostForest?.step===8&&P.stats.lostForest.dialogueStop==='rest'&&!G3.indoor){
-        const t=(performance.now()-page.pageStart)/1000;
-        if(!page.knocks&&t>=.39){
+        const t=sceneSeconds(page);
+        if(!page.knocks&&t>=.99){
           page.knocks=1;
-          if(t<.76)sfx('rustle');
+          if(!this.gentle&&t<1.35)sfx('rustle');
         }
         return steadyShot(t,this.gentle,innerWidth>gameHeight);
       }
@@ -19625,7 +19637,7 @@ document.addEventListener('visibilitychange', () => {
     // Don't charge even the capped first frame to a fully suspended page.
     const page=document.getElementById('forestScene');
     if(CH.hearthPush)CH.hearthPush.lastFrame=performance.now();
-    if(page?.visibleTime!=null&&started&&earlyTrail(P.stats.lostForest))page.lastFrame=performance.now();
+    if(page?.visibleTime!=null&&started&&(earlyTrail(P.stats.lostForest)||page.scenePart==='rest'||page.scenePart==='safeRoad'))page.lastFrame=performance.now();
     resumeFrames();
   }
 });

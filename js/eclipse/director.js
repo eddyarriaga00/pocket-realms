@@ -379,16 +379,44 @@ export function steadyShot(seconds,still,wide){
     const u=Math.min(1,Math.max(0,(seconds-a)/(b-a)));
     return u*u*(3-2*u);
   };
-  const reach=still?1:ease(.17,.59);
-  const settle=still?1:ease(.67,1.72);
-  const breath=still?0:ease(.89,1.46)-ease(1.46,2.14)+.75*(ease(2.24,2.86)-ease(2.86,3.64));
-  const dip=still?.46:ease(.12,.56)-.54*settle;
-  const lean=still?0:ease(0,3.72);
+  // Give him one short stride on the good leg before it folds. The
+  // two helpers close from opposite sides, then take the weight.
+  const speed=(start,duration)=>{
+    const u=Math.min(1,Math.max(0,(seconds-start)/duration));
+    return still?0:6*u*(1-u)/duration;
+  };
+  const stride=still?1:ease(0,.89),step=still?1:ease(.29,1.13);
+  const reach=still?1:ease(.72,1.19);
+  const settle=still?1:ease(1.29,2.24);
+  const breath=still?0:ease(1.5,2.08)-ease(2.08,2.76)+.75*(ease(2.78,3.34)-ease(3.34,3.98));
+  const dip=still?.46:ease(.67,1.16)-.54*settle;
+  const lean=still?0:ease(.47,3.95);
   return {id:'cine-steady',action:'steady',gnd:true,snap:true,low:1,
     at:{x:lampCatch.x-.055-.08*lean,y:lampCatch.z-.17},
-    yaw:Math.PI+.39+.21*lean,dist:(wide?1.94:2.12)-.32*lean,
-    y:(wide?.94:.76)-.11*dip,pitch:.174+.064*lean,
-    dip,reach,settle,breath,speaking:!still&&seconds>1.28&&seconds<2.19};
+    yaw:Math.PI+.39+.21*lean,dist:(wide?2.12:2.43)-.32*lean+.48*(1-step),
+    y:(wide?1.29:1.06)-.11*dip,pitch:.174+.064*lean,
+    stride,step,pace:.64*speed(0,.89),close:.43*speed(.29,.84),dip,reach,settle,breath,speaking:!still&&seconds>2.21&&seconds<3.16};
+}
+
+// A short continuation of the catch while the controls are already live.
+// Match the last frame, then turn toward the road with the chosen gesture.
+export const lampReturnTime=2.58;
+export function lampReplyShot(choice,t,wide){
+  const shot=steadyShot(4,false,wide);
+  const ease=(a,b)=>{
+    const u=Math.min(1,Math.max(0,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const pivot=ease(.08,1.04);
+  shot.dip-=.26*pivot;
+  shot.shoulder=choice==='shoulder';
+  shot.join=pivot;
+  const u=Math.min(1,Math.max(0,(t-.08)/.96));
+  shot.turnSpeed=6*u*(1-u)/.96;
+  shot.transfer=ease(0,.5);
+  shot.count=shot.shoulder?0:ease(.34,.55)-ease(.55,.8)+ease(.89,1.12)-ease(1.12,1.39);
+  shot.k=1-ease(.26,lampReturnTime);
+  return shot;
 }
 
 const roadCart={x:440.52,z:208.46},wardCart={x:416.5,z:206.76};
@@ -537,7 +565,9 @@ export function westRoadShot(f,image,index,seconds,still,wide,focus=false){
   const mark=arrivingByCart(f,index)?wardCart:roadCart;
   const at={x:mark.x,y:mark.z};
   let yaw=.48-.20*drift,dist=(wide?2.87:3.24)-.34*drift,pitch=.3,y=wide?.78:.82;
-  if(beat==='chock'){
+  if(beat==='board'){
+    yaw=.28-.06*drift;dist=(wide?2.53:2.9)-.08*drift;
+  }else if(beat==='chock'){
     yaw=1.55+.06*drift;dist=(wide?.74:.81)-.09*drift;
     at.x+=.356;at.y+=.086;y=.14;pitch=.73;
   }else if(tea||beat==='cloth'){
@@ -569,9 +599,24 @@ export function westRoadShot(f,image,index,seconds,still,wide,focus=false){
   if(focus&&(tea||beat==='cloth'||beat==='elena'||beat==='child'||beat==='daniel'))
     y+=wide?.255:.139;
   const release=holding?ease(5.91,6.92):0;
-  return {id:'cine-road/'+beat,action:'cart',beat,mark,at,yaw,dist,pitch,y,release,
+  // Daniel sits back onto the footboard, then draws up his legs. At the
+  // ward he reverses it, once the lens has finished with the memory.
+  let sit=1,swing=1,help=0;
+  if(beat==='banner'){sit=0;swing=0;}
+  else if(beat==='board'){sit=ease(.45,1.55);swing=ease(1.55,2.6);}
+  else if(gate){
+    const from=memory==='hand'?7.51:memory==='kettle'?4.64:0;
+    help=ease(from+.2,from+1.3);
+    swing=1-ease(from+.35,from+1.35);
+    sit=1-ease(from+1.35,from+2.6);
+  }
+  return {id:'cine-road/'+beat,action:'cart',beat,mark,at,yaw,dist,pitch,y,release,sit,swing,help,
     windowMoth:windowShot&&memory==='light'&&!still?seconds-4.12:null,
-    gnd:true,low:1,snap:true,settle:beat==='board'?ease(.2,1.46):1,
+    // Her hand stays free across the cut. Check Lily, then Leo, before
+    // taking the handle once Daniel is supported by the blankets.
+    checkLily:beat==='board'?ease(.12,.66)-ease(.82,1.32):0,
+    checkLeo:beat==='board'?ease(.82,1.32)-ease(1.48,1.98):0,
+    gnd:true,low:1,snap:true,settle:beat==='banner'?0:beat==='board'?ease(1.52,2):1,
     give:ease(.28,1.36),grip:holding?1:ease(1.26,2.36),
     // Reach, take weight, then withdraw. Seeking to any frame gives
     // the same contact, even if earlier pages never ran.

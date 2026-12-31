@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {arlenShot,walkHome,echoCounter,sillFall,sillWeight,windowImpact,windowRelease,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {arlenShot,walkHome,echoCounter,sillFall,sillWeight,windowImpact,windowRelease,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,lampReplyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -238,11 +238,26 @@ for(const wide of [false,true]){
   const shot=t=>steadyShot(t,false,wide);
   assert.deepEqual(steadyShot(0,true,wide),steadyShot(99,true,wide));
   assert.equal(shot(0).reach,0);
-  assert.equal(shot(.62).reach,1);
-  assert.equal(shot(.62).dip,1);
-  assert.ok(shot(1.8).dip<.5&&shot(1.8).dip>0);
-  assert.ok(shot(1.46).breath>shot(2.14).breath);
-  assert.ok(shot(2.86).breath>shot(2.14).breath);
+  assert.ok(shot(.4).stride>shot(.4).step&&shot(.4).step>0);
+  assert.ok(shot(.4).pace>0&&shot(.4).close>0&&shot(.4).dip===0);
+  assert.equal(shot(1.2).reach,1);
+  assert.equal(shot(1.2).dip,1);
+  assert.ok(shot(2.24).dip<.5&&shot(2.24).dip>0);
+  assert.ok(shot(2.08).breath>shot(2.76).breath);
+  assert.ok(shot(3.34).breath>shot(2.76).breath);
+  for(const choice of ['song','shoulder']){
+    const answer=t=>lampReplyShot(choice,t,wide);
+    for(const [key,value] of Object.entries(shot(4)))assert.deepEqual(answer(0)[key],value);
+    assert.equal(answer(.55).count,choice==='song'?1:0);
+    assert.equal(answer(.8).count,0);
+    assert.equal(answer(1.12).count,choice==='song'?1:0);
+    assert.equal(answer(1.68).count,0);
+    assert.equal(answer(1.68).turnSpeed,0);
+    assert.equal(answer(1.68).join,1);
+    assert.equal(answer(0).k,1);
+    assert.equal(answer(3).k,0);
+    for(let i=1;i<=90;i++)assert.ok(answer(i/30).k<=answer((i-1)/30).k);
+  }
   assert.deepEqual(shot(4),shot(120));
 }
 
