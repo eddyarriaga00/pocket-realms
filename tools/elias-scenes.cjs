@@ -46,10 +46,12 @@ const {webkit} = require('playwright');
       }
       await page.evaluate(()=>{for(let i=0;i<6;i++)document.querySelector('#forestScene footer button').click()});
       await page.waitForFunction(s=>document.querySelector('#forestScene p')?.innerText.includes(s),
-        shore?'iron knock':name==='Pip'?'glass once':'his thumb');
+        shore?'chain knocks':name==='Pip'?'glass once':'his thumb');
+      assert.equal(await page.locator('#forestScene h2').textContent(),'Narrator');
       if(shore)await page.waitForFunction(()=>__game.G3.child.shoreListen);
       const next=page.locator('#forestScene footer button').first();
       assert(await next.isDisabled());
+      await page.waitForFunction(()=>document.querySelector('#forestScene h2')?.textContent==='Elias');
       await page.waitForSelector('#forestScene footer button:enabled');
       assert.equal(await page.locator('#forestScene p').textContent(),words);
       assert.deepEqual(errors,[]);

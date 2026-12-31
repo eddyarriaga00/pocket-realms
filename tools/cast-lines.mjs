@@ -210,6 +210,14 @@ add({segment:'childhood',chapter:1,scene:'One voice left',branch:'before naming'
 function trailLine(chapter,scene,speaker,text,route='subtitle',file=gameFile){
   add({segment:'childhood',chapter,scene,speaker,text,route,files:[file],speech:route==='subtitle'});
 }
+// Retry calls are chosen from checkpoint state outside the authored beat arrays.
+const retry=gameCode.slice(gameCode.indexOf('if(b.repel&&CH.counters)chat('),gameCode.indexOf("chat('Your father','(running east"));
+const calls=[...retry.matchAll(/'([^']*)'/g)].filter(([,text])=>/[.!?]$/.test(text));
+if(calls.length!==7)throw Error('Check the Hunter retry lines');
+for(const [,text] of calls)trailLine(2,'Hunter checkpoint','Elias',text);
+const door=gameCode.slice(gameCode.indexOf('function lastKnock'),gameCode.indexOf('function lostAtNight'));
+for(const [,heading,text] of door.matchAll(/\['(?:river|home|handover|bell)','([^']+)','([^']+)'\]/g))
+  trailLine(2,'The last knock',heading,text,'story-page');
 for(const hare of ['wait','wide','lead'])trailLine(3,'Walk home','Elias',walkBack({hare}),'subtitle','js/eclipse/echoes.js');
 const tracks=CHILD.find(b=>b.tracking);
 for(const idx of [1,2])trailLine(3,tracks.title,'Elias',tracks.pts[idx][2],'subtitle','js/eclipse/childhood.js');

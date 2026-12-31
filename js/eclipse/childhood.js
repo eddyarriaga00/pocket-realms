@@ -156,7 +156,8 @@ export const CHILD=[
     lines:[['mum','Your mother','Your mother has run all this way without stopping. She isn’t even breathing hard. “You kept the lamp lit,” she says to Elias. “I told him you would.”'],
       ['dad','Your father','Your father has the little brass bell from your blanket. He keeps it still. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
       ['handover','Your mother','You’re less than a day old. Your mother holds you close for one last breath. “Take the baby north along the river. We’ll make sure they follow us east.”'],
-      ['mum','Elias Veyr','“And when will I see you again?” Elias asks. For a moment she looks at him like they’re both nine again. “Leave the light on,” she says.']]},
+      ['mum','Elias Veyr','“And when will I see you again?”'],
+      ['mum','Your mother','For a moment she looks at him like they’re both nine again. “Leave the light on.”']]},
   {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Carry the baby north. Throw your voice to lure the Hunter off the road.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
   {cue:'ashes',kind:'seq',age:7,hour:.21,asElias:1,noBaby:1,graves:1,chapterDay:2,steps:['Follow the east road to the red scarf caught on a thorn.','Turn back north from the scarf. Find the flat grey stone beside the road and dig.','Step east to the riverbank. Build two cairns beside the road.'],cap:'Second morning · First light',at:[446,293.4],who:0,unit:'Step',verb:'Look',snd:'rustle',title:'Elias: first light',objectives:['Find the red scarf','Dig with the flat stone','Build two cairns'],hint:'Follow the east road from the crossing. Look for the scarf.',r:1.6,pts:[

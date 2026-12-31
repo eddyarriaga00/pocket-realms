@@ -1,5 +1,8 @@
 // Exact, authored readings. A changed sentence waits for a new take.
 export const NARRATOR_CUES = {
+  "night-second-bolt": {"text": "The door shuts. A hundred bells fall silent. The lower bolt slides open by itself. Elias catches it a finger’s width from the end.", "route": "story-page"},
+  "night-downstream": {"text": "The bell lies still against your blanket. One small chime under the bridge. Another, farther off. The bolt goes slack. Wet feet race across the roof.", "route": "story-page"},
+  "night-groove": {"text": "The bolt pressed a groove into his palm. He holds you close while the thing outside tries voice after voice. Just before dawn, it tries his.", "route": "story-page"},
   "chirp-sing1": {"route": "subtitle", "text": "One chirp. Follow the lights through the grass."},
   "chirp-sing2": {"route": "subtitle", "text": "Two chirps. Follow the lights through the grass."},
   "chirp-sing3": {"route": "subtitle", "text": "Three chirps. Follow the lights through the grass."},

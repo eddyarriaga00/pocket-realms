@@ -65,7 +65,7 @@ async function fetchCode(req, download) {
 }
 
 function versionFor(pathname) {
-  return /\/sounds\/voice\/(?:cast\/(?:meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak))\.mp3$/.test(pathname) ? '?speech=235' :
+  return /\/sounds\/voice\/(?:cast\/(?:tin|kept-lit|brass-bell|go-north|at-the-door|lower-bridge|hearth-(?:46|75|146)|meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak|ed2608f1d|e1946590c))\.mp3$/.test(pathname) ? '?speech=235' :
     /\/sounds\/voice\/narrator\/[a-z0-9-]+\.mp3$/.test(pathname) ? '?reading=228' :
     /\/sounds\/voice\/(?:cast|elias)\/[a-z0-9_-]+\.mp3$/.test(pathname) ? '?speech=233' :
     /\/models\/(?:nature|city|townprops|village)\.glb$/.test(pathname) ? '?bake=358' :

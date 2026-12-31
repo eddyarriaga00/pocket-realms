@@ -162,7 +162,7 @@ async function fetchVoice(url, options) {
     if (!options.signal.aborted) {
       const lookup = {cacheName:'pocketrealms-assets-v1'};
       const cast = !url.pathname.includes('/narrator/');
-      const mixed = /\/sounds\/voice\/(?:cast\/(?:meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak))\.mp3$/.test(url.pathname);
+      const mixed = /\/sounds\/voice\/(?:cast\/(?:tin|kept-lit|brass-bell|go-north|at-the-door|lower-bridge|hearth-(?:46|75|146)|meadow-1379|jar-[a-z]+|trail[1-6]-0(?:-v2)?|h[1-6]-(?:paper|brick|bolts|heel|ferry|door|latch)|lesson-h[1-6]-(?:law|count|span|banners)|hero[1-6]-1505)|elias\/(?:lace|flat|tall|why|squeak|ed2608f1d|e1946590c))\.mp3$/.test(url.pathname);
       const saved = cast
         ? await globalThis.caches?.match(url.href+(mixed?'?speech=235':'?speech=233'), lookup)
         : await globalThis.caches?.match(url.href, {...lookup,ignoreSearch:true});
@@ -425,7 +425,7 @@ export function createVoice(output, load = fetchVoice,
     return play(speaker, text, caption, elias, heading);
   };
   const later = {...status, play: page(false)};
-  const api = {...status, play: page(true),
+  const api = {...status, unqueue, play: page(true),
     motion: () => current?.motion(), preload, scope: beat => opening(beat) ? api : later};
   return api;
 }

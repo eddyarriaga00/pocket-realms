@@ -76,11 +76,16 @@ assert.equal(n.CH.given,beat);
 assert(buttons()[0].disabled);
 assert.equal(dialog.querySelector('p').textContent,'Elias folds his coat around you.');
 assert.ok(Math.abs(n.P.angle-Math.atan2(293.6-292.1,447.55-447.9))<1e-9,'faces his mother');
-press('Continue');press('Continue');
+press('Continue');
+assert.match(dialog.querySelector('p').textContent,/when will I see you again/);
+press('Continue');
+assert.match(dialog.querySelector('p').textContent,/Leave the light on/);
+assert.equal(n.log.next,0);
+press('Continue');
 assert.equal(n.log.next,1);assert.equal(dialog.open,false);
 // Skip both: same pages, same single finish, and he still carries the baby.
 n=night();press('Continue');press('Skip');assert.equal(n.CH.given,null);press('Skip');
-assert.equal(n.CH.given,beat);press('Continue');assert.equal(n.log.next,1);
+assert.equal(n.CH.given,beat);press('Continue');assert.equal(n.log.next,0);press('Continue');assert.equal(n.log.next,1);
 // Reload on either action page offers it again with nothing half done.
 for(const [at,label] of [['dad','Take the bell'],['handover','Open your coat for him']]){
   n=night({beat,part:'walk',line:line(at)});
@@ -88,6 +93,11 @@ for(const [at,label] of [['dad','Take the bell'],['handover','Open your coat for
 }
 n=night({beat,part:'walk',line:line('handover')+1});
 assert.equal(n.CH.given,beat,'after the handover he has the baby');
+assert.match(dialog.querySelector('p').textContent,/when will I see you again/);
+n=night({beat,part:'walk',line:line('handover')+2});
+assert.equal(n.CH.given,beat);
+assert.match(dialog.querySelector('p').textContent,/Leave the light on/);
+press('Continue');assert.equal(n.log.next,1);
 // A held key cannot repeat through the pages, and the lifting finger of the
 // tap that opened a page cannot answer it.
 n=night({beat,part:'walk',line:line('dad')});

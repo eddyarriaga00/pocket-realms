@@ -86,9 +86,9 @@ assert.equal(r.say('Back to the path.','bark'),undefined);
 let gone=r.say(arrive);r.rows.at(-1).remove();await r.run();assert(!gone.live);
 gone=r.say('“'+third+'”');r.on=false;await r.run();assert(!gone.live&&!r.voice.scope().speaking());
 
-// Outside Chapter One the earlier behaviour is unchanged.
+// After Chapter Two the earlier behaviour is unchanged.
 r=rig(false);r.say(coach);await r.run();assert.equal(r.say(arrive),undefined);
-assert.match(game,/waits:\(\)=>childActive\(\)&&P\.stats\.lostForest\.child\.beat<CH2_AT/);
+assert.match(game,/waits:\(\)=>childActive\(\)&&P\.stats\.lostForest\.child\.beat<CH3_AT/);
 
 // The Kasumi lesson holds its last words before the next page opens.
 let ended=0,talking=true;

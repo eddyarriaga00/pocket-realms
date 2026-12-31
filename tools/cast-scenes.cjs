@@ -17,6 +17,8 @@ function checkpoint(CHILD,stem){
     bolts:option({door:'still'}),door:option({firstBridge:'mine'}),ferry:option({shore:'boat'}),
     brick:option({},{seen:{[at(b=>b.mid==='mark')+'.0']:1}}),heel:option({},{heardStream:true}),
     invite:[lead,'walk',0,{said:{hare:'wide'}}],
+    'night-nine':[cross,'walk',4],
+    'hearth-46':[at(b=>b.key==='tin'),'answerReply',0,{said:{tin:'mother'}}],
     tin:[at(b=>b.key==='tin'),'answerReply',0,{said:{tin:'tin'}}],
     'kept-lit':[cross,'walk',0],'brass-bell':[cross,'walk',1],'go-north':[cross,'walk',2],
     'bring-no-light':[cross,null,0],'at-the-door':[at(b=>b.hunter&&!b.repel),'bolt',1],
@@ -85,7 +87,7 @@ async function run(browser,child,stem,cue,width,silent=false){
       assert(await next.isDisabled());
     };
     const actors=!silent&&(stem.endsWith('-heel')||stem.endsWith('-ferry')||stem.endsWith('-brick')?['You','Narrator','Elias']:
-      ['kept-lit','go-north','brass-bell','at-the-door'].includes(stem)?[cue.speaker]:null);
+      ['kept-lit','go-north','brass-bell','at-the-door','night-nine'].includes(stem)?[cue.speaker,'Narrator']:null);
     if(actors)await page.addInitScript(()=>{
       // Observe the real shader input on both rigs. Ignore the brief
       // easing between speakers and keep only the peaks for each role.

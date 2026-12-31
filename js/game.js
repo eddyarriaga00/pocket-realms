@@ -14839,8 +14839,8 @@ const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come b
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
-CH.voice=createVoice(voiceOutput,undefined,{hero:()=>P.look.avatar,full:()=>SET.instant||SET.longMessages,waits:()=>childActive()&&P.stats.lostForest.child.beat<CH2_AT,
-  starting:hushBabble}); /* recorded lines; Chapter One takes turns */
+CH.voice=createVoice(voiceOutput,undefined,{hero:()=>P.look.avatar,full:()=>SET.instant||SET.longMessages,waits:()=>childActive()&&P.stats.lostForest.child.beat<CH3_AT,
+  starting:hushBabble}); /* recorded lines; Chapters One and Two take turns */
 setSceneVoice(CH.voice.scope());
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
@@ -15642,7 +15642,7 @@ function childUse(handsDone){
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
   // Keep one tap at this exact destination while a walking line finishes.
   // Leaving, changing the target or restoring a save cancels the intent.
-  if(c.beat<CH2_AT&&b.kind==='walk'&&!handsDone&&!CH.sat&&CH.voice?.busy?.()&&childReady()){
+  if(c.beat<CH3_AT&&b.kind==='walk'&&!handsDone&&!CH.sat&&CH.voice?.busy?.()&&childReady()){
     CH.pendingUse={beat:c.beat,x:P.x,y:P.y,look:CH.atGoal?null:CH.look};
     return;
   }
@@ -16275,7 +16275,7 @@ function workRun(dt){
   const event=workTick(w,dt);
   if(event==='stroked'){sfx(handStep(w).stroked||'jarReply');workCue(w,true)}
   else if(event==='step'){if(w.done)sfx(w.spot.finish);else if(!handStep(w).cue)sfx('cord');buzz(15);w.slipped=false;workCue(w)}
-  else if(event==='done'&&!((w.id==='kasumi'||w.id==='banner')&&CH.voice?.busy?.())){workEnd(w);return} // the next page would cut off the last words
+  else if(event==='done'&&!CH.voice?.busy?.()){workEnd(w);return} // the next line or page would cut off the last words
   workOmen(w,dt);
 }
 function workDrop(){
@@ -16428,6 +16428,7 @@ function lostAtNight(){
     'It followed the last footfall. Throw the bell’s voice before it gets close.';
   const marker=(childBeat()?.markers||['The handover','The meadow','The mile stone'])[CH.cpI];
   dropHunter();
+  CH.voice.unqueue(); // chase calls still waiting are stale once he is caught
   releaseControls();
   const cause=childBeat()?.repel?'The Hunter · the echo on the road':'The Hunter · carrying the child';
   if(f.mode==='hardcore'){die(cause);return}
