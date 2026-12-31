@@ -99,6 +99,27 @@ export function bedAt(bed,stride,i,j,u,v){
     bed[q+stride+1]*(u+v-1)+b*(1-v)+c*(1-u))/255;
 }
 
+// Story clearings are fixed geometry, but the nearby trees are refilled many
+// times a second. Remember each answer per object; the chapter only chooses
+// which tests apply. A moved object is tested again.
+export function clearingCache(tests){
+  const known=new WeakMap();
+  return (o,wanted)=>{
+    if(!wanted)return false;
+    let e=known.get(o);
+    if(!e||e.x!==o.x||e.y!==o.y||e.type!==o.type)
+      known.set(o,e={x:o.x,y:o.y,type:o.type,tested:0,hit:0});
+    if(e.hit&wanted)return true;
+    for(let i=0;i<tests.length;i++){
+      const bit=1<<i;
+      if(!(wanted&bit)||e.tested&bit)continue;
+      e.tested|=bit;
+      if(tests[i](o)){e.hit|=bit;return true}
+    }
+    return false;
+  };
+}
+
 // Ring of deterministic grass samples. One slot per tile of the grass window,
 // even on a long ride. Keep the exact seed coordinates (path edges are narrow).
 // Heights are positive for accepted roots, zero for untested and -1 for blocked.
@@ -126,4 +147,16 @@ export class GrassWindow {
     }
     return start;
   }
+}
+
+// Grass only turns about its vertical axis. The flower beside a tuft
+// shares its yaw, so both can use one sine/cosine pair.
+export function plantMatrix(target,x,y,z,c,s,width,height=width){
+  return target.set(c*width,0,s*width,x, 0,height,0,y, -s*width,0,c*width,z, 0,0,0,1);
+}
+
+export function grassFade(dx,dz,range){
+  const d2=dx*dx+dz*dz;
+  if(d2>=range*range)return 0;
+  return d2<=(range-4)*(range-4)?1:(range-Math.sqrt(d2))*.25;
 }

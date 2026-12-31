@@ -182,7 +182,7 @@ export function bushGeo(pal, berries) {
   return join(parts);
 }
 // a tuft of grass: blades that taper, bright at the tip. Normals point up so a tuft is lit like the ground it grows from
-export function tuftGeo() {
+export function tuftGeo(woodland=false) {
   // A twisted ribbon with a shaded foot and a sun-facing edge. The two
   // shoulders share the same vertices as the tip triangle (21 tris/tuft).
   const pos=[],col=[],nor=[],idx=[],r=rnd(9);
@@ -193,7 +193,11 @@ export function tuftGeo() {
     const first=pos.length/3;
     function vertex(y,lean,side,shade,edge){
       pos.push(dx*(radius+lean)-dz*side,y*h,dz*(radius+lean)+dx*side);
-      col.push(shade*(.84+y*.33),shade,shade*(1.02-y*.32));
+      // Short shaded blades stay cooler. The longest tips catch the sun.
+      // Bake the variation once without adding more faces or texture reads.
+      const sun=woodland?(h-.47)*y:0;
+      if(woodland)shade*=.76+.23*y+sun*.65;
+      col.push(shade*(.84+y*.33+sun*1.35),shade,shade*(1.02-y*.32-sun*.86));
       const nx=dx*y*.44-dz*edge,nz=dz*y*.44+dx*edge;
       const inv=1/Math.hypot(nx,1,nz);
       nor.push(nx*inv,inv,nz*inv);

@@ -1,5 +1,6 @@
+import {Object3D,Matrix4} from '../js/vendor/three.module.min.js';
 import assert from 'node:assert/strict';
-import {Meadow,forestBed,bedAt} from '../js/r3d/meadow.js';
+import {Meadow,forestBed,bedAt,grassFade,plantMatrix} from '../js/r3d/meadow.js';
 
 const patch=new Meadow(128);
 const mesh={instanceMatrix:{array:new Float32Array(128*16)},instanceColor:{array:new Float32Array(128*3)}};
@@ -63,3 +64,29 @@ assert.equal(shaded[4],0);
 assert.equal(shaded[24],215);
 assert.deepEqual(forestBed([tree,tree,rock,{...rock,gone:true,x:0}],4,16),shaded);
 console.log('Forest shade follows both terrain diagonals and clipped island edges');
+
+// Compare the fast path against the renderer's full transform, including
+// silver grass, snow, flowers and the start/end of every fade band.
+const original=new Object3D(),fast=new Matrix4();
+for(const range of [12,13,14,15,18]){
+  for(let i=0;i<=512;i++){
+    const seed=i/512,yaw=seed*6.283,c=Math.cos(yaw),s=Math.sin(yaw);
+    const d=i%3===0?range:i%3===1?range-4:seed*(range+2);
+    const dx=d*c,dz=d*s;
+    const fade=grassFade(dx,dz,range);
+    assert.ok(Math.abs(fade-Math.min(1,Math.max(0,(range-Math.hypot(dx,dz))/4)))<1e-12);
+    const size=(.3+seed*.3)*fade*(i%2?.6:1)*(range===12?.67:1);
+    original.rotation.set(0,yaw,0);
+    original.position.set(440+dx,.1+seed,210+dz);
+    original.scale.set(size,size*(1+1.2*seed),size);
+    original.updateMatrix();
+    plantMatrix(fast,440+dx,.1+seed,210+dz,c,s,size,original.scale.y);
+    assert.ok(fast.elements.every((n,j)=>Math.abs(n-original.matrix.elements[j])<1e-12));
+    original.scale.setScalar(.8*(1+seed*.6)*fade);
+    original.position.x+=.2;
+    original.updateMatrix();
+    plantMatrix(fast,440+dx+.2,.1+seed,210+dz,c,s,original.scale.x);
+    assert.ok(fast.elements.every((n,j)=>Math.abs(n-original.matrix.elements[j])<1e-12));
+  }
+}
+console.log('Grass and flower placement matches 5,130 full transforms');

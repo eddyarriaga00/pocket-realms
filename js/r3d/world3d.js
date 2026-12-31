@@ -56,7 +56,7 @@ import {woodBounds,woodClutter,woodPath,roadStumps} from '../eclipse/woodland-la
 import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
 import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
-import {Meadow,GrassWindow,forestBed,bedAt} from './meadow.js';
+import {Meadow,GrassWindow,forestBed,bedAt,clearingCache,plantMatrix,grassFade} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
 import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
@@ -580,12 +580,18 @@ export async function createR3D(G) {
     yield .66;
     const normals = terrainNormals(H,n1);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('aW', new T.BufferAttribute(aW, 4)); tg.setAttribute('normal', new T.BufferAttribute(normals, 3));
+    // The needle beds already stamped one byte per vertex. Share that array.
+    if(bedShade)tg.setAttribute('aBed', new T.BufferAttribute(bedShade, 1, true));
     yield .7;
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
     if(coastalRise)tmat.defines={...tmat.defines,WOODLAND_BED:1};
     tmat.onBeforeCompile = s => { s.uniforms.uCanopy=canopyLight; s.uniforms.uFrost=frost; s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
-      s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;');
-      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw; uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet, uFrost, uCanopy;
+      s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n#ifdef WOODLAND_BED\nattribute float aBed; varying float vBed;\n#endif\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;\n#ifdef WOODLAND_BED\nvBed = aBed;\n#endif');
+      s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw;
+        #ifdef WOODLAND_BED
+          varying float vBed;
+        #endif
+        uniform sampler2D uTex, uBlade, uDB; uniform vec3 uRock, uRoad, uPlaza, uSand, uSea; uniform float uWet, uFrost, uCanopy;
         float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         ${gravelShader}
         void gravel(inout vec3 ground, vec2 p, float dens, vec3 base, float soft){
@@ -634,6 +640,13 @@ export async function createR3D(G) {
           gr*=1.-max(0.,bl-floorPaint.b)*litter;
           vec3 leaf=mix(vec3(.12,.047,.013),vec3(.58,.28,.058),t1);
           gr=mix(gr,leaf,clamp((floorPaint.g-bl)*2.4,0.,1.)*litter);
+          // Shed needles lie under each crown, with a ragged ring of moss
+          // where the shade opens. Snow and roads below still cover both.
+          float bed=smoothstep(.05,.62,vBed+vBed*(.6*(t4-.5)+.5*(t1-.5)));
+          float needle=smoothstep(.4,.6,bl);
+          gr*=mix(vec3(1.),mix(vec3(.72,.7,.74),vec3(1.66,1.32,.9),needle),bed*.85);
+          float moss=smoothstep(.46,.62,t3+.55*(t4-.5))*smoothstep(.08,.34,bed)*(1.-smoothstep(.56,.92,bed));
+          gr=mix(gr,gr*vec3(.86,1.45,.96)+vec3(.003,.022,.01)*(.4+bl),moss*.82);
         #endif
         // snow: blue hollows and a glitter of ice
         float sn = smoothstep(0.35, 0.65, vW.w + edge * 0.5);
@@ -1033,7 +1046,7 @@ export async function createR3D(G) {
     water = new T.Mesh(new T.PlaneGeometry(N + 700, N + 700), wm); water.rotation.x = -Math.PI / 2; water.position.set(N / 2, WL, N / 2); land.add(water);
     yield .91;
     makeNature();
-    grass = meadowMesh(tuftGeo(), tufts);
+    grass = meadowMesh(tuftGeo(coastalRise), tufts);
     flowers = meadowMesh(flowerGeo(), flowerPatch);
     stoneC = cols[STONE].clone().lerp(new T.Color('#c4c0bc'), 0.5); makeDeco();
   }
@@ -3081,6 +3094,7 @@ export async function createR3D(G) {
   const cherryStride=6, cherrySources=new Float32Array(32*cherryStride);
   let cherryEnd=0;
   const treeBox=new T.Box3();
+  const cleared=clearingCache([woodClutter,hollowClutter,meadowClutter,wardClutter,clearingClutter,outlandClutter]);
   function fillNature() {
     const rest=G.sleep;
     cherryEnd=0;
@@ -3090,6 +3104,8 @@ export async function createR3D(G) {
     const glade=FL===1&&G.P.stats.lostForest?.campaign&&!G.P.stats.lostForest.done&&!wardStreet;
     const wood=glade&&woodWorld(G.P.stats.lostForest);
     const forestRoad=FL===1&&inClearing(G.P.stats.lostForest);
+    // Bits follow the order of the tests given to the cache.
+    const clearings=(wood?3:0)|(glade?4:0)|(wardStreet?8:0)|(forestRoad?48:0);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       // Skip an entire hidden chunk row without touching its grid cells.
       // Preserve row order for instance limits and transparent foliage.
@@ -3130,7 +3146,7 @@ export async function createR3D(G) {
       }
     }
     function plant(o){
-      if (o.gone||(wood&&(woodClutter(o)||hollowClutter(o)))||(glade&&meadowClutter(o))||(wardStreet&&wardClutter(o))||(forestRoad&&(clearingClutter(o)||outlandClutter(o)))) return; let key, tree = false, s = 1;
+      if (o.gone||cleared(o,clearings)) return; let key, tree = false, s = 1;
       if (o.type === 'tree') { if (o.down) key = 'stump'; else { tree = true; key = o.charred ? 'charred' : o.kind === 'willow' ? 'willow' : o.kind === 'maple' || o.kind === 'blossom' || o.kind === 'birch' ? o.kind + (o.v % 2) : o.oak ? 'oak' + (o.v % 2) : (o.snowy ? 'pineS' : 'pine') + (o.v % 2);
         /* one pine in twelve stands dead: bare trunks thicken a forest without closing its roof */
         if (FL === 1 && deadPine(o)) key = 'charred'; } }
@@ -3173,6 +3189,7 @@ export async function createR3D(G) {
   const YEL = new T.Color(0.72, 1, 0.42), lastGrass = new T.Vector3(1e9, 0, 0), FLOWER = ['#fff0ca', '#ad88d7', '#ed7695', '#9cc9e6', '#f9b54f'];
   const grassRadius = 18, grassStep = 2.2;
   const grassWindow=new GrassWindow(grassRadius);
+  const upright=new T.Matrix4();
   function fillGrass() {
     const P = foc(), pcx = P.x / TS, pcz = P.y / TS; if (Math.hypot(pcx - lastGrass.x, pcz - lastGrass.z) < grassStep && built === lastGrass.y) return; lastGrass.set(pcx, built, pcz);
     const forestRoad=FL===1 && G.P.stats.lostForest, townRoad=inWard(forestRoad);
@@ -3280,9 +3297,9 @@ export async function createR3D(G) {
           seeds[at]=i+h2(i*3.1+k*1.3,j*7.7);
           seeds[at+1]=j+h2(i*5.3+k*2.9,j*2.9+k);
         }
-        const x=seeds[at],z=seeds[at+1],d=Math.hypot(x-pcx,z-pcz);
+        const x=seeds[at],z=seeds[at+1];
         const range=outcrop ? 12 : mobileSurface&&k>=3&&k>=dens*.5 ? 13+(k%3) : RG;
-        const fade=clamp((range-d)/4);
+        const fade=grassFade(x-pcx,z-pcz,range);
         if(fade<=0)continue;
         if(seeds[at+2]===0){
           seeds[at+2]=-1;
@@ -3310,13 +3327,14 @@ export async function createR3D(G) {
         }
         const y=seeds[at+2],hs=seeds[at+3],field=seeds[at+4];
         CC.fromArray(seeds,at+5);
-        D.position.set(x, y - 0.02, z); D.rotation.set(0, hs * 6.283*(1-field*.92), 0);
-        D.scale.setScalar((0.3 + hs * 0.3) * fade * (t === SNOW ? 0.6 : 1));
-        if(outcrop)D.scale.multiplyScalar(.67);
-        D.scale.y*=(1+field*1.2)*(grove ? .72+.55*drift : 1);
-        D.updateMatrix();
-        tufts.add(D.matrix, CC);
-        if (FL !== 2 && flowerPatch.count < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) { D.scale.setScalar((b === 3 ? 0.8 : 0.55) * (1 + hs * 0.6) * fade); D.position.x += 0.2; D.updateMatrix(); flowerPatch.add(D.matrix, CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[grove&&hs<.78?Math.min(4,Math.floor(drift*5)):(hs*97|0)%5])); }
+        const yaw=hs*6.283*(1-field*.92),c=Math.cos(yaw),s=Math.sin(yaw);
+        const size=(.3+hs*.3)*fade*(t===SNOW?.6:1)*(outcrop?.67:1);
+        const height=size*(1+field*1.2)*(grove?.72+.55*drift:1);
+        tufts.add(plantMatrix(upright,x,y-.02,z,c,s,size,height),CC);
+        if (FL !== 2 && flowerPatch.count < 1400 && (b === 3 ? k < 3 && h2(i * 1.9 + k, j * 4.3) > 0.3 : b === 6 ? k === 0 && h2(i * 1.9, j * 4.3) > 0.55 : k === 0 && t === GRASS && h2(i * 1.9, j * 4.3) > 0.8)) {
+          const bloom=(b===3?.8:.55)*(1+hs*.6)*fade;
+          flowerPatch.add(plantMatrix(upright,x+.2,y-.02,z,c,s,bloom),CC.set(b === 6 ? (hs > 0.5 ? '#ff9ac8' : '#ffd0e4') : FLOWER[grove&&hs<.78?Math.min(4,Math.floor(drift*5)):(hs*97|0)%5]));
+        }
       }
     }
     showPlants(ferns, nf);
@@ -7302,9 +7320,26 @@ export async function createR3D(G) {
      quality governor can put the renderer in (effects on, effects off, effects and shadows off). Without this a quality step, or a prop
      that appears for the first time, links its programs inside a frame and the game freezes for that long. */
   const warmSeen=new Set(), warmQ=[], warmView=new T.Group(); let warmAt=0, warmScanAt=0;
-  function warmScan(){ scene.traverse(o=>{ if(!(o.isMesh||o.isSprite||o.isLine||o.isPoints)||!o.material||!o.geometry&&!o.isSprite)return; const ms=Array.isArray(o.material)?o.material:[o.material]; let k='';
-      for(const m of ms)if(m)k+=m.uuid+m.version; k+=(o.isSkinnedMesh?'s':'')+(o.isInstancedMesh?'i':'')+(o.receiveShadow?'r':'')+(o.morphTargetInfluences?'m':'')+(o.geometry&&o.geometry.attributes&&o.geometry.attributes.color?'c':'');
-      if(warmSeen.has(k))return; warmSeen.add(k); warmQ.push(o); }); }
+  function queueMaterial(o){
+    if(!(o.isMesh||o.isSprite||o.isLine||o.isPoints)||!o.material||(!o.geometry&&!o.isSprite))return;
+    const mat=o.material;
+    let k='';
+    if(Array.isArray(mat)){
+      for(const m of mat)if(m)k+=m.uuid+m.version;
+    }else k=mat.uuid+mat.version;
+    k+=(o.isSkinnedMesh?'s':'')+(o.isInstancedMesh?'i':'')+(o.receiveShadow?'r':'')+
+      (o.morphTargetInfluences?'m':'')+(o.geometry?.attributes?.color?'c':'');
+    if(warmSeen.has(k))return;
+    warmSeen.add(k);
+    warmQ.push(o);
+  }
+  function warmScan(){
+    // Link the surrounding district first, ahead of hidden props. The
+    // second traversal skips those same subtrees and reuses the queue.
+    const district=borough.visible?borough:clearing;
+    if(district.visible)district.traverse(queueMaterial);
+    for(const obj of scene.children)if(obj!==district||!district.visible)obj.traverse(queueMaterial);
+  }
   globalThis.__warmLeft=()=>warmQ.length;
   /* Props that are built but not yet shown (a jar, a knife, a lantern) get their shaders linked a few at a time in the
      background, so the frame they first appear in does not hitch. */
@@ -7343,7 +7378,8 @@ export async function createR3D(G) {
     try{
       // Link the same material variants the first camera sweep will use.
       // A late clearing gets its own pass without rescanning the whole scene.
-      if(G.openingStage?.warmFade)subject.traverse(prepareFade);
+      const ward=FL===1&&borough.visible&&inWard(G.P.stats.lostForest);
+      if(G.openingStage?.warmFade||ward)subject.traverse(prepareFade);
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       const volume=new T.Frustum().setFromProjectionMatrix(
