@@ -3062,13 +3062,15 @@ body:has(#roadReader[open]) :is(#hud,#ui,#subs,#useMore,#toast,#controls,#touch)
     touch-action:manipulation;
   }
   & .roadLater {background:#110d14e8;border-color:#967e6b9c;color:#f3ded1}
+  & button:disabled {opacity:.58;cursor:default}
   & button:focus-visible {outline:2px solid #ffe6ba;outline-offset:-4px}
 }
 #journal .roadStories {
   & summary {font:600 14px/1.4 var(--caps);letter-spacing:.04em;cursor:pointer;padding-block:8px;color:#efd5ad}
   & article small {color:#edb4c7;letter-spacing:.04em}
   & article+article {padding-top:12px;border-top:1px solid #f7d39642}
-  & .meet {min-height:42px}
+  & .roadActions {display:flex;flex-wrap:wrap;gap:0 8px}
+  & .meet {min-height:44px;min-width:84px;max-width:100%}
 }
 @media (max-height:480px) {
   #roadReader[open] {

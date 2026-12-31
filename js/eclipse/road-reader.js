@@ -1,21 +1,53 @@
 import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {stories,location,sites,storyById} from './road-stories.js';
+import {pageReader,sceneVoice,narrated} from './voice.js';
+import {readingGate} from './reading.js';
 
 const firstClue='Follow red knots west from the Old Logging Road. Inspect the rope bed under the rock.';
+const coldClue='Light the cold lamp under the Listening Rock, west of the Old Logging Road.';
+const listen=text=>narrated('story-page',text)?
+  '<button type="button" class="meet" data-road-listen>Listen</button>':'';
+
+// Reuse the exact words on the current card, including the next-day letter.
+// Listening never reopens an encounter or changes the player's route.
+let reading;
+export function stopRoadReading(){
+  if(!reading)return;
+  reading.clip.stop();
+  reading.button.textContent='Listen';
+  reading=null;
+}
+export function listenToStory(button){
+  const same=reading?.button===button;
+  stopRoadReading();
+  if(same)return;
+  const text=button.closest('article')?.querySelector('p')?.textContent;
+  if(!narrated('story-page',text))return;
+  const clip=sceneVoice()?.play('Narrator',text);
+  if(!clip)return false;
+  reading={button,clip};
+  button.textContent='Stop';
+  requestAnimationFrame(function tick(){
+    if(reading?.clip!==clip)return;
+    if(!button.isConnected||button.closest('details:not([open])')||!clip.held())stopRoadReading();
+    else requestAnimationFrame(tick);
+  });
+}
+
 export function storyPages(f,day,marker,canMark,esc){
   let active='',leads='',finished='';
   for(const q of stories){
     const key=f.errands?.[q.id],s=q.step(f,day);
     if(s?.done){
-      finished+='<article><h3>'+esc(q.title)+'</h3><p>'+esc(s.line)+'</p></article>';
+      finished+='<article><h3>'+esc(q.title)+'</h3><p>'+esc(s.line)+'</p>'+listen(s.line)+'</article>';
       continue;
     }
     if(!s&&key!==undefined)continue;
     const goal=location(q,f,day),marked=marker?.field==='roadStory'&&marker.story===q.id;
-    const summary=s?.hint||(f.step>=3?'Light the cold lamp under the Listening Rock, west of the Old Logging Road.':firstClue);
+    const summary=s?.hint||(f.step>=3?coldClue:firstClue);
     const name=key?q.title:q.id==='thread'&&!s?'Red knots':q.title;
     const button=canMark?'<button type="button" class="meet" data-road-mark="'+q.id+'">'+(marked?'Remove pin':marker?'Replace pin':'Mark trail')+'</button>':'';
-    const card='<article class="jentry"><small>'+esc(goal.name)+'</small><h3>'+esc(name)+'</h3><p>'+esc(summary)+'</p>'+button+'</article>';
+    const card='<article class="jentry"><small>'+esc(goal.name)+'</small><h3>'+esc(name)+'</h3><p>'+esc(summary)+'</p><div class="roadActions">'+button+listen(summary)+'</div></article>';
     if(key)active+=card;else leads+=card;
   }
   return '<section class="roadStories"><h4 class="jsec">Forest stories</h4>'+
@@ -37,10 +69,27 @@ export function readStory(offer,s,commit,pin,finish){
   d.innerHTML='<div class="roadWords"><small id="roadName"></small><strong></strong><p id="roadLine" aria-live="polite"></p></div><div class="roadAnswers"><p></p><section></section></div>';
   const title=d.querySelector('small'),speaker=d.querySelector('strong'),line=d.querySelector('#roadLine'),
     next=d.querySelector('.roadAnswers p'),row=d.querySelector('section');
-  let closed=false,acted=false;
+  let closed=false,acted=false,clip=null;
+  // Road Stories are read aloud and wait to be heard. Villain pages are not.
+  const gate=offer.roadStory?readingGate(()=>line.textContent,()=>{
+    if(!closed&&d.isConnected)return true;
+    clip?.stop();return false;
+  },ready=>{
+    for(const b of row.children)b.disabled=!ready;
+    if(ready)focusStory(d,row.children);
+  }):null;
+  const ready=()=>!gate||gate.check();
+  function speak(who){
+    if(!gate)return;
+    clip=sceneVoice()?.play(pageReader(who,line.textContent),line.textContent,line,speaker);
+    if(clip)gate.hold=clip.held;
+    const waiting=!gate.check();
+    for(const b of row.children)b.disabled=waiting;
+  }
   function end(){
     if(closed)return;
     closed=true;
+    clip?.stop();
     if(d.open)d.close();
     d.remove();
     finish();
@@ -49,11 +98,14 @@ export function readStory(offer,s,commit,pin,finish){
     const b=document.createElement('button');
     b.type='button';b.textContent=text;
     if(back)b.className='roadLater';
-    b.onclick=e=>{e.stopPropagation();if(!closed&&d.open)fn()};
+    if(gate)b.disabled=true;
+    b.onclick=e=>{e.stopPropagation();if(!closed&&d.open&&ready())fn()};
     row.append(b);return b;
   };
   title.textContent=q.title;
-  speaker.textContent=s.speaker;
+  // These observations come from the journal, not the selected hero.
+  speaker.textContent=gate&&s.speaker==='You'?'Your journal':
+    gate&&s.speaker==='Nell'?'Nell’s letter':s.speaker;
   line.textContent=s.line;
   for(const a of s.actions)button(a.label,()=>{
     if(acted)return;
@@ -61,6 +113,8 @@ export function readStory(offer,s,commit,pin,finish){
     const answer=commit(a.next);
     if(!answer){end();return}
     d.dataset.answered='yes';
+    // Stop the old take before its caption is replaced.
+    clip?.stop();clip=null;gate?.restart();
     speaker.textContent=answer.heading??(answer.next.done?'Story complete':sites[s.at].name);
     line.textContent=answer.reply;
     d.querySelector('.roadWords').scrollTop=0;
@@ -71,14 +125,17 @@ export function readStory(offer,s,commit,pin,finish){
     // Place the destination action away from rapid taps on Continue.
     if(!answer.next.done&&!answer.following)button(answer.hasPin?'Replace map pin':'Mark trail',()=>{if(performance.now()-answered>350){pin();end()}});
     else if(answer.following)next.textContent+='  ·  Trail marked';
+    speak('Narrator');
     focusStory(d,row.children);
   });
   if(s.actions.length)button(s.back||'Another time',end,true);
   else button(s.close||'Fold the note',end);
-  d.addEventListener('cancel',e=>{e.preventDefault();end()});
+  d.addEventListener('cancel',e=>{e.preventDefault();if(ready())end()});
   d.addEventListener('close',end,{once:true});
   d.onkeydown=e=>{e.stopPropagation();arrowChoice(e,row.children)};
   document.body.append(d);
   d.showModal();
+  speak(s.speaker);
   focusStory(d,row.children);
+  gate?.start();
 }

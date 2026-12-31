@@ -4,6 +4,7 @@ export const roadTraders = {
     role:'Keeper of the wayside lamps',idle:'When a wick smokes, trim the black tip. A flame that small can still bring someone home.',
     order:{id:'road-lamps',title:'The unlit bend',t:'deliver',key:'gel',n:3,xp:55,gift:[['tonic',1],['hide',2]],
       goal:'Bring three measures of slime gel',offer:'Lost a lamp at the bend last night. A boy walked right past the turning in the rain. Bring three measures of slime gel. I can stretch the last of my oil with it.',
+      ready:'You found the gel. Shall we try it in the lamp?',
       wait:'Three measures of gel. You can find slimes by the water. Keep out of reach when they draw back.',
       done:'Ilsa tips a drop onto the wick. It catches with a low blue hiss. “There. You can see the turn from the bridge now.”'}
   },
@@ -11,6 +12,7 @@ export const roadTraders = {
     role:'Bridge carpenter',idle:'Walk on the nail heads. There’s a beam under every one.',
     order:{id:'road-planks',title:'A gap underfoot',t:'deliver',key:'wood',n:5,xp:45,gift:[['iron',2],['hide',1]],
       goal:'Bring five pieces of wood',offer:'See the little boot print at the edge of that split plank? Five pieces of wood will let me replace the whole run before another child steps through.',
+      ready:'That’s enough timber. Ready to pass it up?',
       wait:'Five sound lengths. Take them from the trees uphill. The bank wood rots from the heart out.',
       done:'Bram lays the timbers side by side. He cuts the piece with the boot print free. “I’ll keep this above the bench. So I remember who I’m building for.”'}
   },
@@ -19,6 +21,7 @@ export const roadTraders = {
     stock:{'pet:cat':180,'pet:hare':45,cooked:6,fish:5},
     order:{id:'road-strays',title:'The quiet bowl',t:'deliver',key:'fish',n:2,xp:40,gift:[['berry',4],['gel',3]],
       goal:'Bring two uncooked fish',offer:'A cat with a torn ear sleeps under my steps. She waits for me to go inside before she eats. Two fresh fish should see her through the cold.',
+      ready:'Two fresh fish. Shall we leave them by the steps?',
       wait:'Two fish, please. I’ll pick out the bones. Pell has rods if you need one.',
       done:'Mei sets the bowl down and turns away. This time a paw slips out before she reaches the door.'}
   },
@@ -27,6 +30,7 @@ export const roadTraders = {
     stock:{wood:2,hide:7,stone:2,iron:14,gel:5,tonic:15},
     order:{id:'road-splints',title:'The porter’s wrist',kit:'bandage',n:2,xp:55,gift:[['hide',3],['wood',4]],
       goal:'Bring two packed bandages',offer:'The porter slipped unloading the kiln cart. Can you bind two splints? Wood and hide will do. If you already have dressings, bring those.',
+      ready:'Good, the bandages are dry. May I take them to the cart?',
       wait:'Two bandages, packed. Keep them dry on the way over.',done:'Kaji fits one beneath the porter’s sleeve and tucks the spare behind the seat. He gives you enough leather to roll a bed for the road.'}
   },
   nettle:{
@@ -34,6 +38,7 @@ export const roadTraders = {
     stock:{berry:3,fish:5,pepper:6,cooked:8,tonic:15},
     order:{id:'road-supper',title:'Before the coals fade',key:'cfish',t:'deliver',n:2,xp:50,gift:[['cooked',3],['pepper',2]],
       goal:'Bring two grilled fish',offer:'Two late walkers are due at dusk. If you catch anything, grill two fish and bring them here. I’ll wrap some supper for your own walk.',
+      ready:'That smells good. Are those for the two heading up the pass?',
       wait:'Two fish, grilled through. Raw fish won’t keep in the basket.',done:'Nettle sets two plates by the banked coals. Your share goes into a folded leaf with a twist of emberberries.'}
   },
   pell:{
@@ -41,6 +46,7 @@ export const roadTraders = {
     stock:{rod:30,wood:2,stone:2,hide:7,iron:14,tonic:15,'pet:hare':45,'mount:elk':120},
     order:{id:'road-bedroll',title:'A dry place to sleep',kit:'bed',n:1,xp:65,gift:[['wood',6],['stone',3]],
       goal:'Bring one packed bedroll',offer:'A family came in with their blankets soaked through. Could you spare a bedroll for the loft? Leave it rolled so I can carry it up.',
+      ready:'Is that the bedroll for the family upstairs?',
       wait:'Bring the roll here before you set it down at camp.',done:'Pell carries the roll upstairs. When he comes back he sets aside dry wood and hearthstones for your next fire.'}
   }
 };

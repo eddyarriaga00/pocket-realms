@@ -4,7 +4,7 @@ import { restScene, sleepingPlace, restLength, ease as restEase } from './eclips
 import {miniTerrain} from './eclipse/mini-terrain.js';
 import {compassNeedle,radius as compassRadius} from './eclipse/compass.js';
 import * as errands from './eclipse/road-stories.js';
-import {readStory,storyPages} from './eclipse/road-reader.js';
+import {readStory,storyPages,listenToStory,stopRoadReading} from './eclipse/road-reader.js';
 import * as rogues from './eclipse/villains.js';
 import {outpostDesk} from './eclipse/kiln-rooms.js';
 import {createHunterWatch,wildMonster,HUNTERS} from './eclipse/night-watch.js';
@@ -7822,13 +7822,17 @@ const VOICE = { ilsa: 340, bram: 170, pell: 280, nettle: 420, vara: 250, wren: 4
 /* ---------- story scenes: a chapter's words play as a scene. Bars close in, the camera drops to a two-shot, the lines type out
    a page at a time (tap after the line finishes), and the choice waits on the last page ---------- */
 let cine = null, speechLeft = 0, replyClip = null;
+let queuedReply;
 // Typing blips never talk over a recording.
 function talkBlips(base, n = 6) { if (!sceneVoice()?.speaking()) babble(base, n); }
-function beginReply() {
+function beginReply(nextLine) {
   if (cine || shopOn) return;
   const text = $('#talkText').textContent;
   replyClip?.stop();
   replyClip = talkNpc && sceneVoice()?.play(talkNpc.name,text,null,$('#talkName b'));
+  // A witness may greet you before discussing an order. Give both exact
+  // captions their own turn so the greeting can't silence the order.
+  queuedReply = nextLine;
   speechLeft = lineSeconds(text);
   $('#talkBtns').inert = speechLeft > 0;
   $('#talk').classList.toggle('readingLine',speechLeft > 0);
@@ -7837,6 +7841,7 @@ function speakingNow() { return cine ? !cine.ready : speechLeft>0 || !!replyClip
 function clearReply() {
   replyClip?.stop();
   replyClip = null;
+  queuedReply = undefined;
   speechLeft = 0;
   $('#talkBtns').inert = false;
   $('#talk').classList.remove('readingLine');
@@ -7899,7 +7904,12 @@ function cineTick(dt) {
     if (!paused) {
       const held=replyClip?.held();
       speechLeft=Math.max(0,speechLeft-dt);
-      if(!speechLeft&&!held)clearReply();
+      if(!speechLeft&&!held){
+        if(queuedReply){
+          $('#talkText').textContent=queuedReply;
+          beginReply();
+        }else clearReply();
+      }
     }
     return;
   }
@@ -7984,7 +7994,7 @@ function renderTalk() {
   const followUp=trader&&nq().done[trader.order.id]&&roadFavors.find(f=>f?.from===n.id);
   const role=traderRole(n);
   $('#talkName').innerHTML = `<b>${n.name}</b><small>${role}</small>`;
-  $('#talkText').textContent = st === 'none' ? followUp?.line||(inTale()&&roadTraders[n.id]?.idle)||n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : q.done; $('#talkText').classList.remove('more');
+  $('#talkText').textContent = st === 'none' ? followUp?.line||(inTale()&&roadTraders[n.id]?.idle)||n.idle : st === 'offer' ? q.offer : st === 'busy' ? q.wait : roadOrders.includes(q) ? q.ready : q.done; $('#talkText').classList.remove('more');
   if (!cine && cineStart(n, q, st)) { /* the scene types its own text */ } else if (cine && (cine.q !== q || cine.st !== st)) cineEnd();
   $('#talkQuest').innerHTML = q ? `<b>${st === 'ready' ? '✓' : q.ch ? '★' : '◆'} ${q.ch ? assignmentLabel(q) + ' · ' : ''}${q.title}</b><span>${requestHint(q)}${q.ask ? '' : ` <em>·&nbsp;${p}/${q.n}</em>`}</span><small>Reward: +${q.xp} XP · ${tradeMoney(Math.round(q.xp / 5))}${exploringEclipse()||P.stats.lostForest?.college?' · +10 local standing':''}${q.gift.map(([k, v]) => ` · <img src="${ICON_URL[k]}" alt="">${v} ${ITEM_NAMES[k]}`).join('')}</small>` : '';
   $('#talkQuest').className = q ? st : 'hide';
@@ -7998,13 +8008,14 @@ function renderTalk() {
   const actions = $('#talkBtns');
   actions.dataset.quest = q?.id || '';
   // A skipped last page must never force a turn-in or a permanent engraving.
-  if(st==='ready'&&P.stats.lostForest?.college&&q.ch>=1&&guidedLesson(q))
+  if(st==='ready'&&(roadOrders.includes(q)||P.stats.lostForest?.college&&q.ch>=1&&guidedLesson(q)))
     actions.insertAdjacentHTML('beforeend','<button data-talk="bye">Come back later</button>');
   if(P.stats.lostForest?.campaign)actions.insertAdjacentHTML('beforeend','<button data-talk="chat">Just talk</button>');
   if (other) actions.insertAdjacentHTML('beforeend', `<button data-talk="switch">${questState(other) === 'ready' ? '✓ ' : ''}${other.ch ? 'Main story' : 'Side quest'}</button>`);
   for (const x of interviews(n)) actions.insertAdjacentHTML('beforeend', `<button data-talk="ask" data-request="${x.id}">Ask · ${x.title}</button>`);
   if (n.shop) $('#talkBtns').insertAdjacentHTML(cine?.register?'beforeend':'afterbegin',
     '<button data-talk="shop">'+(classic&&!cine?.register?'🛒 ':'')+'Trade</button>');
+  let nextLine;
   if(trader){
     if(r3&&!ROOM.inside&&(n.id==='ilsa'||n.id==='bram'))
       actions.insertAdjacentHTML('beforeend','<button data-talk="practice">'+(n.id==='ilsa'?'Coach the students':'Coach the blade trial')+'</button>');
@@ -8018,14 +8029,17 @@ function renderTalk() {
     const recent=state==='afraid'||state==='wary'||charter.witnessedThreat(P.stats,n.id)?memory:
       raid?.watch?.id===n.id?(raid.watch.warned?'They’re inside. Watch the road!':'Signal here. I’ll get them under cover.'):
       watch.response(P.stats.lostForest,n.id)||memory;
-    if(recent&&!cine)$('#talkText').textContent=recent+(log&&st==='none'?'':' '+$('#talkText').textContent);
+    if(recent&&!cine){
+      if(!log||st!=='none')nextLine=$('#talkText').textContent;
+      $('#talkText').textContent=recent;
+    }
     if(watchField()&&(watchReady()||log||raid?.watch)){
       const caption=log?.aid&&!log.vote?'Decide relief':'Road watch';
       actions.insertAdjacentHTML('afterbegin','<button data-talk="road-watch">'+caption+'</button>');
     }
     actions.insertAdjacentHTML('beforeend','<button data-talk="house">Speak privately</button>');
   }
-  if (!cine) beginReply();
+  if (!cine) beginReply(nextLine);
   if(trader && roadMemory(n.id)){
     if(cine)cineShow();
     actions.insertAdjacentHTML('beforeend','<button data-talk="memory">Ask about Elias</button>');
@@ -11102,7 +11116,7 @@ let jTab = 'story', jNoteOpen = null, jNew = null;
 const giverOf = q => { const f = +Object.keys(NPC_DEFS).find(f => NPC_DEFS[f].some(d => d.id === q.from)); return { f, name: NPC_DEFS[f].find(d => d.id === q.from).name }; };
 function jlog(text, kind = '') { const l = (P.stats.log ||= []); l.push({ d: clock.day, f: FLOOR, t: text, k: kind }); if (l.length > 90) l.splice(0, l.length - 90); phoneBadge('msg', true); }
 function openJournal(tab, fresh) { if (!started || P.dead) return; if (tab) jTab = tab; jNew = fresh || null; toggleBag(false); toggleMap(false); closeTalk(); closeJobs(); $('#journal').inert = false; $('#journal').classList.add('open'); $('#journal').classList.toggle('pop', !!fresh); paused = true; document.body.classList.add('menu-open'); phoneBadge('msg', false); sfx(fresh ? 'page' : 'book'); renderJournal(); }
-function closeJournal() { const j = $('#journal'); if (!j.classList.contains('open')) return; if (j.contains(document.activeElement)) document.activeElement.blur(); j.inert = true; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
+function closeJournal() { stopRoadReading(); const j = $('#journal'); if (!j.classList.contains('open')) return; if (j.contains(document.activeElement)) document.activeElement.blur(); j.inert = true; j.classList.remove('open'); jNew = null; paused = overlayOpen(); document.body.classList.toggle('menu-open', paused); save(); }
 const jesc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function meetButton(id) {
   return npcs.some(n=>n.id===id) ? `<button class="meet" data-meet="${id}">${inTale()?'Mark trail':'GPS'}</button>` : '';
@@ -11307,6 +11321,7 @@ const J_PAGES = {
   },
 };
 function renderJournal() {
+  stopRoadReading();
   if (!$('#journal').classList.contains('open')) return;
   const early=!!earlyTrail(P.stats.lostForest);
   $('#journal').classList.toggle('earlyTrail',early);
@@ -11452,6 +11467,11 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   if(t.closest('[data-watch-road]')&&raid?.watch){
     const shelter=t.closest('[data-watch-road]').dataset.watchRoad==='door';
     fieldRoute(shelter?raid.door:raid.at,shelter?watch.location(raid.watch.id):'Hold the road','roadWatch');return;
+  }
+  const listen=t.closest('[data-road-listen]');
+  if(listen){
+    if(listenToStory(listen)===false)toast('Check the sound and effects volume to hear this entry.');
+    return;
   }
   const story=t.closest('[data-road-mark]');
   if(story&&exploringEclipse()){

@@ -48,7 +48,7 @@ const node=()=>{const on=new Set;return {inert:false,contains:()=>false,classLis
   toggle:(k,v=!on.has(k))=>{v?on.add(k):on.delete(k);return v;}}};};
 const dom={'#bag':node(),'#journal':node(),'#map':node()};
 const line=start=>body(start,'\n');
-const panels=new Function('$','document','P','fieldPanel',
+const panels=new Function('stopRoadReading','$','document','P','fieldPanel',
   `let started=true,paused=false,jTab='story',jNew,itemSel,wipeArm;
   const toggleMap=()=>{},closeTalk=()=>{},closeJobs=()=>{},phoneBadge=()=>{},sfx=()=>{},renderJournal=()=>{},
     renderBag=()=>{},setTab=()=>{},pauseForMenu=()=>{},overlayOpen=()=>false,save=()=>{};
@@ -56,7 +56,7 @@ const panels=new Function('$','document','P','fieldPanel',
   ${line('function openJournal(')}
   ${line('function closeJournal(')}
   return {toggleBag,openJournal,closeJournal};`)(
-  s=>dom[s],{body:{classList:{toggle(){},add(){}}},activeElement:null},{dead:false},{reset(){}});
+  ()=>{},s=>dom[s],{body:{classList:{toggle(){},add(){}}},activeElement:null},{dead:false},{reset(){}});
 for(const [id,open,close] of [
   ['#bag',()=>panels.toggleBag(true),()=>panels.toggleBag(false)],
   ['#journal',()=>panels.openJournal(),()=>panels.closeJournal()]

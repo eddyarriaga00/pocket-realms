@@ -460,6 +460,12 @@ for(let id=1;id<=6;id++){
   beginReply();await advance(.1);clearReply();assert(r.sources[2].stopped&&!speakingNow());
   caption.textContent='Same speaker. Different wording.';
   beginReply();await advance(10);assert(!speakingNow());assert.equal(r.sources.length,3);
+  beginReply(cues.leo.text);await advance(10);await advance(.1);
+  assert.equal(caption.textContent,cues.leo.text);assert.equal(r.sources.length,4);
+  assert(btn.inert&&speakingNow());clearReply();
+  caption.textContent='Unrecorded greeting';
+  beginReply(cues.leo.text);clearReply();await advance(10);
+  assert.equal(r.sources.length,4,'leaving the trader cancels the order too');
 }
 // The greeting burst waits to see whether the first page has a recording.
 assert.match(game,/renderTalk\(\); if\(!cine\?\.clip&&!replyClip\)talkBlips\(/);

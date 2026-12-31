@@ -671,6 +671,15 @@ for(const [key,text] of Object.entries(chapterLines)){
   add({segment:'chapter',chapter,scene:chapterReading(chapter).title,branch,
     speaker:'Narrator',text,route:'chapter',routed:true,files:['js/eclipse/chapter-readings.js']});
 }
+const {roadInventory,tradeInventory}=await import('./road-lines.mjs');
+for(const {story:scene,speaker,branch,text,route} of tradeInventory())
+  add({segment:'road orders',chapter:null,scene,speaker,branch,text,route,speech:true,
+    files:['js/eclipse/road-trade.js']});
+const road=roadInventory();
+for(const {story:scene,speaker,text,route} of road.lines.concat(road.pages)){
+  add({segment:'road stories',chapter:null,scene,speaker,text,route,speech:speaker!=='Narrator',
+    files:['js/eclipse/road-stories.js','js/eclipse/watchers-thread.js','js/eclipse/woodland.js','js/eclipse/road-reader.js']});
+}
 const narrator=new Map(Object.entries(NARRATOR_CUES).map(([stem,cue])=>[cue.text,{stem,route:cue.route}]));
 for(const row of rows){
   const take=narrator.get(row.text);
