@@ -63,11 +63,11 @@ const assert = require('node:assert/strict');
       const next=page.locator('#forestScene[open] footer button').first();
       await next.tap();await next.tap();
       for(let i=0;i<2;i++){
-        await page.locator('.teaLive .mk-hold').dispatchEvent('pointerdown',{pointerId:81});
+        await page.locator('.teaLive:not(.reading) .mk-hold').dispatchEvent('pointerdown',{pointerId:81});
         await page.waitForFunction(i=>__tea.lv[i]>.75,i,{timeout:12000});
         await page.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup',{pointerId:81})));
       }
-      const foot=page.locator('.teaLive .cg-foot button');
+      const foot=page.locator('.teaLive:not(.reading) .cg-foot button');
       if(style!=='fast'){
         await foot.first().tap();await foot.first().tap();
         if(style==='full')await page.waitForFunction(()=>__game.P.stats.lostForest.child.threadAge===12);

@@ -3732,3 +3732,9 @@ body.r3d.storyHud.largeText #bag :is(.keys,.bind,.lslot b,.acard p) {font-size:1
 
 /* A later notice never hides the line still being spoken. */
 body #subs .line.speaking.speaking:not(:last-child){display:block}
+/* A queued line appears only when it is spoken. */
+body #subs .line.waiting.waiting{display:none}
+
+#childGame.teaLive.reading .cg-foot{opacity:.55}
+#childGame.teaLive .cg-stage:not(:has(.mk-bar)){font:500 16px/1.2 var(--serif);color:#f2ddb4;text-align:center}
+#childGame.teaLive .cg-say:has(span:empty){display:none}

@@ -181,7 +181,7 @@ async function fetchVoice(url, options) {
 // output() is null while sound is off or the context has not been unlocked.
 // hero() is the chosen portrait; full() asks for whole captions.
 export function createVoice(output, load = fetchVoice,
-  {hero = () => null, full = () => false, starting = () => {}, cues = CAST_CUES} = {}) {
+  {hero = () => null, full = () => false, starting = () => {}, waits = () => false, cues = CAST_CUES} = {}) {
   const cache = new Map();
   const cast = indexCast(cues);
   function find(speaker, text, elias) {
@@ -353,13 +353,56 @@ export function createVoice(output, load = fetchVoice,
 
   // A passing subtitle must never cut off a story page or keep talking after
   // the text leaves the screen. No frame loop for unrecorded or muted lines.
-  // Ambient barks give way to a recorded line; everything else waits as text.
+  // Ambient barks give way to a recorded line. Other lines stay as text,
+  // unless waits() lets them take their turn.
+  const queue = [];
+  const taken = ambient => !!current && !(current.row && !current.row.isConnected) &&
+    !(current.ambient && !ambient);
   function subtitle(speaker, text, row, ambient = false) {
-    const line = row?.isConnected && find(speaker, text, false);
-    if (!line) return;
-    // A removed row's clip may not have had its frame to stop yet.
-    if (current && !(current.row && !current.row.isConnected) && !(current.ambient && !ambient)) return;
+    if (!row?.isConnected || !find(speaker, text, false) || !output()) return;
+    if (!queue.length && !taken(ambient)) return say(speaker, text, row, ambient);
+    if (!ambient && waits()) return wait(speaker, text, row);
+  }
+
+  function wait(speaker, text, row) {
+    let clip = null, done = false;
+    function stop() {
+      done = true;
+      const at = queue.indexOf(entry);
+      if (at >= 0) queue.splice(at, 1);
+      clip?.stop();
+    }
+    function held() {
+      if (clip) return clip.held();
+      if (done) return false;
+      if (!row.isConnected || !output()) stop();
+      else if (queue[0] === entry && !taken(false)) {
+        queue.shift();
+        row.classList?.remove('waiting');
+        clip = say(speaker, text, row, false);
+        done = !clip;
+      }
+      return !done;
+    }
+    const entry = {held, stop,
+      get duration() { return clip?.duration; },
+      get live() { return clip ? clip.live : !done; },
+      get time() { return clip ? clip.time : done ? null : 0; }
+    };
+    queue.push(entry);
+    row.classList?.add('waiting');
+    requestAnimationFrame(function frame() {
+      if (!clip && held() && !clip) requestAnimationFrame(frame);
+    });
+    return entry;
+  }
+
+  // A story page has the floor. Lines still waiting stay as text.
+  const unqueue = () => [...queue].forEach(entry => entry.stop());
+
+  function say(speaker, text, row, ambient) {
     // A walking exchange gets the same speaker-by-speaker captions as a page.
+    const line = find(speaker, text, false);
     const mixed = line.first === 'Narrator' || line.breaks?.some(cue => cue[2] === 'Narrator');
     const caption = mixed && row.querySelector?.('span');
     const clip = play(speaker, text, caption?.textContent === text ? caption : null, false, row.querySelector?.('b'));
@@ -375,9 +418,14 @@ export function createVoice(output, load = fetchVoice,
     });
     return clip;
   }
-  const status = {subtitle, speaking: () => !!current, busy: () => !!current && !current.ambient};
-  const later = {...status, play: (speaker, text, caption, heading) => play(speaker, text, caption, false, heading)};
-  const api = {...status, play: (speaker, text, caption, heading) => play(speaker, text, caption, true, heading),
+  const status = {subtitle, speaking: () => !!current || !!queue.length,
+    busy: () => !!queue.length || !!current && !current.ambient};
+  const page = elias => (speaker, text, caption, heading) => {
+    unqueue();
+    return play(speaker, text, caption, elias, heading);
+  };
+  const later = {...status, play: page(false)};
+  const api = {...status, play: page(true),
     motion: () => current?.motion(), preload, scope: beat => opening(beat) ? api : later};
   return api;
 }

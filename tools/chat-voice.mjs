@@ -108,7 +108,8 @@ const said=[],CH={el:{x:0,y:0},elTo:{x:20,y:0},voice:{speaking:()=>speaking},bar
 const step=()=>walk(CH,{x:5,y:0},1,{lantern:true,to:[20,0],r:2},.1,(...a)=>said.push(a),()=>'wait',()=>{},WAIT,FAR,AHEAD);
 step();assert.deepEqual(said,[]);
 speaking=false;step();step();
-assert.deepEqual(said,[['Elias',HOME,'bark']]);
+// A directed warning keeps the floor if the player taps Go in mid-line.
+assert.deepEqual(said,[['Elias',HOME]]);
 // The return trip never asks for a light that is already burning.
 const homeCalls=new Set();
 for(let i=0;i<WAIT.length*2;i++){
@@ -375,8 +376,10 @@ for(const [keptJar,answer,file] of [[true,BOOTS,'road-boots.mp3'],[false,JAR,'ro
 const hush=new Function('CH','childActive','childBeat','document',cut('function hushChildTrail(){','function keepToForest')+'hushChildTrail()');
 for(const [beat,stops] of [[post,true],[CHILD.find(b=>b.bugs),true],[{},false]]){
   const a=real();a.chat('Elias',CALL);await a.run();
-  const state={homeNotes:[0]};
-  hush(state,()=>true,()=>beat,{querySelector:s=>a.subs.querySelector(s.replace('#subs ',''))});
+  const state={homeNotes:[0],pendingUse:{beat:2}};
+  hush(state,()=>true,()=>beat,{querySelectorAll:s=>a.subs.children.filter(row=>
+    s.split(',').some(selector=>row.classList.contains(selector.split('.')[1])))});
+  assert.equal(state.pendingUse,null);
   await a.run();
   assert.equal(state.homeNotes,null);
   assert.equal(!!a.sources[0].stopped,stops);assert.equal(a.voice.scope().speaking(),!stops);

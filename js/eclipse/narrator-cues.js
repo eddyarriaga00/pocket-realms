@@ -1,5 +1,16 @@
 // Exact, authored readings. A changed sentence waits for a new take.
 export const NARRATOR_CUES = {
+  "chirp-sing1": {"route": "subtitle", "text": "One chirp. Follow the lights through the grass."},
+  "chirp-sing2": {"route": "subtitle", "text": "Two chirps. Follow the lights through the grass."},
+  "chirp-sing3": {"route": "subtitle", "text": "Three chirps. Follow the lights through the grass."},
+  "chirp-near1": {"route": "subtitle", "text": "One chirp. Crouch and watch the grass."},
+  "chirp-near2": {"route": "subtitle", "text": "Two chirps. Crouch and watch the grass."},
+  "chirp-near3": {"route": "subtitle", "text": "Three chirps. Crouch and watch the grass."},
+  "chirp-heard": {"route": "subtitle", "text": "It heard your feet. Stand still and watch the dots fade."},
+  "chirp-quiet": {"route": "subtitle", "text": "The cricket’s gone quiet. Crouch and move a little slower."},
+  "chirp-jump": {"route": "subtitle", "text": "It jumped! Crouch and follow the lights."},
+  "chirp-settle": {"route": "subtitle", "text": "It’s settled. Follow the glow and tap Catch."},
+  "table-kneading": {"route": "subtitle", "text": "He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it."},
   "post-thread": {"route": "story-page", "text": "Elias ties a white thread around your wrist. You’ve grown three fingers taller since last year. Three of yours. Only two of his."},
   "bridge-thimble": {"route": "subtitle", "text": "You tap the plank with your heel. The stream drowns out the sound. Thimble keeps singing."},
   "bridge-pip": {"route": "subtitle", "text": "You tap the plank with your heel. The stream drowns out the sound. Pip keeps singing."},

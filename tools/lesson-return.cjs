@@ -46,7 +46,7 @@ const assert=require('node:assert/strict');
       const next=()=>p.locator('#forestScene footer button').first().tap({timeout:30000});
       const stage=()=>p.evaluate(()=>[document.querySelector('#quest')?.innerText,document.querySelector('#bUse')?.innerText,
         __game.room.chapter,__game.P.x/16,__game.P.y/16,__game.P.stats.rooms?.visits,__game.P.stats.lostForest.child]);
-      const tap=text=>p.locator('.teaLive button').filter({hasText:text}).tap();
+      const tap=text=>p.locator('.teaLive:not(.reading) button').filter({hasText:text}).tap();
       const background=hidden=>p.evaluate(hidden=>{
         if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true});
         else delete document.hidden;
@@ -257,7 +257,7 @@ const assert=require('node:assert/strict');
                 await shot('share');
               }
               const pour=async i=>{
-                await p.locator('.teaLive .mk-hold').dispatchEvent('pointerdown',{pointerId:42});
+                await p.locator('.teaLive:not(.reading) .mk-hold').dispatchEvent('pointerdown',{pointerId:42});
                 await p.waitForFunction(i=>__tea.lv[i]>.35,i);
                 const error=await p.evaluate(i=>{
                   const {T,scene}=__r3,kettle=scene.getObjectByName('Tea kettle');
@@ -274,7 +274,7 @@ const assert=require('node:assert/strict');
                 await p.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup',{pointerId:42})));
               };
               if(test==='tea7'){
-                const hold=p.locator('.teaLive .mk-hold');
+                const hold=p.locator('.teaLive:not(.reading) .mk-hold');
                 await hold.dispatchEvent('pointerdown',{pointerId:38});
                 await p.waitForFunction(()=>__tea.lv[0]>.18);
                 assert.ok(await p.evaluate(()=>!__tea.thanks),'Pouring takes priority over the reply');
@@ -291,7 +291,7 @@ const assert=require('node:assert/strict');
               if(test==='tea7'){
                 // Interrupted right at the line. The next hold should confirm
                 // that cup on release, without a race against the spill timer.
-                const hold=p.locator('.teaLive .mk-hold');
+                const hold=p.locator('.teaLive:not(.reading) .mk-hold');
                 const level=await p.evaluate(()=>__tea.lv[0]);
                 assert.equal(await hold.innerText().then(t=>t.toLowerCase()),'set cup down');
                 await hold.dispatchEvent('pointerdown',{pointerId:40});
@@ -331,7 +331,7 @@ const assert=require('node:assert/strict');
               }
             }
             await shot('reply');
-            if(test!=='detour')assert.match(await p.locator('.cg-say').innerText({timeout:2000}),b.age===12?/You waited/:/Two back/);
+            if(test!=='detour')assert.match(await p.locator('.cg-stage').innerText({timeout:2000}),b.age===12?/You waited/:/Two back/);
             await tap('Continue');
             await p.waitForSelector('#forestScene[open]');
             assert.match(await p.innerText('#forestScene'),b.age===12?/Seven years old/:/already turned the chipped side away/);
@@ -354,7 +354,8 @@ const assert=require('node:assert/strict');
               await p.waitForFunction(()=>{
                 const bird=__r3.scene.getObjectByName('Flour bird');
                 return bird.geometry.drawRange.count===bird.geometry.attributes.position.count;
-              },null,{timeout:4000});
+              // The last stroke follows the spoken clue at about seven seconds.
+              },null,{timeout:8500});
               await p.waitForTimeout(700);
               await shot('owl');
             }

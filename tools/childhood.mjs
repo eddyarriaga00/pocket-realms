@@ -195,11 +195,11 @@ for(const [firstBridge,detail] of [['mine',/charcoal marks your thumb/],['home',
   assert.ok(pages.some(page=>detail.test(page[2])));
 }
 const meadow=CHILD.findIndex(b=>b.bugs);
-for(const [i,call,dir] of [[0,'One chirp','northeast'],[1,'Two chirps','west'],[2,'Three chirps','northeast']]){
+for(const [i,call,dir] of [[0,'One chirp','northeast'],[1,'Two chirps','northwest'],[2,'Three chirps','northeast']]){
   const [x,y]=CHILD[meadow].pts[i];
   const [px,py]=i?CHILD[meadow].pts[i-1]:CHILD[0].at;
   const clue=cricketCall(i,x-px,y-py);
-  assert.ok(clue.includes(call)&&clue.includes(dir),clue);
+  assert.ok(clue.text.includes(call)&&clue.bearing===dir,clue.text);
   assert.ok(childGoal({child:{beat:meadow,i}}).title.includes((i+1)+' of 3'));
 }
 // Exercise the return marker and resume path without rendering the scene.

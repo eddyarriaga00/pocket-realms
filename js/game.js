@@ -1415,7 +1415,11 @@ function chat(name, msg, cls = '', voice = null, narration = false) {
     if (last && (last.dataset.k === key || last.classList.contains('passer') && (!last.clip?.live || spoken && !ambient))) last.remove();
     row.dataset.k = key; subs.appendChild(row);
     // The row being spoken stays until its recording ends.
-    while (subs.children.length > 2) ([...subs.children].find(r => !r.clip?.live) || subs.firstChild).remove();
+    while (subs.children.length > 2) {
+      const old = [...subs.children].find(r => r !== row && !r.clip?.live);
+      if (!old) break;
+      old.remove();
+    }
     subs.style.bottom = talk && talk.classList.contains('open') && !document.body.classList.contains('scene') ? Math.round((gameHeight - talk.getBoundingClientRect().top) / UIZ + 10) + 'px' : '';
     requestAnimationFrame(() => row.classList.add('in'));
     const clip = row.clip = spoken ? (voice || sceneVoice())?.subtitle(narration ? 'Narrator' : name, msg, row, ambient) : null;
@@ -3996,7 +4000,12 @@ async function chatWith(name,greeting){
   };
   try{
     const mod=await import('./eclipse/conversations.js');
-    if(saveSuspended||!keeperOpen)return;
+    // World motion is already paused. Let a trail remark finish before
+    // changing speakers, even if Chat was tapped halfway through it.
+    if(childActive()&&f.child.beat<CH2_AT){
+      while(keeperOpen&&!saveSuspended&&P.stats.lostForest===f&&CH.voice?.busy?.())await new Promise(requestAnimationFrame);
+    }
+    if(saveSuspended||!keeperOpen||P.stats.lostForest!==f)return;
     const house=ROOM.chapter&&ROOM.view()?.L.house;
     mod.openConversation(f,name,greeting,end,()=>save(true),house,clock.day,CH.voice,SET.instant||SET.longMessages);
   }catch(error){console.warn('Conversation unavailable',error);end();toast('Couldn’t start a conversation. Try again.')}
@@ -5071,7 +5080,8 @@ function use(a0) {
     if(!childActive()||!childBeat()?.bugs||paused||CH.catch||CH.listen>3.3)return;
     const g=childGoalPx(),c=P.stats.lostForest.child;
     CH.listen=4;CH.bugT=2;CH.notes=0;
-    chat('',CH.alert>.35?'It heard your feet. Stand still and watch the dots fade.':cricketCall(c.i||0,(g.x-P.x)/T,(g.y-P.y)/T),'sys');
+    const hint=cricketCall(c.i||0,(g.x-P.x)/T,(g.y-P.y)/T);
+    trailReading(hint.bearing,CH.alert>.35?'It heard your feet. Stand still and watch the dots fade.':hint.text,'me');
     return;
   }
   if(a.flourMemory){
@@ -14550,9 +14560,10 @@ function chapterShelter(){
 }
 // Leaving the meadow or the walk home also ends the line being said there.
 function hushChildTrail(){
+  CH.pendingUse=null;
   CH.homeNotes=null;
   const b=childActive()&&childBeat();
-  if(b&&(b.bugs||b.mid==='mark'))document.querySelector('#subs .speaking')?.remove();
+  if(b&&(b.bugs||b.mid==='mark'))document.querySelectorAll('#subs .speaking,#subs .waiting').forEach(row=>row.remove());
 }
 function keepToForest(resuming=false){
   // Constrain the player after movement so dash, vault and knockback respect the same ward.
@@ -14828,7 +14839,8 @@ const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come b
 const LANTERN_AHEAD=['Not ahead of the lantern. You cannot see what I can.','Slow down. The dark is not going anywhere.','Walk with me, not in front of me.'];
 function lanternDark(k){let e=document.getElementById('ecDark');if(!e){if(!k)return;e=document.createElement('div');e.id='ecDark';const h=document.getElementById('hud');h.parentNode.insertBefore(e,h)}e.style.opacity=(k*.9).toFixed(2)}
 const CH={live:false,el:null,elTo:null,hunter:null,decoy:null,cd:0,t:0,rung:0,count:0};
-CH.voice=createVoice(voiceOutput,undefined,{hero:()=>P.look.avatar,full:()=>SET.instant||SET.longMessages,starting:hushBabble}); /* recorded lines */
+CH.voice=createVoice(voiceOutput,undefined,{hero:()=>P.look.avatar,full:()=>SET.instant||SET.longMessages,waits:()=>childActive()&&P.stats.lostForest.child.beat<CH2_AT,
+  starting:hushBabble}); /* recorded lines; Chapter One takes turns */
 setSceneVoice(CH.voice.scope());
 const childActive=()=>{const f=P.stats.lostForest;return !!(f?.campaign&&!f.away&&f.child&&!f.child.done&&!f.done)};
 const childBeat=()=>CHILD[P.stats.lostForest?.child?.beat];
@@ -15301,7 +15313,7 @@ function childEnter(resuming = false, atLandmark = false){
   if(!resumeSteps)delete c.o;
   CH.listen=0;CH.notes=0;CH.hush=0;
   if(!b.eastBank||resuming)CH.hareReply=null;
-  CH.homeNotes=null;CH.waveHome=0;CH.roadPause=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
+  CH.pendingUse=null;CH.homeNotes=null;CH.waveHome=0;CH.roadPause=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
   if(resuming&&b.mid==='mark'&&(part||practice||c.cut7)){
     forestPlace((b.to[0]-.5)*T,b.to[1]*T);
@@ -15628,6 +15640,12 @@ function readHomeNote(b,c,index){
 function childUse(handsDone){
   if(CH.cottageWalk||CH.fade||CH.rideEnding||CH.work||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b)return;
+  // Keep one tap at this exact destination while a walking line finishes.
+  // Leaving, changing the target or restoring a save cancels the intent.
+  if(c.beat<CH2_AT&&b.kind==='walk'&&!handsDone&&!CH.sat&&CH.voice?.busy?.()&&childReady()){
+    CH.pendingUse={beat:c.beat,x:P.x,y:P.y,look:CH.atGoal?null:CH.look};
+    return;
+  }
   if((b.hunter||b.key==='lamp'||(b.ride&&earlyTrail(f)))&&!childReady())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
     CH.wind=0;CH.counterRest=3;CH.counters++;CH.decoy=null;CH.lastSound=null;
@@ -16257,7 +16275,7 @@ function workRun(dt){
   const event=workTick(w,dt);
   if(event==='stroked'){sfx(handStep(w).stroked||'jarReply');workCue(w,true)}
   else if(event==='step'){if(w.done)sfx(w.spot.finish);else if(!handStep(w).cue)sfx('cord');buzz(15);w.slipped=false;workCue(w)}
-  else if(event==='done'){workEnd(w);return}
+  else if(event==='done'&&!((w.id==='kasumi'||w.id==='banner')&&CH.voice?.busy?.())){workEnd(w);return} // the next page would cut off the last words
   workOmen(w,dt);
 }
 function workDrop(){
@@ -16439,6 +16457,12 @@ function childTick(dt){
   if(CH.in||CH.cottageWalk||windowLanding)return; // Exterior routines wait until we leave the cottage.
   if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
+  if(CH.pendingUse){
+    const tap=CH.pendingUse;
+    if(tap.beat!==P.stats.lostForest.child.beat||Math.hypot(P.x-tap.x,P.y-tap.y)>.7*T||
+       !childReady()||tap.look!==(CH.atGoal?null:CH.look))CH.pendingUse=null;
+    else if(!CH.voice?.busy?.()){CH.pendingUse=null;childUse();return}
+  }
   if(CH.heel){
     // Wait for the reading to start on a cold cache. Silent play uses game time.
     const last=CH.heel.t,now=Math.max(last,CH.heel.clip?.time??last+dt);
@@ -16565,7 +16589,7 @@ function childTick(dt){
       const hear=3.4*T,noise=P.moving?Math.hypot(P.vx||0,P.vy||0)*(1+.3*(P.sprintK||0))*(P.dashT>0?3:1)*(keys.ControlLeft||keys.KeyC||P.stance?.4:1):0,tired=(CH.fled||0)>=3;
       CH.alert=clamp((CH.alert||0)+dt*(d<hear&&noise>.45&&!tired?(noise-.3)*2.2*(1-.5*d/hear):-.4),0,1);
       if(CH.alert<.1)CH.hush=0;
-      if(CH.alert>.35&&!CH.hush){CH.hush=1;chat('','It has gone quiet. It hears you. Crouch, or ease off the stick and walk softly.','sys')}
+      if(CH.alert>.35&&!CH.hush){CH.hush=1;trailReading('Narrator','The cricket’s gone quiet. Crouch and move a little slower.','me bark')}
       const fast=CH.alert>=1;
       if(fast&&!tired){CH.alert=0; /* it springs away from you, toward open grass */
         let a=Math.atan2(g.y-P.y,g.x-P.x)+(Math.random()-.5)*1.2,nx=g.x,ny=g.y;
@@ -16576,7 +16600,7 @@ function childTick(dt){
             nx=tx;ny=ty;break;
           }
         }
-        if(nx!==g.x||ny!==g.y){burst(g.x,g.y-6,'#b9e6a0',6,60,.4,-40);c.o=[nx/T,ny/T];c.jumps=++CH.fled;CH.listen=4;CH.bugT=2;CH.notes=0;save();sfx('rustle');chat('',CH.fled>=3?'It settled. Follow the glow and tap Catch.':'It jumped! Crouch and follow the lights.','sys');renderQuest();renderUsePrompt()}
+        if(nx!==g.x||ny!==g.y){burst(g.x,g.y-6,'#b9e6a0',6,60,.4,-40);c.o=[nx/T,ny/T];c.jumps=++CH.fled;CH.listen=4;CH.bugT=2;CH.notes=0;save();sfx('rustle');trailReading('Narrator',CH.fled>=3?'It’s settled. Follow the glow and tap Catch.':'It jumped! Crouch and follow the lights.','me bark');renderQuest();renderUsePrompt()}
       }
     }
   }
@@ -16638,10 +16662,10 @@ function childTick(dt){
         // The first waiting line is about lighting the lamp. It is already lit on the way home.
         const first=b.watcher&&lines===LANTERN_WAIT?1:0;
         CH.barkI=(CH.barkI||0)+1;
-        chat('Elias',lines[first+CH.barkI%(lines.length-first)],'bark');
+        chat('Elias',lines[first+CH.barkI%(lines.length-first)]);
         CH.barkT=gap>11?8:11;
       }
-      else if(ahead){chat('Elias',LANTERN_AHEAD[(CH.barkI=(CH.barkI||0)+1)%LANTERN_AHEAD.length],'bark');CH.barkT=14}
+      else if(ahead){chat('Elias',LANTERN_AHEAD[(CH.barkI=(CH.barkI||0)+1)%LANTERN_AHEAD.length]);CH.barkT=14}
     }
     const dark=elHold?Math.max(0,Math.min(1,(gap-4)/7)):0;
     if(Math.abs(dark-(CH.dark||0))>.04||(!dark&&CH.dark)){CH.dark=dark;lanternDark(dark)}

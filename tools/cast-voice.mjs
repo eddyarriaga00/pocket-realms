@@ -324,6 +324,16 @@ for(let id=1;id<=6;id++){
   assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',out]).status,0);
   const inventory=JSON.parse(readFileSync(out,'utf8')).lines;
   for(const row of inventory)assert(Math.abs(row.readingSeconds-lineSeconds(row.text))<.006,row.scene);
+  // The former inventory omitted the live kitchen UI and optional pages.
+  // Check the actual delivery paths even if no new cue was registered.
+  const opening=inventory.filter(row=>row.segment==='childhood'&&row.chapter===1);
+  for(const scene of ['Two cups','Cricket meadow','The seventh mark'])
+    assert(opening.some(row=>row.scene===scene),scene);
+  for(const row of opening){
+    const paths=row.speaker==='You'?[1,2,3,4,5,6].map(id=>row.heroFiles?.[id]):[row.recorded];
+    assert(paths.every(path=>path&&existsSync(path)),row.scene+' / '+row.speaker+' / '+row.text);
+    assert.equal(new Set(paths).size,paths.length,'shared hero take '+row.text);
+  }
   for(const choice of ['accept','time','elias'])
     assert(inventory.some(r=>r.branch==='family · '+choice+' / page 2'),choice);
   assert(inventory.some(r=>r.scene==='The last paper'&&Object.keys(r.heroFiles||{}).length===6));

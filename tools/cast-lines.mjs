@@ -118,6 +118,29 @@ CHILD.forEach((b,i)=>{
       page(supperPages(b.lines,b.age,said)[0],'supper: '+Object.keys(said).join(' + '),{dynamic:true,files:CH_FILES});
   }
 });
+// Supper has its own controls, and optional discoveries add pages to the script.
+const {supperMemory}=await import('../js/eclipse/trail-life.js');
+const {cricketCall}=await import('../js/eclipse/childhood.js');
+const files=['js/eclipse/childhood.js','js/eclipse/trail-life.js','js/game.js'];
+const table={segment:'childhood',chapter:1,scene:'Two cups',route:'subtitle',speech:true,speaker:'Elias',files};
+for(const [branch,child,bonds] of [
+  ['wave',{waved:true}],['height',{said:{mark:'tall'}}],['birthday',{said:{mark:'why'}}],
+  ...['dog','cat'].map(id=>[id+' followed',{}, {[id]:{adopted:true,order:'follow'}}]),
+  ...['tap','hand','blink','fish'].map(signal=>[signal,{}, {[['tap','hand'].includes(signal)?'dog':'cat']:{metAt:7,signal}}])
+])add({...table,branch,route:'story-page',text:supperMemory(child,bonds)});
+for(const [branch,needle] of [['rail detour','“You took the long way.”'],['bridge','“Which knot?”'],['birds','“You found my birds?”']]){
+  const text=read('js/game.js').split("'"+needle)[1]?.split("'")[0];
+  if(!text)throw Error(needle);
+  add({...table,scene:branch==='rail detour'?'The seventh mark':table.scene,branch,route:'story-page',text:needle+text});
+}
+for(const text of ["Mine first. Stop at the blue line. Any less and I’ll think you want me gone.","You saw the chip? I’ve been catching my lip on that since before you had teeth.","The last slice? Well, pass me the knife. Fair’s fair.","Now yours. Just as much. Nobody at this table gets less.","Both cups level. On your first try!","There you go. A little tea won’t hurt the table."].concat(['Hold it steady.','Slow down.','Take your time.','Again.','Good.'])){
+  if(!read(files[0]).includes(text))throw Error('Missing supper line '+text);
+  add({...table,branch:'pour and answer',text});
+}
+add({...table,chapter:3,speaker:'Narrator',branch:'return',text:'He goes on kneading. Between turns of the dough he reaches for his cup, exactly where you set it.'});
+const hints=[0,1,2].flatMap(i=>[1,5].map(x=>cricketCall(i,x,0).text));
+for(const text of hints.concat(["It heard your feet. Stand still and watch the dots fade.","The cricket’s gone quiet. Crouch and move a little slower.","It jumped! Crouch and follow the lights.","It’s settled. Follow the glow and tap Catch."]))
+  add({...table,scene:'Cricket meadow',branch:'listen',speaker:'Narrator',text});
 // Walking calls outside the timed script depend on the gap to Elias.
 const gameSource=read('js/game.js');
 const walking={segment:'childhood',chapter:1,speaker:'Elias',route:'subtitle',files:['js/game.js'],speech:true};
