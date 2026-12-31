@@ -525,6 +525,8 @@ body.r3d.lefty #btns{right:auto;left:calc(min(var(--sl),20px) + 10px)}
 #start.eclipse[data-chapter=academy]{--title-art:url('../icons/eclipse/academy.webp')}
 
 /* 2.80.0 the cricket catch: bars close in, the controls step back, the line stays */
+/* Stay on the riders until both are in the saddle. */
+body.firstRide :is(#hud,#ui,#quest,#banner,.float,#siteBanner){opacity:0!important;pointer-events:none!important}
 body.catching #cine .bar.t{height:calc(var(--st,0px) + 7vh)}body.catching #cine .bar.b{height:calc(var(--sb,0px) + 11vh)}
 body.catching #hud,body.catching #ui,body.catching #quest,body.catching #banner,body.catching .float{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
 body.catching #subs{bottom:calc(var(--sb,0px) + 12vh)!important;top:auto!important}

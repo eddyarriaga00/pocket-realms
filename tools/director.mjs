@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {arlenShot,walkHome,echoCounter,sillFall,sillWeight,windowImpact,windowRelease,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,lampReplyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot} from '../js/eclipse/director.js';
+import {arlenShot,walkHome,echoCounter,sillFall,sillWeight,windowImpact,windowRelease,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,lampReplyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot,firstRideShot,firstMount} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -192,7 +192,46 @@ assert.equal(springShot(0,1.5,mare,false).dip,1);
 assert.equal(springShot(0,4,mare,true).dip,1);
 assert.equal(springShot(1,0,mare,true).mareYaw,springShot(0,4,mare,false).mareYaw);
 console.log(pages,'trail pages and spring cuts passed');
-for(const [part,actions] of [['firstMare',['graze','offer']],['mareCare',['drink','burr']],['railHome',['brush']]]){
+// No camera, pose or gaze reset on Continue, a choice, or restoring the reply.
+for(const wide of [false,true]){
+  const rail=[444.7,205.1],heading=1.1;
+  const take=(index,t,back=false,still=false)=>firstRideShot({at:{}},back,index,t,still,wide,rail);
+  const frame=s=>[s.at.x,s.at.y,s.dist,s.pitch,s.yaw,s.y];
+  function same(a,b){
+    assert.equal(a.length,b.length);
+    a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<1e-7,[v,b[i]]));
+  }
+  for(const i of [0,1,2]){
+    const pose=s=>[...frame(s),s.palm,s.muzzle,s.nuzzle,s.step,s.pace,s.turn,s.point];
+    same(pose(take(i,14)),pose(take(i+1,0)));
+    assert.deepEqual(take(i,0,false,true),take(i,15,false,true));
+  }
+  assert.equal(take(1,3.5).palm,1);
+  assert.ok(take(1,4.9).nuzzle>.95);
+  assert.equal(take(2,2.6).point,1);
+  assert.equal(take(3,0).turn,1);
+  assert.equal(take(0,1.8,true).whistle,1);
+  assert.equal(take(0,1.8,true).attention,0);
+  assert.equal(take(0,3.3,true).attention,1);
+  assert.equal(take(0,3.3,true).whistle,0);
+  assert.deepEqual(take(0,9,true),take(1,0,true));
+  assert.deepEqual(take(0,0,true,true),take(1,5,true,true));
+  const first=firstMount(0,heading,wide,rail),last=firstMount(3.14,heading,wide,rail);
+  same(frame(first),frame(take(3,12)));
+  same([first.hx,first.hz,first.ex,first.ez,first.horseYaw],[-1.06,.63,-.97,-.82,-1.03]);
+  same([last.hx,last.hz,last.ex,last.ez,last.horseYaw,last.rideYaw,last.up,last.lift],[0,0,0,0,heading,heading,1,1]);
+  for(const fps of [24,30,60]){
+    let prev=first;
+    for(let i=1;i<3.14*fps;i++){
+      const s=firstMount(i/fps,heading,wide,rail);
+      for(const key of ['hx','hz','ex','ez','lift','up','horseYaw','rideYaw','yaw'])
+        assert.ok(Math.abs(s[key]-prev[key])*fps<5,key);
+      assert.ok(Math.hypot(s.hx-s.ex-.9,s.hz-s.ez-1.7)>.75);
+      prev=s;
+    }
+  }
+}
+for(const [part,actions] of [['mareCare',['drink','burr']],['railHome',['brush']]]){
   actions.forEach((action,index)=>{
     const shot=railShot(part,index,2,mare);
     assert.equal(shot.action,action);

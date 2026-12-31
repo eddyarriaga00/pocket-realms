@@ -21,7 +21,7 @@ GLTFLoader.prototype.loadAsync=function(url){
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
 const {lineSeconds}=await import('../js/line-time.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
-const {makeLace,advanceLace,performLace,LACE_SETTLED,SEAT}=await import('../js/r3d/lamp-lace.js');
+const {makeLace,advanceLace,performLace,tieBoot,LACE_SETTLED,SEAT}=await import('../js/r3d/lamp-lace.js');
 const warn=console.warn;console.warn=()=>{};
 await loadCharacters('models/');console.warn=warn;
 
@@ -304,5 +304,136 @@ for(const [seconds,extra,talk,label] of [
   assert.equal(spoken(extra),talk,label);
 }
 ctx.trailSeconds=clock;
+
+// Continue mashed to the end: the talk closes mid-rise and settles by itself.
+const hasty=stage();
+for(const step of [0,1,2,3])hasty.step(step,1/30,false,{reply:step===3,speaker:step?'Elias':undefined});
+let closing=hasty.step(3,1/30,false,{reply:true,speaker:'Elias'});
+assert.ok(!hasty.s.done,'still rising when the talk closes');
+const joints=at=>[at.hero,at.keeper].flatMap(who=>['head','handL','handR'].map(n=>bone(who,n)));
+let before=joints(closing),pop=0,frames=0;
+while(!hasty.s.done&&frames++<200){
+  closing=hasty.step(3);
+  const after=joints(closing);
+  after.forEach((p,i)=>pop=Math.max(pop,p.distanceTo(before[i])));before=after;
+}
+assert.ok(hasty.s.done&&frames<150&&pop<.12,`settles without a pop: ${frames} frames, ${pop.toFixed(3)}`);
+
+// Walking off mid-rise leaves the child to the player. Elias rises where he knelt.
+const gone=stage();
+for(let i=0;i<120;i++)gone.step(1);
+const knelt=gone.step(3),stood=knelt.keeper.root.position.clone(),rig=knelt.hero;
+rig.ch.root.position.x+=2;rig.ch.root.updateMatrixWorld(true);
+const walked=rig.ch.root.position.clone();
+advanceLace(gone.s,3,1/30,false);
+const scene2=performLace(gone.kit,gone.s,(e,look,x,z,yaw,dt,st)=>{
+  assert.notEqual(e,rig,'the child is not re-posed');
+  knelt.keeper.root.position.set(x,0,z);knelt.keeper.root.rotation.set(0,yaw,0);animate(knelt.keeper,dt,{...st,speed:0,directed:true});knelt.keeper.root.updateMatrixWorld(true);return {ch:knelt.keeper};
+},{},{},{height:1.04},1/30,1,()=>0,false,rig);
+assert.equal(scene2.hero,rig);
+assert.ok(rig.ch.root.position.equals(walked),'the child stays where they walked');
+assert.ok(Math.abs(knelt.keeper.root.position.x-stood.x)<.1,'Elias does not follow the boot');
+
+// The tied bow rides the boot through the flint lesson, whichever way they face.
+for(const yaw of [-Math.PI/2,0,2]){
+  const {ch}=rig;ch.root.rotation.set(0,yaw,0);ch.root.updateMatrixWorld(true);
+  tieBoot(gone.kit,ch);
+  const foot=bone(ch,'footL');
+  assert.ok(gone.kit.tie.visible&&gone.kit.bows.every(b=>b.visible&&b.position.distanceTo(foot)<.14),'bow on the boot');
+}
+
+// The flint lesson walks both in from the log: no teleport, no shared space.
+runInNewContext(cut(game,'// The lamp question decides how Elias closes','function markTick('),ctx);
+const element=()=>({style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},addEventListener(){},remove(){}});
+Object.assign(ctx,{document:{createElement:element,body:{appendChild(){},classList:{add(){},remove(){}}}},
+  earlyTrail:()=>true,resetTiming(){},releaseControls(){},sceneVoice:()=>null,chat:()=>null,save(){},buzz(){},paused:false});
+P.stats={lostForest:{child:{said:{}}}};
+const lamp={x:440,y:210,h:3},near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+for(const calm of [false,true]){
+  ctx.SET={calm};
+  const place=ctx.lacePlace();
+  P.x=place.child.x*16;P.y=place.child.y*16;P.angle=Math.PI;CH.el={...place.elias};
+  const start={x:P.x/16,y:P.y/16};
+  assert.ok(ctx.flintStart('x'));
+  if(calm){assert.ok(near({x:P.x/16,y:P.y/16},{x:CH.flint.hx,y:CH.flint.hy})<1e-6,'reduced motion poses at once');continue}
+  assert.ok(near({x:P.x/16,y:P.y/16},start)<1e-6,'no teleport');
+  let was={x:P.x/16,y:P.y/16},keeperWas={...CH.el},step=0,closest=9;
+  while(CH.flint.ph===0){
+    ctx.flintTick(1/60);
+    const now={x:P.x/16,y:P.y/16};
+    step=Math.max(step,near(now,was),near(CH.el,keeperWas));
+    closest=Math.min(closest,near(now,CH.el));
+    assert.ok(near(now,lamp)>.55&&near(CH.el,lamp)>.55,'clear of the post');
+    was=now;keeperWas={...CH.el};
+  }
+  assert.ok(step<.05&&closest>.33,`walked in: step ${step.toFixed(3)}, gap ${closest.toFixed(2)}`);
+  assert.ok(near(was,{x:CH.flint.hx,y:CH.flint.hy})<1e-6&&Math.abs(P.angle-CH.flint.a)<.01,'arrives facing the lamp');
+}
+
+// Come back to the lamp from anywhere within reach: they still never cross.
+for(const calm of [false,true])for(const keeperStart of [null,{x:439.4,y:209.7}]){
+  ctx.SET={calm};
+  let worst=9,from;
+  for(let r=.4;r<=1.8;r+=.2)for(let deg=0;deg<360;deg+=10){
+    const a=deg*Math.PI/180;P.x=(lamp.x+Math.cos(a)*r)*16;P.y=(lamp.y+Math.sin(a)*r)*16;P.angle=0;
+    CH.el={...(keeperStart??ctx.lacePlace().elias)};
+    ctx.flintStart('x');
+    const start={x:P.x/16,y:P.y/16},want=Math.min(.33,near(start,CH.el)-.02);
+    while(CH.flint.ph===0){
+      ctx.flintTick(1/30);
+      const now={x:P.x/16,y:P.y/16},spare=near(now,CH.el)-want;
+      if(spare<worst){worst=spare;from=[r.toFixed(1),deg]}
+      assert.ok(near(now,lamp)>.39&&near(CH.el,lamp)>.54,'clear of the post');
+    }
+  }
+  assert.ok(worst>=0,`routes cross from ${from}: ${worst.toFixed(3)}`);
+}
+
+// A lesson with no good strike is not restored by a reload, so the next tap is a fresh one.
+ctx.SET={};
+let strike;
+ctx.document.createElement=()=>({...element(),addEventListener(type,fn){strike=fn}});
+ctx.rememberPractice=(c,stage)=>c.practice={stage};
+P.x=441.2*16;P.y=210.45*16;CH.el={...ctx.lacePlace().elias};ctx.flintStart('x');
+CH.flint.ph=1;CH.flint.line=null;CH.flint.rt=0;strike({preventDefault(){}});
+assert.equal(CH.flint.n,1);assert.equal(P.stats.lostForest.child.practice,undefined);
+ctx.document.createElement=element;CH.flint=null;
+
+// Light stays locked only while they rise: it opens after leaving, and after a resume.
+const lit={beat:{game:'flint',kind:'game',age:7}};
+Object.assign(ctx,{childBeat:()=>lit.beat,childGoalPx:()=>({x:spot.post.x*16,y:spot.post.y*16,r:1.8*16}),
+  dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),lampApproach:()=>false,CH3_AT:99,startLesson:()=>lit.started=true});
+ctx.document.getElementById=()=>null;
+runInNewContext(cut(game,'const lacing=','const childVerb=')+
+  cut(game,'function childUse(','// A repair counts once his hands'),ctx);
+const body=cut(world,'      const s=advanceLace(frameChild.lace,3','      lampHand=action.keeper');
+const settle=new Function('frameChild','advanceLace','performLace','lampLace','person','P','pl','elias','dt','TS','lampGround','G','chars',body);
+for(const leave of [false,true]){
+  const run=stage(),who={};
+  Object.assign(who,{stats:{lostForest:{child:{beat:1}}}});
+  let hero;
+  const person=(e,look,x,z,yaw,dt,st)=>{
+    const ch=e===who?hero.ch:closing.keeper;
+    ch.root.position.set(x,0,z);ch.root.rotation.set(0,yaw,0);animate(ch,dt,{...st,speed:0,directed:true});
+    ch.root.updateMatrixWorld(true);return {ch};
+  };
+  let closing;
+  for(const step of [0,1,2,3])closing=run.step(step,1/30,false,{reply:step===3,speaker:step?'Elias':undefined});
+  hero=closing.hero;
+  Object.assign(who,{x:run.s.child.x*16,y:run.s.child.y*16,moving:false});
+  Object.assign(P,who);CH.lace=run.s;CH.atGoal=0;lit.started=false;
+  assert.equal(ctx.childReady(),false,'locked while rising');
+  ctx.childUse();assert.ok(!lit.started);
+  if(leave){who.x+=16*.3;who.moving=true}
+  for(let i=0;i<150&&!run.s.done;i++){
+    settle({lace:run.s},advanceLace,performLace,run.kit,person,who,{},{height:1.04},1/30,1,()=>0,{gentle:false},{get:()=>hero});
+    if(leave&&i===2){who.x=run.s.child.x*16;who.moving=false;assert.ok(run.s.left,'returning does not re-seat')}
+  }
+  assert.ok(run.s.done,'settles');
+  Object.assign(P,{x:run.s.child.x*16,y:run.s.child.y*16,stats:who.stats});
+  assert.equal(ctx.childReady(),true,leave?'opens after leaving':'opens after staying');
+  ctx.childUse();assert.ok(lit.started);
+}
+CH.lace=ctx.lacePlace();assert.equal(ctx.childReady(),true,'a resumed lesson is not locked');
 
 console.log('lamp lace ok');

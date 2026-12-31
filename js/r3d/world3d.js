@@ -43,7 +43,7 @@ import {collegeActions} from './college-action.js';
 import {groundStride,stridePose} from './travel-motion.js';
 import {createPetCare,startCare,stepCare,careReach,careActions} from './pet-care.js';
 import {railAction,drinkBeat} from './rail-action.js';
-import {makeLace,advanceLace,performLace,SEAT} from './lamp-lace.js';
+import {makeLace,advanceLace,performLace,tieBoot,SEAT} from './lamp-lace.js';
 import {ford,deckLift,riverGround,districtInSight} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
 import {walkingPitcher,walkingBasket,deliveryBasket,performLinen} from './laundry.js';
@@ -4959,7 +4959,9 @@ export async function createR3D(G) {
     const dx=x-(kumo.x??x),dy=y-(kumo.y??y),step=Math.hypot(dx,dy);
     const speed=c.eliasMounted && dt>0 && step<2?step/dt:0;
     kumo.speed+=(speed-kumo.speed)*Math.min(1,dt*8);
-    if(collegeShot?.action==='rideEnd'){
+    if(collegeShot?.boarding){
+      kumo.yaw=1.25;kumo.speed=0;
+    }else if(collegeShot?.action==='rideEnd'){
       kumo.yaw=-1.24;kumo.speed=0;
     }else if(speed>.15)kumo.yaw=lerpAng(kumo.yaw,Math.atan2(dx,dy),Math.min(1,dt*8));
     else if(!c.eliasMounted)kumo.yaw=lerpAng(kumo.yaw,1.25,Math.min(1,dt*3));
@@ -4967,7 +4969,7 @@ export async function createR3D(G) {
     kumo.root.visible=true;
     kumo.root.position.set(x,gy(x*TS,y*TS),y);
     kumo.root.rotation.y=kumo.yaw;
-    kumo.tick(null,dt,t,kumo.speed,{low:c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
+    kumo.tick(null,dt,t,kumo.speed,{low:collegeShot?.boarding ? .5*(1-collegeShot.up) : c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
   let admission, collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,iceSkin,tin;
@@ -5119,6 +5121,12 @@ export async function createR3D(G) {
     }else mare.yaw+=Math.atan2(Math.sin(want-mare.yaw),Math.cos(want-mare.yaw))*Math.min(1,dt*.8);
     mareHead+=((d<3.5?0:.55+.45*Math.sin(t*.35))-mareHead)*Math.min(1,dt*2);
     mare.root.visible=true;
+    if(collegeShot?.meeting){
+      mare.yaw=mare.root.rotation.y=-1.03;
+      mare.root.position.set(x,gy(x*TS,z*TS),z);
+      mare.tick(null,dt,G.gentle?0:t,0,{low:collegeShot.muzzle,listen:collegeShot.muzzle<.28});
+      return;
+    }
     if(collegeShot?.action==='rideEnd'){
       mare.yaw=-1.08;
       mare.root.position.set(x,gy(x*TS,z*TS),z);
@@ -5872,6 +5880,8 @@ export async function createR3D(G) {
       lampLace.seat.position.set(seat.seat.x,y,seat.seat.y);
       lampLace.seat.scale.y=SEAT;
     }
+    // A quick Continue closes the talk mid-rise. Finish it before Elias idles.
+    const laceRising=!!(seat&&frameChild.laced&&!frameChild.flint&&seat.p!=null&&!seat.done);
     if(!frameChild&&markRig)markTick(null);
     if(kumo)kumo.root.visible=false;
     if(!frameChild){
@@ -5925,9 +5935,9 @@ export async function createR3D(G) {
             talk:elapsed>.7&&elapsed<1.8
           }).ch;
           drawOwl(keeper,cloth,elapsed);
-        }else if(collegeShot?.action==='stoolWedge'||collegeShot?.action==='lace'&&lampLace){
+        }else if(collegeShot?.action==='stoolWedge'||collegeShot?.action==='lace'&&lampLace||laceRising){
           // Posed beside the child below, so both hands share one frame.
-          if(collegeShot.action==='lace')lampHand=chars.get(elias)?.ch.bones['DEF-handL'];
+          if(collegeShot?.action==='lace')lampHand=chars.get(elias)?.ch.bones['DEF-handL'];
         }else if(collegeShot?.action==='burr'){
           const {pick,elapsed}=collegeShot;
           const keeper=person(elias,elias.look,x-.019*TS,y-.013*TS,Math.atan2(P.x-x,P.y-y),dt,{
@@ -5938,6 +5948,20 @@ export async function createR3D(G) {
           const knee=keeper.bones['DEF-shinR'];
           knee.updateWorldMatrix(true,false);
           keeper.root.position.y+=gy(x,y)+.056-knee.matrixWorld.elements[13];
+        }else if(collegeShot?.meeting){
+          const {step,pace,point}=collegeShot;
+          const ex=x-.97*step*TS,ez=y-.12*step*TS;
+          person(elias,elias.look,ex,ez,Math.atan2(P.x-ex,P.y-ez)+.82*point,dt,{
+            height:elias.height,always:true,still:true,snap:40,jog:pace/PS,
+            look:lookPoint.set(P.x/TS+2.14*point,gy(P.x,P.y)+.63+.44*point,P.y/TS+1.45*point)
+          });
+        }else if(collegeShot?.boarding){
+          const {ex,ez,face,up,stride}=collegeShot;
+          person(elias,elias.look,x+ex*TS,y+ez*TS,face,dt,{
+            ride:true,aerial:up>.75?'ride':up>0?'mount':null,jog:stride/PS,
+            lift:.88*up+.12*Math.sin(Math.PI*up),height:elias.height,
+            still:true,snap:40,always:true,unarmedScene:true
+          });
         }else if(c.eliasMounted && kumo?.root.visible){
           person(elias,elias.look,x,y,kumo.yaw,dt,{
             ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
@@ -6543,6 +6567,12 @@ export async function createR3D(G) {
       const action=performLace(lampLace,s,person,P,pl,elias,dt,TS,lampGround,G.gentle);
       lampHand=action.keeper.bones['DEF-handL'];
       laceHero=action.hero;
+    }else if(lampLace&&frameChild?.laced&&frameChild.lace?.p!=null&&!frameChild.flint&&!frameChild.lace.done){
+      const s=advanceLace(frameChild.lace,3,dt,G.gentle);
+      s.left||=P.moving||Math.hypot(P.x/TS-s.child.x,P.y/TS-s.child.y)>.05;
+      const action=performLace(lampLace,s,person,P,pl,elias,dt,TS,lampGround,G.gentle,s.left?chars.get(P):null);
+      lampHand=action.keeper.bones['DEF-handL'];
+      if(!s.left)laceHero=action.hero;
     }
     if(sleeper.path&&!G.sleep)endSleep(sleeper);
     const petted=care.entry,petPose=petted?.pose;
@@ -6589,6 +6619,13 @@ export async function createR3D(G) {
       shot?.spread?person(P,pl,P.x,P.y,0,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',weaponStep:shot.bundle==='bell'?0:3,
       look:heroLook.set(P.x/TS+bundleAim.x,gy(P.x,P.y)+bundleAim.y,P.y/TS+bundleAim.z)
+    }):shot?.boarding?person(P,pl,P.x+shot.hx*TS,P.y+shot.hz*TS,shot.rideYaw,dt,{
+      snap:40,still:true,ride:true,unarmedScene:true,weapon:'fist',jog:shot.move/PS,
+      aerial:shot.lift>.73?'ride':shot.lift>0?'mount':null,
+      lift:.82*shot.lift+.17*Math.sin(Math.PI*shot.lift)
+    }):shot?.meeting?person(P,pl,P.x+.042*shot.palm*TS,P.y,2.1-.55*shot.turn,dt,{
+      snap:40,still:true,unarmedScene:true,weapon:'fist',
+      look:heroLook.set(P.x/TS+.54+1.4*shot.turn,gy(P.x,P.y)+.86-.33*shot.palm+.21*shot.turn,P.y/TS-.21+.58*shot.turn)
     }):collegeShot?.action==='rideEnd'?person(P,pl,P.x,P.y,1.43,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(P.x/TS+1.8,gy(P.x,P.y)+2.26,P.y/TS+.48)
@@ -7092,6 +7129,7 @@ export async function createR3D(G) {
         }
       }
     }
+    if(frameChild?.laced&&frameChild.lace&&lampLace&&!laceHero&&me?.ch.bones['DEF-footL'])tieBoot(lampLace,me.ch);
     if(frameChild?.flint&&me?.ch.bones['DEF-handR']&&me.ch.bones['DEF-handL']){
       const kit=api._flint??=flintKit(scene);
       kit.g.visible=true;
@@ -7163,8 +7201,11 @@ export async function createR3D(G) {
       if (glider) { glider.visible = !!gl; if (gl) { glider.position.set(F.x / TS, me.ch.root.position.y + 1.9 * PS, F.y / TS); glider.rotation.set(0, me.yaw, Math.sin(t * 2) * 0.05); glider.scale.setScalar(PS * 1.2); if (glider.userData.tick) glider.userData.tick(t); } } }
     if (me.ch.muzzle) { const m = me.ch.muzzle, on = P.shotT > 0 && !P.car; m.visible = on; if (on) { m.rotation.y = Math.random() * 3; m.scale.setScalar(0.7 + Math.random() * 0.6 + (wep === 'shotgun' ? 0.5 : 0)); } }
     if (P.riding) { const kind = (P.stats.mounts || []).includes('horse') ? 'horse' : 'elk'; if (mount && mount.kind !== kind) { scene.remove(mount.root); mount = null; } if (!mount) { mount = kind === 'horse' ? horse() : stag(mountPal); mount.kind = kind; mount.root.scale.setScalar(kind === 'horse' ? 0.52 : 0.66); scene.add(mount.root); } mount.root.visible = true; const hx = P.x / TS, hz = P.y / TS, mv = mount.lx == null || dt <= 0 ? 0 : Math.min(20, Math.hypot(hx - mount.lx, hz - mount.lz) / dt); mount.lx = hx; mount.lz = hz; mount.v = (mount.v || 0) + (mv - (mount.v || 0)) * Math.min(1, dt * 6);
-      if (!Mo) rideYaw = me.yaw; mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') {
-        mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen });
+      if(shot?.boarding)rideYaw=shot.horseYaw;
+      else if (!Mo) rideYaw = me.yaw;
+      mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') {
+        if(shot?.boarding)mount.tick(P,dt,t,shot.turn*.94,{low:.19*(1-shot.pivot),listen:true});
+        else mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen });
         horseGrade(mount,hx,hz,rideYaw,dt);
       } else mount.tick(P, dt, t, mount.v); } else if (mount) { mount.root.visible=false; mount.lx=null; mount.v=0; }
     const ring=G.roadRing;
@@ -9754,6 +9795,7 @@ export async function createR3D(G) {
       :rest?['rest','']:inspect?['inspect',inspect]:G.watchman?['watch',G.watchman]
       :cutRequest?['page',cutRequest.id]:bc?['burst','']:air?['stunt','']
       :storyCamera?.walkIn?['approach',storyCamera.id]
+      :storyCamera?.glide?[storyCamera.id,storyCamera.id]
       :storyCamera&&!walking?['story',storyCamera.id??storyCamera.action+'/'+(storyCamera.page??storyCamera.post??'')]
       :G.cine?['talk','']:['play',''];
     const framing=()=>({x:camera.position.x,y:camera.position.y,z:camera.position.z,lx:look.x,ly:look.y,lz:look.z,
@@ -9815,7 +9857,7 @@ export async function createR3D(G) {
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
     const outdoorFill=storyCamera?.action==='keepsakeChoice'?1.92:
-      storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail?2.8:
+      storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail||storyCamera?.boarding?2.8:
       storyCamera?.mareYaw!=null?1.72:storyCamera?.action==='wash'?1.6:
       storyCamera?.action==='arrival'?1.37:storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
       (storyCamera?.action==='stitches'||storyCamera?.action==='ferry') ? .76 : 0;
@@ -10355,8 +10397,8 @@ export async function createR3D(G) {
     // During the lift, last frame's wrist can be a whole hand away from the bell.
     waysidePost?.userData.wayside(chapter,t,G.gentle,P.name,chars.get(P)?.ch,inspect==='repair',rekindle);
     springAction(storyCamera);
-    if(!railPerformance&&storyCamera?.rail)railPerformance=railAction(scene);
-    railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle);
+    if(!railPerformance&&(storyCamera?.rail||storyCamera?.action==='rideEnd'))railPerformance=railAction(scene);
+    railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle,chars.get(elias)?.ch);
     if(storyCamera||notebook?.root.visible||notebook?.splinter.visible||lace?.visible)shoreAction(storyCamera,chars.get(P)?.ch);
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
     collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);
@@ -10405,9 +10447,9 @@ export async function createR3D(G) {
       const key=lamps[0];
       key.position.set(px+.39,gy(P.x,P.y)+1.48,pz+.86);
       key.color.set(0xffdeb8);key.intensity=1.75;key.distance=3.65;
-    }else if(storyCamera?.rail){
+    }else if(storyCamera?.rail||storyCamera?.boarding){
       const key=lamps[0];
-      key.position.copy(tgt);key.position.x-=1.26;key.position.y+=1.13;key.position.z+=1.2;
+      key.position.copy(tgt);key.position.x+=storyCamera.meeting||storyCamera.boarding ? .65 : -1.26;key.position.y+=1.13;key.position.z+=1.2;
       key.color.set(0xffe1bf);key.intensity=3.1;key.distance=4.8;
     }
     if(storyCamera?.action==='porch'){

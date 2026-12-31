@@ -27,6 +27,8 @@ export function advanceLace(s,step,dt,gentle,cue={}){
   towards('ask',cue.speaker==='You',.45);
   towards('tell',cue.speaker==='Elias'&&!cue.reply&&s.u>.8,.6);
   towards('comfort',!!cue.reply&&s.u>.8,.8);
+  // Up, and every gesture put away: ordinary posing can take over unseen.
+  s.done=step>=3&&s.u===1&&!cue.speaker&&!s.ask&&!s.tell&&!s.comfort;
   return s;
 }
 
@@ -60,8 +62,35 @@ function stretch(mesh,a,b){
   mesh.quaternion.setFromUnitVectors(UP,span.multiplyScalar(1/(length||1)));
 }
 
-// `ground` is the walking height under a world point.
-export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentle){
+function bootKnot(B,scale){
+  B['DEF-footL'].getWorldPosition(boot);
+  if(B['DEF-toeL'])B['DEF-toeL'].getWorldPosition(toe);
+  else toe.copy(boot).x-=.08;
+  knot.copy(boot).lerp(toe,.45);knot.y+=.05*scale;
+}
+
+// The bow stays on the boot, whichever way the child walks off with it.
+export function tieBoot(kit,ch){
+  bootKnot(ch.bones,ch.root.scale.y);
+  const yaw=Math.atan2(toe.x-boot.x,toe.z-boot.z),x=Math.sin(yaw),z=Math.cos(yaw);
+  for(const [i,strand] of kit.strands.entries()){
+    const side=i?.04:-.04;
+    at.set(knot.x+x*.035-z*side,knot.y-.025,knot.z+z*.035+x*side);
+    stretch(strand,knot,at);
+  }
+  for(const loop of kit.bows){
+    const side=loop.userData.side;
+    loop.visible=true;
+    loop.position.set(knot.x-z*side*.027,knot.y+.012,knot.z+x*side*.027);
+    loop.rotation.set(-Math.PI/2+side*.5,yaw+Math.PI/2,0,'YXZ');
+    loop.scale.set(.62,1.23,1);
+  }
+  kit.tie.visible=true;
+}
+
+// `ground` is the walking height under a world point. `free` is the child's rig
+// once the player has walked off: Elias finishes rising where he knelt.
+export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentle,free){
   const p=s.p,up=1-ease(s.u,.3,1),walk=s.step===0?0:gentle?1:ease(p,.3,.85);
   const sit=ease(p,.3,1.3)*up,kneel=ease(p,.6,1.5)*up;
   const floor=ground(s.seat.x,s.seat.y);
@@ -76,9 +105,9 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
   // Meet where his eyes were a frame ago, not at a fixed height.
   at.set(s.elias.x+.1,floor+mix(.95,.5,kneel),s.elias.y);
   if(s.eye)at.lerp(s.eye,listen);
-  const hero=play(P,childX,s.child.y,west,{still:true,snap:40,seated:sit,hands:s.u>=1,look:at});
+  const hero=free||play(P,childX,s.child.y,west,{still:true,snap:40,seated:sit,hands:s.u>=1,look:at});
   const ch=hero.ch,B=ch.bones,scale=ch.root.scale.y;
-  if(sit){
+  if(sit&&!free){
     // Put the hips on the log whatever height the child has grown to.
     B['DEF-thighL'].getWorldPosition(hip);
     // High enough on the log to look down on him.
@@ -96,11 +125,9 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
     }
   }
   // The shared gaze stops short of a grown man's eyes; lift the chin the rest of the way.
-  B['DEF-head'].quaternion.multiply(spin.setFromAxisAngle(X,-.3*listen*(1-kneel)));
-  B['DEF-footL'].getWorldPosition(boot);
-  if(B['DEF-toeL'])B['DEF-toeL'].getWorldPosition(toe);
-  else toe.copy(boot).x-=.08;
-  knot.copy(boot).lerp(toe,.45);knot.y+=.05*scale;
+  if(!free)B['DEF-head'].quaternion.multiply(spin.setFromAxisAngle(X,-.3*listen*(1-kneel)));
+  if(free&&s.knot)knot.copy(s.knot);
+  else{bootKnot(B,scale);s.knot=(s.knot||new T.Vector3()).copy(knot)}
 
   const x=mix(s.post.x,s.elias.x,walk),z=mix(s.post.y,s.elias.y,walk)+(s.step>0?0:.02);
   const face=B['DEF-head'].getWorldPosition(touch);
@@ -167,14 +194,14 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
   }
   // Child's hands rest on the log; the one nearer us moves with a question.
   const wave=Math.sin(s.time*2.3),ask=ease(s.ask||0,0,1);
-  if(sit)for(const [side,z] of [['L',.105],['R',-.105]]){
+  if(sit&&!free)for(const [side,z] of [['L',.105],['R',-.105]]){
     hand.set(s.seat.x-.02,floor+SEAT+.045,s.child.y+z);
     const lifted=side==='L'?ask:0;
     if(lifted)hand.lerp(pole.set(childX-.17,floor+SEAT+.25+.018*wave,s.child.y+.13),lifted);
     reach(ch,side,hand,sit,pole.set(.35,-1,z*5));
   }
   // Standing, the same gesture fades in as the log lets go of them.
-  const afoot=ask*(1-sit);
+  const afoot=free?0:ask*(1-sit);
   if(afoot){
     B['DEF-upper_armL'].getWorldPosition(hand);
     hand.x-=.14;hand.y-=.07-.018*wave;hand.z+=.04;

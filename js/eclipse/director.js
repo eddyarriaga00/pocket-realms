@@ -294,8 +294,6 @@ export function springShot(index,seconds,mare,still,child){
 
 // Forward offset, yaw, distance, pitch and target height at the rail.
 const railFrames={
-  graze:[.64,-1.14,2.92,.14,.95],
-  offer:[.93,-.63,1.95,.18,.64],
   drink:[.48,-1.28,2.98,.21,.61],
   burr:[.34,-1.13,2.79,.11,1.08],
   listen:[.72,-.89,2.61,.1,1.27],
@@ -315,6 +313,74 @@ export function frameDrink(shot,at,still,wideCaptions){
   shot.pitch=.28-.07*out;
   if(wideCaptions)shot.y+=.3;
 }
+// Continue each shot from the preceding page's resting pose. Reconstruct
+// directly from the page and spoken time, including a reload on a reply.
+function railEase(t,a,b){
+  const u=Math.min(1,Math.max(0,(t-a)/(b-a)));
+  return u*u*(3-2*u);
+}
+export function firstRideShot(shot,returning,index,t,still,wide,[x,z]){
+  const at=shot.at;
+  shot.snap=true;
+  if(returning){
+    shot.action='rideEnd';
+    const answer=index||still?1:railEase(t,1.88,4.84);
+    shot.whistle=index||still?0:railEase(t,.58,1.53)-railEase(t,2.32,3.22);
+    shot.attention=index||still?1:railEase(t,2.08,2.96);
+    shot.invite=index&&!still?railEase(t,3.82,4.52)-railEase(t,5.12,6.08):0;
+    at.x=x-.99+.92*answer;
+    at.y=z+1.09-.12*answer;
+    shot.yaw=.36-.56*answer;
+    shot.pitch=.092+.08*answer;
+    shot.y=1.02+.87*answer;
+    shot.dist=(wide?1.43:1.74)+(wide?2.93:3.94)*answer;
+    return shot;
+  }
+  shot.rail=true;
+  shot.meeting=true;
+  shot.action=index===1?'offer':'graze';
+  const lift=index||still?1:railEase(t,.08,1.76);
+  const open=index===1;
+  shot.palm=open?(still?1:railEase(t,.12,1.39)):index===2&&!still?1-railEase(t,0,1.18):0;
+  const settle=open?(still?1:railEase(t,1.58,3.47)):index===2&&!still?1-railEase(t,0,1.52):0;
+  shot.muzzle=.47-.28*lift+.39*settle;
+  // Elias steps out from between the horses to indicate the deer path.
+  const step=index===2&&!still?Math.min(1,Math.max(0,(t-.4)/1.58)):index>=2?1:0;
+  shot.step=step*step*(3-2*step);
+  shot.pace=6*step*(1-step)*.98/1.58;
+  shot.nuzzle=open&&!still?railEase(t,4.05,4.86)-railEase(t,5.36,6.18):0;
+  shot.point=index===2&&!still?railEase(t,1.33,2.04)-railEase(t,3.37,4.42):0;
+  shot.turn=index===2?(still?1:railEase(t,.91,2.23)):index===3?1:0;
+  const detail=open?(still?1:railEase(t,0,2.76)):index===2&&!still?1-railEase(t,0,2.75):0;
+  const group=index===2?(still?1:railEase(t,.4,3.46)):index===3?1:0;
+  at.x=x-.64-.24*detail+.14*group;
+  at.y=z+.52+.06*detail+.26*group;
+  shot.yaw=.17+.12*detail-.56*group;
+  shot.pitch=.12+.09*detail;
+  shot.y=1.38-.32*detail+.06*group;
+  shot.dist=(wide?2.69:2.92)-(wide?1.12:1.52)*detail+(wide?.1:.32)*group;
+  return shot;
+}
+// Both riders start on foot where the last answer left them. Kasumi
+// turns her head clear before the child takes the near stirrup.
+export function firstMount(t,heading,wide,[x,z]){
+  const step=railEase(t,.16,1.14),lift=railEase(t,1.23,2.29);
+  const away=railEase(t,2.18,3.14),pivot=railEase(t,0,1.13);
+  const keeper=railEase(t,.02,1.03),up=railEase(t,1,1.98);
+  const move=railEase(t,0,3.14);
+  return {id:'firstMount',snap:true,low:1,boarding:true,
+    at:{x:x-.5+.82*move,y:z+.78-.29*move},
+    yaw:-.39-.78*move-.53*away,pitch:.12+.25*move,y:1.44+.77*move,
+    dist:(wide?2.79:3.24)+1.96*move,
+    horseYaw:-1.03+1.49*pivot+(heading-.46)*away,
+    rideYaw:1.55+.48*step-1.57*railEase(t,1.86,2.38)+(heading-.46)*away,
+    move:Math.sin(Math.PI*step),lift,up,
+    hx:(-1.06+.64*step)*(1-lift),hz:(.63-.41*step)*(1-lift),
+    ex:(-.97+.78*keeper)*(1-up),ez:(-.82+.31*keeper)*(1-up),
+    stride:Math.sin(Math.PI*keeper),
+    face:-1.81+3.12*railEase(t,.02,.61)-1.01*railEase(t,.74,1.16)+.95*railEase(t,1.56,2.1),
+    turn:Math.sin(Math.PI*pivot)+Math.sin(Math.PI*away),pivot};
+}
 export function railShot(part,index,seconds,mare,still=false,call=false){
   if(part==='railHome'&&call&&!still){
     // Follow the last strides from the road. Keep the trough behind the
@@ -329,7 +395,6 @@ export function railShot(part,index,seconds,mare,still=false,call=false){
     seconds-=2.66;
   }
   const action=part==='marePalm'?'palm':part==='mareHum'?'hum':
-    part==='firstMare' ? (index===0?'graze':'offer') :
     part==='railHome' ? 'brush' : (index===0?'drink':'burr');
   const hoof=action==='hum'&&!still&&seconds>=1.12&&seconds<2.62;
   const key=hoof?'hoof':action==='burr'&&!still&&seconds>2.55?'listen':action;

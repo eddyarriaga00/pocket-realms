@@ -165,11 +165,51 @@ export function railAction(scene){
     scene.add(obj);
   }
   let leaned;
-  return (shot,mare,ch,gentle)=>{
+  const flat=gripFrame(.92,.07,-.38,0,1,0),cup=gripFrame(.2,.94,-.25,-1,0,0);
+  return (shot,mare,ch,gentle,keeper)=>{
     for(const obj of props)obj.visible=false;
     // The idle horse owns pitch and yaw, so clear the shoulder lean here.
     if(leaned){leaned.rotation.z=0;leaned=null}
-    if(!ch||!mare?.root.visible||!shot?.rail)return;
+    if(!ch||!mare?.root.visible)return;
+    if(shot?.action==='rideEnd'){
+      const head=ch.bones['DEF-head'];
+      if(head&&shot.whistle){
+        head.updateWorldMatrix(true,false);
+        wrist.set(.045,.092,.213).applyMatrix4(head.matrixWorld);
+        holdAt(ch,'R',wrist,cup,pole.set(.35,-1,.67),shot.whistle,.44);
+      }
+      if(keeper&&shot.invite){
+        wrist.copy(keeper.root.position);
+        wrist.x-=.5;wrist.y+=.75;wrist.z+=.32;
+        reach(keeper,'L',wrist,shot.invite,pole.set(.12,-1,.8));
+      }
+      return;
+    }
+    if(!shot?.rail)return;
+    if(shot.meeting){
+      // Keep the heading and hoof marks from the playable strokes.
+      // At contact the neck breathes with the palm instead of the idle clock.
+      mare.neck.rotation.x=mix(mare.neck.rotation.x,2.36*shot.muzzle+.022*shot.nuzzle,shot.palm);
+      mare.head.rotation.y=-.06+.13*shot.palm+.043*shot.nuzzle;
+      mare.ears[0].rotation.x+=.22*shot.palm;
+      mare.eyes.scale.y*=1-.86*shot.nuzzle;
+      if(shot.palm){
+        mare.head.updateWorldMatrix(true,false);
+        // Let her reach the outstretched hand, then follow her breath.
+        wrist.set(-.04,-.092,.68).applyMatrix4(mare.head.matrixWorld);
+        wrist.y=ch.root.position.y+.501-.016*shot.nuzzle;
+        wrist.x=Math.min(wrist.x,ch.root.position.x+.168);
+        wrist.z=Math.max(wrist.z,ch.root.position.z-.067);
+        holdAt(ch,'R',wrist,flat,pole.set(-.34,-1,.56),shot.palm,0);
+      }
+      if(keeper&&shot.point){
+        wrist.copy(keeper.root.position);
+        wrist.x+=.18;wrist.y+=.92;wrist.z+=.64;
+        reach(keeper,'L',wrist,shot.point,pole.set(-.48,-1,.3));
+        fist(keeper,'L',.24-.16*shot.point);
+      }
+      return;
+    }
     if(shot.action==='comeHome'){
       // Cup a hand to call, then open it under her nose as she stops.
       const t=shot.elapsed,meet=smooth(t,1.49,2.36);
@@ -187,9 +227,8 @@ export function railAction(scene){
       return;
     }
     const wash=shot.action==='brush',drink=shot.action==='drink',pick=shot.action==='burr';
-    const offer=shot.action==='offer',graze=shot.action==='graze';
     const palm=shot.action==='palm',hum=shot.action==='hum';
-    if(!wash&&!drink&&!pick&&!offer&&!graze&&!palm&&!hum)return;
+    if(!wash&&!drink&&!pick&&!palm&&!hum)return;
     const t=gentle?3.5:shot.elapsed;
     // mareTick resets the world mark before each performance.
     bed.position.copy(mare.root.position);
@@ -229,22 +268,6 @@ export function railAction(scene){
         wrist.y-=.04+.075*(1-settle);
         reach(ch,'R',wrist,smooth(t,0,.66),pole.set(-.42,-1,.33));
         fist(ch,'R',.06);
-      }
-      return;
-    }
-    if(graze||offer){
-      const meet=smooth(t,.25,1.75);
-      boy.position.set(x-.225,y,z+.97);
-      boy.rotation.set(0,Math.PI/2,0);
-      mare.neck.rotation.x=graze?2.3-1.52*meet:1.17+.38*meet;
-      mare.head.rotation.x=(graze?1.5:1.19)-mare.neck.rotation.x;
-      mare.head.rotation.y=offer?-.24:-.09;
-      if(offer){
-        mare.head.updateWorldMatrix(true,false);
-        wrist.set(-.095,-.08,.69).applyMatrix4(mare.head.matrixWorld);
-        wrist.y-=.043;
-        reach(ch,'R',wrist,smooth(t,0,.95),pole.set(-.35,-1,.45));
-        fist(ch,'R',0);
       }
       return;
     }
