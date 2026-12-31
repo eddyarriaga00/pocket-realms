@@ -4,7 +4,7 @@ import {awakening,passage,sealReady,SNARE} from '../eclipse/passage.js';
 
 // The same strip of thread links the post, the house and the shade.
 // Change vertices in place while the player runs. No new curves per frame.
-export function breach(scene,ground){
+export function breach(scene,ground,center){
   const root=new T.Group();
   root.name='The measuring thread';
   scene.add(root);
@@ -73,7 +73,6 @@ export function breach(scene,ground){
     pts.needsUpdate=true;cord.visible=true;
   }
   const crack=new T.Group();root.add(crack);
-  const center=ground(440.5*16,202*16);
   crack.position.set(440.5,center+.07,202);
   const fissure=new T.Shape();
   for(const side of [1,-1])for(let i=0;i<=46;i++){
@@ -93,12 +92,16 @@ export function breach(scene,ground){
   const scar=new T.Group();
   scar.name='Eclipse scar';
   scar.position.copy(crack.position);
-  scar.scale.z=.32;
-  const rim=mesh(fracture,0xf7faff,scar),cut=mesh(fracture,0x030307,scar);
+  // Keep the pale edge in the boards, below the raised runner. The
+  // active breach above keeps its full width and lift for the storm.
+  scar.position.y=center-.001;
+  scar.position.z=201.8;
+  scar.scale.set(.332,1,.16);
+  const rim=mesh(fracture,0xc2bfd5,scar),cut=mesh(fracture,0x030307,scar);
   rim.rotation.x=cut.rotation.x=-Math.PI/2;
-  rim.scale.set(1.025,1.28,1);
-  cut.position.y=.009;
-  root.add(scar);
+  rim.scale.set(1.007,1.22,1);
+  cut.position.y=.001;
+  scene.add(scar);
   const shard=new T.OctahedronGeometry(1);
   const ash=new T.InstancedMesh(shard,new T.MeshBasicMaterial({color:0x1a1021}),46);
   const mote=new T.Object3D();
@@ -251,7 +254,11 @@ export function breach(scene,ground){
   seam.material.forceSinglePass=true;
   return G=>{
     const {P}=G,f=P.stats.lostForest;
-    root.visible=!!(G.started&&!G.indoor&&!P.dead&&f?.edition===1&&!f.done&&G.FLOOR===1);
+    const active=G.started&&!P.dead&&f?.edition===1&&!f.done&&G.FLOOR===1;
+    root.visible=!!(active&&!G.indoor);
+    // Still visible through the open door when the camera crosses the mat.
+    scar.visible=!!(active&&(!G.indoor||G.room?.placed)&&f.dawn&&f.seen?.farewell&&
+      Math.abs(P.x/16-440.5)<30&&Math.abs(P.y/16-202)<30);
     if(!root.visible)return;
     const t=G.gentle?0:G.time,inspect=G.inspect;
     const s=passage(f),x=P.x/16,z=P.y/16;
@@ -287,7 +294,6 @@ export function breach(scene,ground){
       loop.rotation.x=-Math.PI/2;
     }
     silk.mesh.visible=cord.visible=flecks.visible=false;
-    scar.visible=!!(f.dawn&&f.seen?.farewell&&Math.abs(x-440.5)<30&&Math.abs(z-202)<30);
     crack.visible=f.step===2&&!f.seen?.farewell||f.step===1&&!!f.seen?.measure;
     if(crack.visible){
       for(let i=0;i<ash.count;i++){

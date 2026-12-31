@@ -19,6 +19,11 @@ async function observe(page){
     const vector=()=>new T.Vector3();
     const hero=()=>chars.get(P).ch.root.getWorldPosition(vector());
     const anchor=blanket?.getWorldPosition(vector());
+    const shell=scene.getObjectByName('Door leaf hinge').parent;
+    const floor=cottage.getWorldPosition(vector()).y;
+    const scar=scene.getObjectByName('Eclipse scar');
+    if(Math.abs(shell.getWorldPosition(vector()).y+.87-floor)>.005)throw Error('porch missed the floor');
+    if(!scar||Math.abs(scar.getWorldPosition(vector()).y-floor)>.01)throw Error('scar floating above boards');
     const result={frames:0,crossings:0,step:0,camera:0,turn:0,drift:0,missing:0,hidden:0};
     let pos=hero(),eye=camera.position.clone(),q=camera.quaternion.clone(),inside=!!room.view(),raf;
     function sample(){
@@ -63,6 +68,12 @@ async function check(page){
         if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify({v:3,wv:3,name:'Aster',x:440.5*16,y:203*16,hp:100,maxHp:100,food:90,warm:100,inv:{wood:7,coin:50},
           lvl:4,floor:1,maxFloor:1,t:.31,day:1,stats:{lostForest}}));
       },ward);
+      // A late shell used to include the raised floor twice. Exercise
+      // both asset orders against the same door and save.
+      if(!ward&&width===435)await page.route('**/cottage.glb*',async route=>{
+        await new Promise(resolve=>setTimeout(resolve,2400));
+        await route.continue();
+      });
       await page.goto(base+'/play.html');
       await page.tap('#start.ready #tapGo');
       await page.waitForSelector('#boot',{state:'hidden'});

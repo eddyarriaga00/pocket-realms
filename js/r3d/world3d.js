@@ -123,7 +123,7 @@ import { buildKonbini, buildAtm } from './konbini3d.js';
 import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
 import { buildHome, paintTv } from './home3d.js';
 import { buildRoom } from './rooms3d.js';
-import {cottageSite,inCottage,indoorScale,porchRise} from '../eclipse/cottage-place.js';
+import {cottageSite,inCottage,indoorScale,porchRise,doorPull,inDoorFrame} from '../eclipse/cottage-place.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, woodlandWet, canopyFrost as frost } from './kit.js';
@@ -318,6 +318,10 @@ export async function createR3D(G) {
   // Rooms built in the forest stand on their own boards, sea rooms on the tide.
   const cottageY=()=>Math.max(hRaw(cottageSite.x,cottageSite.z),WL+.04)+cottageSite.floor;
   const roomY=v=>v?.placed?cottageY():WL+.04;
+  // Async scenery must stand on the terrain even when a nearby player
+  // has already activated the raised porch or an upstairs walking surface.
+  const terrainY = (px, py) => {
+    const b = Math.max(hRaw(px / TS, py / TS), WL + 0.04), k = deckY(px / TS, py / TS); return k ? Math.max(b, b + (hRaw(440.5, 222) + .425 - b) * k) : b; }; // where feet stand: the ground, or just over the water on a bridge
   const gy = (px, py) => {
     if(cottageFloor!==null){
       const x=px/TS,z=py/TS;
@@ -332,7 +336,8 @@ export async function createR3D(G) {
     }
     if(loftView&&px>=loftView.x*TS&&px<=(loftView.x+14)*TS&&py>=loftView.y*TS&&py<=(loftView.y+10)*TS)
       return WL+.04+lodgeRise(px/TS-loftView.x,py/TS-loftView.y);
-    const b = Math.max(hRaw(px / TS, py / TS), WL + 0.04), k = deckY(px / TS, py / TS); return k ? Math.max(b, b + (hRaw(440.5, 222) + .425 - b) * k) : b; }; // where feet stand: the ground, or just over the water on a bridge
+    return terrainY(px,py);
+  };
   globalThis.__heightAt = (x, z) => [hRaw(x, z), deckY(x, z), gy(x * TS, z * TS), FL, !!G.eclipseTerrain];
   const NAT = {}, natMat = tree => {
     const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, map: leafTex, alphaTest: 0.5, side: T.DoubleSide });
@@ -6908,7 +6913,7 @@ export async function createR3D(G) {
   let camLift = 0, followHeight = 0, followX = 0, followZ = 0, followSpace = null;
   // A walked doorway keeps the view and the stick; only the arm eases to the new space.
   const cottageDoor={home:"keeperHome"};
-  let doorSeen=0, doorGlide=null, doorway=null;
+  let doorSeen=0, doorGlide=null, doorway=null, doorLens=0, doorPrevX=0, doorPrevZ=0, lensWay=0;
   const lastShot={yaw:0,pitch:.46,dist:9};
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, flatM('#7be08f')), b = new T.Mesh(G_DISC, flatM('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
@@ -7988,7 +7993,7 @@ export async function createR3D(G) {
   function loadDistrict(forestGroup,city){
     if(forestGroup.userData.loading||performance.now()<=(forestGroup.userData.retry||0))return;
     forestGroup.userData.loading=true;
-    import('./forest.js').then(m=>m.forestSet(gy,city,glowTex,frost,patchValleyTrees,draft,waterTime,WET)).then(items=>{
+    import('./forest.js').then(m=>m.forestSet(terrainY,city,glowTex,frost,patchValleyTrees,draft,waterTime,WET)).then(items=>{
       forestGroup.add(...items);
       if(!city){
         valley=items.find(o=>o.userData.district);
@@ -8248,7 +8253,7 @@ export async function createR3D(G) {
       const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw)),kept=building?clamp(angle,-.58,.58):angle;
       // Only a narrowed view needs the old bearing remembered for the held stick.
       if(!G.doorTurn&&kept!==angle)cam.held=stickFollow.heading??cam.yaw;
-      if(doorGlide&&building)doorGlide.yaw=clamp(Math.atan2(Math.sin(doorGlide.yaw),Math.cos(doorGlide.yaw)),-.58,.58);
+      if(doorGlide&&building&&!interior?.placed)doorGlide.yaw=clamp(Math.atan2(Math.sin(doorGlide.yaw),Math.cos(doorGlide.yaw)),-.58,.58);
       cam.yaw=kept;cam.pY=cam.pP=cam.spin=cam.vY=cam.follow=0;
       cam.yawTo=cam.pitchTo=null;
       camLift=cineK=0;cineN=null;
@@ -8268,7 +8273,8 @@ export async function createR3D(G) {
       camLift=cineK=0;cineN=null;
       clearance.reset();
     }
-    const pzT=building?pz-clamp((pz-building.y-.5)*.22,0,.45):pz;
+    const roomBias=interior?.placed?T.MathUtils.smoothstep(cottageSite.front-pz,.3,2.8):1;
+    const pzT=building?pz-clamp((pz-building.y-.5)*.22,0,.45)*roomBias:pz;
     // Story framing adjusts tgt later in the frame. Keep that offset out of
     // the terrain follower or uneven frame times make a stationary lens bob.
     // College wings reuse the same coordinates as the hall.
@@ -8276,7 +8282,7 @@ export async function createR3D(G) {
       // A room transfer cuts the follow target. Release the old shot on
       // the same frame or the indoor lens looks back across the world.
       storyK=0;storyShot=null;storyId='';storyOff=0;
-      if(!walked)stickFollow.reset(); // a warp or a tapped door takes a new bearing
+      if(!walked){stickFollow.reset();doorLens=0} // a warp or a tapped door takes a new bearing
       followX=px;followZ=pzT;followHeight=py;first=false;
     } else {
       // A thrust covers four tiles in .18s. Keep the shoulder in frame even
@@ -8492,19 +8498,37 @@ export async function createR3D(G) {
       yaw=lerpAng(doorGlide.yaw,yaw,k);pitch=doorGlide.pitch+(pitch-doorGlide.pitch)*k;dist=doorGlide.dist+(dist-doorGlide.dist)*k;
       if(u===1)doorGlide=null;
     }
-    // Keep the camera on the centre line of the real aperture while it
-    // travels through the door. The arm eases in on the path, not at entry.
-    if(cottageFloor!==null&&!G.cine&&!G.cut&&!api.dbgCam&&(!storyCamera||storyCamera.id==='cottageWalk'||storyCamera.id==='walk'||storyCamera.id==='cine-door/0')){
-      const depth=cottageSite.front-followZ;
-      const aisle=1-T.MathUtils.smoothstep(Math.abs(followX-cottageSite.x),.55,2.3);
-      const near=aisle*T.MathUtils.smoothstep(depth,-5,-1.85)*(1-T.MathUtils.smoothstep(depth,2,5.6));
-      yaw=lerpAng(yaw,0,near);
-      tgt.x+=(cottageSite.x-tgt.x)*near;
-      tgt.z+=(followZ-tgt.z)*near; tgt.y+=(followHeight-tgt.y)*near;
-      dist+=(2.8-dist)*near;
-      pitch+=(.12-pitch)*near;
-    }
+    // Store the free shot before applying the doorway focus. Otherwise
+    // the first indoor frame pulls in a second time on the blended view.
     lastShot.yaw=yaw;lastShot.pitch=pitch;lastShot.dist=dist;
+    // Keep the camera on the centre line of the real aperture while someone
+    // walks through it. A drag or orbit takes the view straight back.
+    const doorView=cottageFloor!==null&&!G.cine&&!G.cut&&!api.dbgCam&&
+      (!storyCamera||storyCamera.id==='cottageWalk'||storyCamera.id==='walk'||storyCamera.id==='cine-door/0');
+    const led=doorView&&!cam.drag&&cam.tid==null&&!cam.pinch&&performance.now()-cam.manualAt>1300;
+    // Facing outlasts a strafe or a stop, so lead by the ground covered.
+    // Standing still may keep or lose the lead, never start it.
+    const dx=G.P.x-doorPrevX,dz=G.P.y-doorPrevZ;
+    doorPrevX=G.P.x;doorPrevZ=G.P.y;
+    if(led&&dx*dx+dz*dz>1e-6)lensWay=Math.atan2(dz,dx);
+    const supper=led&&!!storyCamera&&G.enteringSupper;
+    let lead=led?doorPull(followX,followZ,G.P.moving?lensWay:G.P.angle,supper):0;
+    if(!supper&&!G.P.moving)lead=Math.min(lead,doorLens);
+    const lensStep=(lead-doorLens)*(1-Math.exp(-dt*5));
+    // Only a player-controlled approach should carry focus across frames.
+    // Release it on an authored cut, and limit the zoom after a slow frame.
+    if(!doorView)doorLens=0;
+    else doorLens+=Math.max(-.052,Math.min(.052,lensStep));
+    if(doorLens>.001){
+      yaw=lerpAng(yaw,0,doorLens);
+      tgt.x+=(cottageSite.x-tgt.x)*doorLens;
+      tgt.z+=(followZ-tgt.z)*doorLens; tgt.y+=(followHeight-tgt.y)*doorLens;
+      dist+=(2.8-dist)*doorLens;
+      pitch+=(.12-pitch)*doorLens;
+      // The stick steers by the free bearing. Bring it to the view only
+      // while the player stands still, never under a held direction.
+      if(led&&doorLens>.5&&!G.P.moving&&cam.held==null)cam.yaw=lerpAng(cam.yaw,0,1-Math.exp(-dt*4));
+    }
     { const g = G.P.riding && !G.P.mount ? G.P.gallopK || 0 : 0, f0 = camera.userData.fov0 || (camera.userData.fov0 = camera.fov); camera.userData.gk = (camera.userData.gk || 0) + (g - (camera.userData.gk || 0)) * Math.min(1, 1 / 60 * 4); const want = f0 + camera.userData.gk * 7; if (Math.abs(camera.fov - want) > .05) { camera.fov = want; camera.updateProjectionMatrix(); } } /* the world opens out a little at a gallop */
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     { const ci = (P.x / TS) | 0, cj = (P.y / TS) | 0, inC = caveLid && ci >= 0 && cj >= 0 && ci < N && cj < N && caveLid[cj * N + ci] ? 1 : 0; caveK += (inC - caveK) * Math.min(1, dt * 5); api.inCave = inC === 1;
@@ -9315,7 +9339,7 @@ export async function createR3D(G) {
     if(keepersDraw)keepersDraw(G,dt);
     else if(!keepersLoading && H && G.P.stats.lostForest?.campaign && G.started){
       keepersLoading=true;
-      import('./keepers.js').then(m=>{keepersDraw=m.cast(scene,gy,glowTex)}).catch(e=>console.warn('Keeper render unavailable',e));
+      import('./keepers.js').then(m=>{keepersDraw=m.cast(scene,gy,glowTex,cottageY)}).catch(e=>console.warn('Keeper render unavailable',e));
     }
     waysidePost=null;
     if(valley){
@@ -9397,7 +9421,8 @@ export async function createR3D(G) {
         if(obj.userData.homeDoor){
           const atDoor=!!obj.userData.cutaway&&G.room?.placed&&
             (camera.position.z>cottageSite.front-.48||pz>cottageSite.front-1.7);
-          obj.userData.homeDoor(atDoor?cottageDoor:doorway,dt,G.gentle,chapter,storyCamera?.roofAge,t);
+          obj.userData.homeDoor(atDoor?cottageDoor:doorway,dt,G.gentle,chapter,storyCamera?.roofAge,t,
+            !!obj.userData.cutaway&&inDoorFrame(G.P.x/TS,G.P.y/TS));
         }
         if(obj.userData.dial)obj.userData.dial(cl.t);
         if(obj.userData.story)obj.userData.story(chapter,t,G.gentle,storyCamera?.roofAge);

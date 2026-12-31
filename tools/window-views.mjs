@@ -16,7 +16,8 @@ const brush=new Proxy(function(){},{get:(_,k)=>k===Symbol.toPrimitive?()=>0:k===
 globalThis.document={createElement:()=>({getContext:()=>brush,width:0,height:0,style:{}}),createElementNS:()=>({addEventListener(){},removeEventListener(){},set src(v){},style:{}})};
 globalThis.Image=class{};
 const T=await import('three');
-const {cottageSite}=await import('../js/eclipse/cottage-place.js');
+const {cottageSite,inDoorFrame}=await import('../js/eclipse/cottage-place.js');
+const {approaching}=await import('../js/walk-doors.js');
 const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
 GLTFLoader.prototype.load=function(){}; // optional room kits
 const {subtractBox,openCottageWindows}=await import('../js/r3d/window-views.js');
@@ -228,7 +229,49 @@ for(const [name,home] of Object.entries({cottage:'keeperHome',arlen:'washHome',i
     if(keeper)assert(!h||h.point.z<=-1.6,'the cottage opens on its real room');
     else assert.equal(h.object.name,'Threshold');
   }
+  if(keeper){
+    // Facing away inside the frame holds the door and its hearth spill.
+    const spill=front.getObjectByName('Hearth spill');
+    tick(null,.5,false,{step:5},null,0,true);
+    assert(spill.visible&&spill.material.opacity>.2,'spill through the open door');
+    assert((probe(.13)?.point.z??-2)<1.5,'door held for someone in the frame');
+  }
   tick(null,.5,false,{step:5});closed();
+  if(keeper){
+    const spill=front.getObjectByName('Hearth spill');
+    assert(!spill.visible,'no spill through a shut door');
+    tick(null,.5,false,{step:5},null,0,true);closed(); // hold never opens a shut door
+    tick({home},.5,false,{step:4});assert(!spill.visible,'a cold hearth spills nothing');
+    tick(null,.5,false,{step:5});
+    // Nothing of the doorway reaches far past the wall the player collides with.
+    for(const x of [-.6,-.262,.262,.6])assert(!sight(front.getObjectByName('Threshold'),new T.Vector3(x,1.2,4),new T.Vector3(x,1.2,0)).some(h=>h.point.z>1.8));
+  }
+  if(keeper){
+    // The renderer's own door call, fed by a player who turns in the frame.
+    const view=fs.readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
+    const from=view.indexOf('        if(obj.userData.homeDoor){'),to=view.indexOf('        if(obj.userData.dial)',from);
+    assert(from>0&&to>from);
+    const call=new Function('obj','G','camera','pz','doorway','dt','chapter','storyCamera','t','TS','cottageSite','cottageDoor','inDoorFrame',view.slice(from,to));
+    const obj={userData:{homeDoor:tick,cutaway:true}},facade={id:'keeperHome',ward:0,x:440.5*16,y:201.9*16};
+    const leaf=front.getObjectByName('Door leaf hinge');
+    const step=(x,z,angle,placed)=>call(obj,{P:{x:x*16,y:z*16},room:placed?{placed}:null,gentle:false},
+      {position:{z:z+3}},z,!placed&&approaching(facade,16,x,z,angle)?{home}:null,1/60,{step:5},null,0,16,
+      cottageSite,{home},inDoorFrame);
+    const north=-Math.PI/2,south=Math.PI/2;
+    // In, turning every way on the sill; then out, facing away.
+    for(let z=202.3;z>201.3;z-=.05)step(440.5,z,north,false);
+    for(const angle of [0,south,Math.PI,north,south])for(let i=0;i<30;i++){
+      step(440.5,201.4,angle,false);
+      assert(leaf.rotation.y>.5,'the door never shuts on a turning player');
+    }
+    for(let z=201.4;z>199.6;z-=.05)step(440.5,z,north,true);
+    for(let z=199.6;z<201.9;z+=.05){
+      step(440.5,z,south,z<=201.7);
+      assert(leaf.rotation.y>1.4,'open all the way out');
+    }
+    for(let i=0;i<60;i++)step(440.5,202.6,south,false);
+    assert.equal(leaf.rotation.y,0,'shut once clear of the frame');
+  }
   tick({home},0,true,{step:5});assert((probe(.13)?.point.z??-2)<1.5);
   if(keeper){tick({home},0,false,{step:2},0);closed()}
 }

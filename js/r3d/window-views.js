@@ -1,6 +1,7 @@
 // See-through windows: real openings with something real behind them.
 import * as T from 'three';
 import {projectSurface} from './masonry.js';
+import {cottageSite,porchRise} from '../eclipse/cottage-place.js';
 
 // Boxes are [x0,y0,z0,x1,y1,z1].
 export function subtractBox(box,hole){
@@ -95,7 +96,7 @@ export function openCottageWindows(scene){
   for(const m of Object.values(meshes))if(!/^(733822|925032)$/.test(m.material.name))cull(m,cavity);
   const logs=['733822','925032'].map(n=>meshes[n]),frame=meshes['582e23'];
   if(!logs[0]||!logs[1]||!frame)return ()=>{};
-  const holes=[cavity,...cottageOpenings,...[[-1.31,-.79],[.79,1.31]].map(([a,b])=>[a,1.17,-1.75,b,2.18,-1.6]),[-.59,.6,1.61,.59,2.1,1.71]];
+  const holes=[cavity,...cottageOpenings,...[[-1.31,-.79],[.79,1.31]].map(([a,b])=>[a,1.17,-1.75,b,2.18,-1.6]),[-.28,.6,1.61,.28,1.92,1.71]];
   logs.forEach((mesh,tone)=>{
     let boxes=courses.filter(c=>c[2]===tone).map(([y0,y1])=>[-2.55,y0,-1.7,2.55,y1,1.7]);
     for(const hole of holes)boxes=boxes.flatMap(b=>subtractBox(b,hole));
@@ -315,7 +316,7 @@ export function homeThreshold(scene,name,detail){
     // The log shell widened to fit the beds. Keep the door and all its
     // hardware on a human scale, with the hinge on the left jamb.
     leaf.scale.set(.35,.66,.33);
-    leaf.position.set(-.616*.35,.6-.21*.66,1.78);
+    leaf.position.set(-.616*.35,.6-.21*.66,1.73);
   }
   const list=[];
   if(!cottage){
@@ -369,49 +370,104 @@ export function homeThreshold(scene,name,detail){
       }
     }
   }
+  let spill=null;
   if(cottage){
-    // Recessed oak jambs and pegged side boards fill the old opening.
-    // Together with the threshold they cost one static batch.
-    const plank=(x,y,z,w,h,d,c)=>list.push(at(x,y,z,w,h,d,c));
-    const iron=0x30212a,oak=0x613520,brass=0xbe884d;
+    // The model's porch slabs stretched with the house. Fitted boards and
+    // stones replace them; together with the frame they cost one static batch.
+    cull(parts['966037'],[-.91,-.05,1.29,.91,.27,2.38]);
+    const box=(x0,y0,z0,x1,y1,z1,c)=>list.push([x0,y0,z0,x1,y1,z1,c]);
+    // Infill the log shell's old, wider cutout. Recess the horizontal
+    // boards behind the pegged uprights. The leaf swings clear of both.
+    const timber=[0x683a29,0x552c22,0x603323,0x4e291e];
     for(const side of [-1,1]){
-      const post=(x,y,z,w,h,d,c)=>plank(side*x,y,z,w,h,d,c);
-      post(.445,.55,1.692,.45,1.61,.13,0x2c1818);
-      for(let i=0;i<8;i++){
-        post(.438,.60+i*.19,1.774,.42,.184,.05,[0x603422,0x53291e,0x492419][i%3]);
-        post(.438,.61+i*.19,1.801,.408,.009,.004,0x76432b);
+      const fit=(x,y,z,w,h,d,color)=>list.push(at(side*x,y,z,w,h,d,color));
+      fit(.456,-.055,1.641,.45,2.14,.112,0x301a17);
+      for(let i=0;i<10;i++){
+        const y=.197+i*.186;
+        fit(.454,y,1.739,.395,.178,.032,timber[(i+(side>0?1:0))%4]);
+        fit(.453,y+.006,1.758,.389,.012,.007,0x875039);
       }
-      for(const x of [.25,.589]){
-        post(x,.58,1.79,.068,1.52,.125,0x361c16);
-        post(x,.66,1.855,.045,1.33,.012,oak);
-        for(const y of [.6,1.735]){
-          post(x,y,1.86,.082,.14,.032,iron);
-          post(x,y+.056,1.878,.018,.034,.013,brass);
+      // Outer corner, bottom rail, lintel and the pegged iron feet.
+      fit(.602,.075,1.727,.068,1.984,.118,0x3c201a);
+      fit(.432,.56,1.765,.347,.072,.052,0x321b16);
+      fit(.257,.59,1.726,.065,1.38,.099,0x49231b);
+      fit(.257,.71,1.779,.039,1.085,.009,0x76432c);
+      for(const x of [.257,.602]){
+        fit(x,.02,1.709,.092,.22,.162,0x514651);
+        for(const y of [.6,1.775]){
+          fit(x,y,1.789,.08,.137,.016,0x30212a);
+          fit(x,y+.049,1.801,.017,.035,.012,0xc5924b);
         }
       }
-      for(const y of [.82,1.55])post(.425,y,1.823,.294,.052,.032,0x321a17);
     }
-    plank(0,1.895,1.742,.54,.31,.124,0x36211d);
-    plank(0,1.895,1.86,1.34,.116,.106,0x46241a);
-    plank(0,1.908,1.915,1.3,.014,.012,brass);
-    for(let i=0;i<5;i++){
-      plank(0,.492,1.743+i*.085,1.28,.108,.084,i%2?0x623324:0x703d29);
+    box(-.34,1.89,1.605,.34,2.113,1.74,0x36211d);
+    box(-.67,1.904,1.704,.67,2.015,1.807,0x48251a);
+    box(-.62,1.92,1.808,.62,1.931,1.813,0xa36b36);
+    // Worn stone sill, then boards running out from the door.
+    box(-.29,.555,1.62,.29,.6,1.8,0x8a8391);
+    for(let i=0;i<6;i++){
+      const x=-.318+i*.106;
+      box(x+.003,.55,1.8,x+.103,.598,1.993,[0x703d29,0x623324,0x693827][i%3]);
     }
-    for(let i=0;i<3;i++){
-      const y=.6-(i+1)*.142,z=2.18+i*.146;
-      plank(0,y-.168,z,1.22,.168,.15,0x583022);
-      plank(0,y-.026,z+.07,1.23,.026,.019,0xa37443);
+    box(-.325,.505,1.94,.325,.55,2,0x46241a);
+    box(-.3,-.06,1.74,.3,.51,1.93,0x2c1818);
+    // Treads sample the walking height, so boots meet the stone.
+    const rows=[];
+    for(let i=0;i<4;i++){
+      const z0=1.993+i*.119,z1=z0+.119,hw=.31+i*.022;
+      const top=porchRise(cottageSite.x,cottageSite.z+(z0+z1)/2*cottageSite.scale.z)/cottageSite.scale.y;
+      rows.push([z0,z1,top,hw]);
+      const joints=i%2?[-1,-.2,.46,1]:[-1,-.44,.22,1];
+      for(let j=0;j<3;j++){
+        const x0=joints[j]*hw+.004,x1=joints[j+1]*hw-.004;
+        box(x0,-.06,z0,x1,top-.022,z1,[0x586073,0x454961,0x586073][(i+j)%3]);
+        const wear=(i+j)%2*.003;
+        box(x0,top-.022,z0,x1,top-wear,z1+.01,[0x7b7485,0x6c687c,0x817a89][(i+j)%3]);
+        // A rubbed edge and shadow under the nose help separate the stones at night.
+        box(x0+.007,top-.009-wear,z1+.01,x1-.007,top-wear,z1+.012,0x9c9189);
+        box(x0,top-.046,z1,x1,top-.023,z1+.002,0x302936);
+      }
     }
-    plank(0,.592,1.93,.405,.015,.46,0x6e2632);
-    for(const side of [-1,1])plank(.18*side,.607,1.93,.007,.003,.46,0xe4b064);
-    plank(0,.607,2.125,.36,.003,.009,0xe4b064);
+    // Woven band and stepped diamond echo the rug inside. Same static batch.
+    box(-.14,.598,1.804,.14,.604,1.979,0x762535);
+    const gold=0xe4b064;
+    for(const s of [-1,1])box(s*.122-.004,.604,1.804,s*.122+.004,.606,1.979,gold);
+    for(const z of [1.819,1.953])box(-.117,.604,z,.117,.606,z+.008,gold);
+    for(let i=-3;i<=3;i++){
+      const w=.014*(4-Math.abs(i)),z=1.883+i*.014;
+      box(-w,.604,z,w,.606,z+.014,gold);
+      if(Math.abs(i)<2)box(-w+.027,.606,z,w-.027,.607,z+.014,0x652239);
+    }
+    // Hearth light lying on the sill, boards and treads. No lamp: an additive
+    // wash whose strength follows the real door.
+    const position=[],color=[],index=[];
+    const wash=(z0,z1,y,hw)=>{
+      const base=position.length/3;
+      for(const z of [z0,z1]){
+        const near=Math.max(0,1-(z-1.7)/.72),w=hw*(.7+(z-1.7)*.6);
+        for(const [x,k] of [[-w-.07,0],[-w*.55,near],[w*.55,near],[w+.07,0]]){
+          position.push(x,y,z);color.push(k,k*.55,k*.2);
+        }
+      }
+      for(let i=0;i<3;i++){const a=base+i;index.push(a,a+4,a+1,a+1,a+4,a+5)}
+    };
+    wash(1.73,1.8,.609,.28);wash(1.8,1.993,.609,.28);
+    for(const [z0,z1,top,hw] of rows)wash(z0,z1+.01,top+.003,hw);
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(position,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(color,3));
+    g.setIndex(index);
+    spill=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,
+      blending:T.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false}));
+    spill.name='Hearth spill';spill.visible=false;
   }
   const hall=new T.Mesh(paint(list),new (cottage?T.MeshLambertMaterial:T.MeshBasicMaterial)({vertexColors:true,toneMapped:false}));
   hall.name='Threshold';scene.add(hall);
+  if(spill)hall.add(spill);
   let u=0;
-  return (door,dt,still,f,fall,t=0)=>{
+  return (door,dt,still,f,fall,t=0,hold=false)=>{
     const locked=cottage&&(fall!=null||f?.step===2||f?.step===3);
-    const target=!locked&&door?.home===key?1:0;
+    const target=!locked&&(door?.home===key||hold&&u>0)?1:0;
     if(detail){
       detail.visible=!!(target||u);
       if(detail.visible){
@@ -419,11 +475,16 @@ export function homeThreshold(scene,name,detail){
         else detail.scale.y=still?1:1+.075*Math.sin(t*9)+.042*Math.sin(t*15);
       }
     }
-    if(u===target)return;
-    u=locked||still?target:Math.max(0,Math.min(1,u+(target?3.8:-2.6)*dt));
-    const ease=u*u*(3-2*u);
-    // Swing into the room so neither the child nor a companion gets swept.
-    leaf.rotation.y=1.5*ease;
+    if(u!==target){
+      u=locked||still?target:Math.max(0,Math.min(1,u+(target?3.8:-2.6)*dt));
+      // Swing into the room so neither the child nor a companion gets swept.
+      leaf.rotation.y=1.5*u*u*(3-2*u);
+    }
+    if(spill){
+      const lit=fall==null&&f&&(f.step<2||f.step>=5);
+      const glow=lit?u*u*(3-2*u)*.3*(still?1:1+.05*Math.sin(t*7.3)):0;
+      spill.visible=glow>0;spill.material.opacity=glow;
+    }
   };
 }
 

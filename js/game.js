@@ -4825,11 +4825,12 @@ function tapIn(o){
   useMoreT=0;renderUsePrompt();return true;
 }
 function tapOut(){
-  stopAtDoor();matWalk={f:P.stats.lostForest};
+  stopAtDoor();matWalk={f:P.stats.lostForest,armed:false};
   useMoreT=0;renderUsePrompt();
 }
 function matTick(dt){
-  if(matWalk.f!==P.stats.lostForest||!ROOM.placed||P.dead){matWalk=null;return false}
+  // A fresh push takes the walk back, as it does on the way in.
+  if(matWalk.f!==P.stats.lostForest||!ROOM.placed||P.dead||yields(matWalk,Math.hypot(...moveIn())>.15)){matWalk=null;return false}
   // From the side of the mat, line up inside before crossing the jamb.
   const dx=cottageSite.x*T-P.x,dy=Math.abs(dx)>.25*T?0:(cottageSite.front+.8)*T-P.y;
   const left=Math.hypot(dx,dy);
@@ -4876,6 +4877,8 @@ function doorStride(dt,ix,iy){
     way=doorHeading(ix,iy,o);
     if(way!==1)return false;
     beginStride(o,P.x/T,P.y/T,true);w=doorWalk;
+    // From beside the jamb, line up on the porch before crossing the frame.
+    if(o.id==='keeperHome'&&Math.abs(P.x-o.x)>.3*T)w.via={x:o.x/T,z:Math.max(P.y,o.y-.05*T)/T};
   }
   const s=stepStride(w,dt,way);
   // A raid, bout, warrant or story beat can close the door after the first step.
@@ -18166,7 +18169,7 @@ const G3 = {
     return started&&FLOOR===1&&!ROOM.inside&&!inWard(P.stats.lostForest)&&!collapsedHome(P.stats.lostForest)&&
       Math.hypot(P.x/T-cottageSite.x,P.y/T-cottageSite.z)<24?ROOM.placedView():null;
   },
-  get enteringSupper(){return !!CH.cottageWalk?.threshold||CH.fade&&!CH.in&&childBeat()?.mid==='tea'},
+  get enteringSupper(){return !!CH.cottageWalk?.threshold||!CH.in&&childActive()&&supperDoor()},
   get leavingWindow(){
     const f=P.stats.lostForest;
     return !!(f?.campaign&&!f.away&&!f.done&&(

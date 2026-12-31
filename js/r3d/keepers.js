@@ -6,7 +6,7 @@ import {SNARE} from '../eclipse/passage.js';
 
 // Each Blender part has its origin at its joint. Only one instance of a
 // speaker ever exists, including when Quill leaves the street to follow.
-export function cast(scene,ground,glowTex){
+export function cast(scene,ground,glowTex,cottageY){
   const shade=new T.Mesh(new T.PlaneGeometry(.73,.49).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({map:glowTex,color:0x170f2a,transparent:true,depthWrite:false}));
   shade.visible=false;scene.add(shade);
@@ -173,7 +173,7 @@ export function cast(scene,ground,glowTex){
   const circle=halo(0xffd781),mark=halo(0x8bf6ed);
   return (G,dt)=>{
     const {P,time:t,gentle}=G,f=P.stats.lostForest;
-    if(!drawBreach&&f?.edition===1&&!f.done)drawBreach=breach(scene,ground);
+    if(!drawBreach&&f?.edition===1&&!f.done)drawBreach=breach(scene,ground,cottageY());
     if(drawBreach)drawBreach(G);
     for(const r of figures.values())if(r.root)r.root.visible=false;
     shade.visible=circle.visible=mark.visible=false;
