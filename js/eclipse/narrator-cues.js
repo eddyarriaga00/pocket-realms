@@ -1,5 +1,8 @@
 // Exact, authored readings. A changed sentence waits for a new take.
 export const NARRATOR_CUES = {
+  "washhouse-hand": {"text": "You’re seven again, holding Elias’s hand on the cottage step. Elena waits for you to let go first. Just inside the ward, a kettle sings in the washhouse.", "route": "story-page", "breaks": [[4.43, "Elena waits for you to let go first."], [7.51, "Just inside the ward, a kettle sings in the washhouse."]]},
+  "washhouse-light": {"text": "On the cottage step, you watched a moth circle the lamp. Every time it passed the glass, you thought someone was coming home. Now there’s a light in the washhouse window. It’s for you.", "route": "story-page", "breaks": [[4.12, "Every time it passed the glass, you thought someone was coming home."], [9.2, "Now there’s a light in the washhouse window."], [12.38, "It’s for you."]]},
+  "washhouse-kettle": {"text": "Just inside the ward, a kettle starts to sing in the washhouse. For a moment, you’re back at the cottage, waiting for Elias to ask for his tea.", "route": "story-page", "breaks": [[4.64, "For a moment, you’re back at the cottage, waiting for Elias to ask for his tea."]]},
   "road-snare-report": {"text": "I tell him I’ll show the whole village where he hides his snares. He cuts them himself and takes the north path out.", "route": "story-page"},
   "road-snare-won": {"text": "Hob limps off the road without his wire. I roll it up with the pelts he left.", "route": "subtitle"},
   "road-snare-short": {"text": "I haven’t enough with me. I can come back.", "route": "story-page"},

@@ -2,7 +2,7 @@ import {winterMemories} from './winter-memories.js';
 import {bondNotes} from './arlen-bonds.js';
 import {livedHistory,spoolMemory,bridgeMemory} from './starts.js';
 import {fieldStop} from './first-class.js';
-import {cartOutside,examStop,schoolGrade,examResult} from './exam.js';
+import {cartOutside,examStop,schoolGrade,examResult,wellMemory} from './exam.js';
 import {seasonStop} from './seasons.js';
 import {familyMemory} from './years.js';
 import {settlementStop} from './settlement.js';
@@ -129,6 +129,7 @@ export function memories(f){
   const notes=[
     ...winterMemories(f),
     ...bondNotes(f),
+    wellMemory(f),
     m.larch&&(m.larch==='pitch'?'Elias showed me where the larch keeps its spare glue.':'I made a rubbing of the split larch.'),
     m.waymark&&'Two stars on the back of our last marker. I made the crooked one when I was seven.',
     m.snare&&(m.snare==='free'?'I opened the loop and let the hare go.':m.snare==='track'?'I lifted the wire without breaking the trail.':'I found a hare in the last snare.'),

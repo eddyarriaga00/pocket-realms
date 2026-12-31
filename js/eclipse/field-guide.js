@@ -2,6 +2,7 @@
 // creator. Browsing a year here never touches the draft or the selected save.
 import {openings,firstPlayedStep,spoolMemory,bridgeMemory} from './starts.js';
 import {shoreQuestion} from './personal-history.js';
+import {wellMemory} from './exam.js';
 import {rememberedTrick} from './night-carry.js';
 
 const firstSteps={
@@ -330,8 +331,14 @@ function examMemory(f,m){
   if(f.step>=19){
     const road=line(m.watch,{rope:'I took the driver’s rope at the south gate.',lamp:'I chose the signal lamp at the south gate.'})
       ||line(m.cart,{wait:'I left the gate open and signalled again.',scout:'I ran back to the well to check for a straggler.'});
+    const lamp=wellMemory(f);
+    if(lamp)return [lamp,road||assignmentMemory(f,m)].filter(Boolean).join(' ');
     if(road)return road;
   }
+  return assignmentMemory(f,m);
+}
+
+function assignmentMemory(f,m){
   return line(m.board,{two:'I assigned two wardens to the wall.',five:m.revise?'I moved three wardens back to the road after putting all five on the wall.':'I assigned all five wardens to the wall.'})
     ||line(f.answer,{count:'I answered a hundred mages.',inside:'I asked who was already inside the walls.',roster:'I asked to see the duty roster.'});
 }

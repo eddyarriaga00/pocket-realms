@@ -1,4 +1,4 @@
-import {shoreQuestion} from './personal-history.js';
+import {shoreQuestion,washhouseMemory} from './personal-history.js';
 import {gainTrust,witnessFor} from './cellar.js';
 import {restoreSchool} from './seasons.js';
 import {winterComplete} from './winter.js';
@@ -300,6 +300,11 @@ function shelterMemory(f){
 export function afterMealPage(f){
   return f.household?.desk&&!shelterMemory(f)?2:1;
 }
+const homecoming={
+  hand:'You’re seven again, holding Elias’s hand on the cottage step. Elena waits for you to let go first. Just inside the ward, a kettle sings in the washhouse.',
+  light:'On the cottage step, you watched a moth circle the lamp. Every time it passed the glass, you thought someone was coming home. Now there’s a light in the washhouse window. It’s for you.',
+  kettle:'Just inside the ward, a kettle starts to sing in the washhouse. For a moment, you’re back at the cottage, waiting for Elias to ask for his tea.',
+};
 export function roadLine(f){
   if(!f.dawn||f.age!==12)return;
   const m=f.seen||{},h=f.household||{};
@@ -335,7 +340,7 @@ export function roadLine(f){
       ['ticket','Daniel',m.wreck==='tide'?'“Amelia showed me your tide mark. I used to wait half a day for the water to drop that far.”':m.wreck==='steps'?'“Amelia showed me your drawing. Steps small enough for a child. We could build some like that at the well.”':'“See the well up ahead? Once we’re past it, you can let go of the cart. I can manage the last few steps.”'],
       ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
       ['ticket','Elena',(f.rescue==='straps'?'“Don’t worry about the medicine we lost. I can work nights to pay for it.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
-      ['city','The settlement','The washhouse stands just inside the protective spell around the town. Through an open window you hear a kettle begin to sing.']
+      ['city','The settlement',homecoming[washhouseMemory(f)]||'The washhouse stands just inside the protective spell around the town. Through an open window you hear a kettle begin to sing.']
     ][f.line];break;
     case 10:
       if(f.line===2)return ['stairs','Amelia','“Clean sheets for the infirmary. Take that side of the basket. I’ll take this one.”'];

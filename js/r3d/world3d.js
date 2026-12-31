@@ -65,7 +65,7 @@ import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layou
 import {lodgeRise} from '../eclipse/sunwheel.js';
 import {Meadow,GrassWindow,forestBed,bedAt,clearingCache,plantMatrix,grassFade} from './meadow.js';
 import {FrameBudget,worldRatio} from './frame-budget.js';
-import {cartOutside,resultsStage,countingAgain,atThorns} from '../eclipse/exam.js';
+import {cartOutside,resultsStage,countingAgain,atThorns,wellLamp} from '../eclipse/exam.js';
 import {schoolWinter,schoolBeat} from '../eclipse/seasons.js';
 import {makeShelter,makeBench,makePineRoad,makeEchoTrail} from './shelter.js';
 import {waitingMare,carryingPail} from '../eclipse/settlement.js';
@@ -5752,7 +5752,7 @@ export async function createR3D(G) {
         const press=asking?0:shot.lostPack?squeeze:.35*squeeze;
         const open=asking?grip:1;
         target.set(x+.532-.102*(1-open),y+.693+(answer?.028*grip:.037*(1-open))+.021*press,z+.113+.143*(1-open));
-        holdAt(child,'R',target,offerGrip,pole.set(.68,-1,.1),asking?take:1,.19+.18*press+.28*(1-open));
+        holdAt(child,'R',target,offerGrip,pole.set(.68,-1,.1),asking?take:1-shot.release,.19+.18*press+.28*(1-open));
         if(answer){
           target.y+=.023-.008*press;
           holdAt(helper,'L',target,comfortGrip,pole.set(.78,-.62,-.27),cup,.28+.36*press);
@@ -8905,6 +8905,11 @@ export async function createR3D(G) {
       if(!lampMoth){lampMoth=makeLampMoth();scene.add(lampMoth)}
       lampMoth.visible=true;
       lampMoth.fly(lamp,mothTime);
+    }else if(storyCamera?.windowMoth!=null){
+      if(!lampMoth){lampMoth=makeLampMoth();scene.add(lampMoth)}
+      lampMoth.visible=true;
+      lampMoth.fly({x:413.63,y:197.57,h:gy(412.8*TS,197.65*TS)+1.34},storyCamera.windowMoth);
+      lampMoth.rotation.y+=Math.PI/2;
     }else if(lampMoth)lampMoth.visible=false;
     if(!G.gentle&&(!G.streetPaused||storyCamera||cr))waterTime.value+=dt;
     if(storyCamera?.action==='admission'){
@@ -9915,6 +9920,10 @@ export async function createR3D(G) {
             if(edge)piece.visible=edge==='west'?lensX>413.35:edge==='east'?lensX<419.65:
                                   edge==='south'?lensZ<209: lensZ>188.25;
             if(piece.userData.practical)piece.visible=onPractical(chapter);
+            if(piece.userData.wellLamp){
+              const lamp=wellLamp(chapter);
+              piece.visible=!!lamp&&(piece.userData.wellLamp==='post'||lamp==='lit');
+            }
             if(piece.userData.signal)piece.visible=onPractical(chapter)&&!chapter.publicExam&&!chapter.seen?.straggler&&chapter.seen?.cart!=='wait';
           }
           continue;

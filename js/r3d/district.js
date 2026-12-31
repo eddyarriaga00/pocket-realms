@@ -1,3 +1,4 @@
+import {wellStand} from '../eclipse/exam.js';
 import {firStand} from './pines.js';
 import {DETAIL} from './surf.js';
 import {riverShader} from './river.js';
@@ -250,6 +251,16 @@ export function district(terrain,city,waterTime={value:0},frost={value:0},wet={v
     block(cx+.48,cy+1.57,cz-.76,.33,.36,.08,brass);
     block(cx+.48,cy+1.61,cz-.76,.26,.28,.092,0xa9dce6);
     batch('Last cart',surface('oak')).userData.practical=true;
+    // Sen's signal lamp beside the ward well, dark until the player lights it.
+    const {x:lx,z:lz}=wellStand,ly=ground(lx,lz);
+    block(lx,ly,lz,.1,1.42,.1,0x6e4a34);
+    block(lx,ly+1.42,lz,.34,.05,.34,iron);
+    block(lx,ly+1.47,lz,.2,.32,.2,0x46606a);
+    for(const a of [-.13,.13])for(const b of [-.13,.13])block(lx+a,ly+1.47,lz+b,.035,.34,.035,iron);
+    block(lx,ly+1.81,lz,.38,.16,.38,brass,.08,.08);
+    batch('Well lamp',surface('oak')).userData.wellLamp='post';
+    block(lx,ly+1.48,lz,.22,.31,.22,0xffb454,.16,.16);
+    batch('Well flame',light).userData.wellLamp='flame';
     // The examiner's second light belongs to the last child outside the
     // gate. The hood and lamp disappear together once help is offered.
     const road=ground(416.25,213.5);

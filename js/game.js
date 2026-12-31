@@ -1,4 +1,5 @@
 import {lineSeconds} from './line-time.js';
+import {readingGate} from './eclipse/reading.js';
 import {caveEntrances} from './eclipse/cave-map.js';
 import { restScene, sleepingPlace, restLength, ease as restEase } from './eclipse/rest.js';
 import {miniTerrain} from './eclipse/mini-terrain.js';
@@ -74,7 +75,7 @@ import {ford,inStream,crossingShot,crossingHint} from './eclipse/ford.js';
 import {nearbyVisits,visitNotes,visit} from './eclipse/evenings.js';
 import {campusScene} from './eclipse/campus.js';
 import {counterfoil,hallScene,restoreCollege} from './eclipse/first-class.js';
-import {cartOutside,entranceGrade,examResult,restoreExam} from './eclipse/exam.js';
+import {cartOutside,entranceGrade,examResult,restoreExam,lightWell,wellDark,wellStand,inLampReach} from './eclipse/exam.js';
 import {settle,afterMealPage,restoreSettlement} from './eclipse/settlement.js';
 import {lodgingAt,lodgingName,facadeHouses} from './eclipse/lodgings.js';
 import {chapterDoor,chapterOpen,findScene,roomNotes,cottageView,cottageHint,pillowPending,winterCottage} from './eclipse/interiors.js';
@@ -181,7 +182,7 @@ import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, rout
 import { storyCue } from './eclipse/score.js';
 import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, hushBabble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
 import {replyMotion} from './eclipse/hero-reply.js';
-import {createVoice,setSceneVoice,sceneVoice,narrated} from './eclipse/voice.js';
+import {createVoice,setSceneVoice,sceneVoice,narrated,VOICE_LINES} from './eclipse/voice.js';
 import {createChapterCard,chapterDue} from './eclipse/chapter-card.js';
 import {chapterReading,heardChapters} from './eclipse/chapter-readings.js';
 
@@ -4476,6 +4477,29 @@ function nearbyLamp(){
   const offer=lampAction(f,P.x/T,P.y/T);
   if(offer&&roadsideHands()&&!HUNT?.onRoad()&&!rivals.fighting&&!fieldEventActive(f))return offer;
 }
+// Let the old question give the answer its meaning, even eleven years later.
+// This echo never holds up the rescue. Leave it behind if a scene begins.
+function rememberWell(f,memory){
+  const question=CHILD.find(b=>b.key==='lamp')?.choices.find(([key])=>key===f.child?.said?.lamp)?.[1];
+  if(!question)return;
+  chat('You · Age 7',question,'roadMemory wellQuestion',false);
+  const row=$('#subs .wellQuestion');
+  const here=()=>row?.isConnected&&P.stats.lostForest===f&&f.step===19&&!f.done&&!f.away&&
+    !f.interlude&&!P.dead&&!G3.indoor&&!document.body.classList.contains('scene');
+  const gate=readingGate(()=>question,here,ready=>{
+    if(!ready||!here())return;
+    row.remove();
+    chat('Elias · Eleven years ago',VOICE_LINES[memory],'roadMemory',{
+      subtitle:(_,text,row)=>CH.voice.recall('Elias',text,row)
+    });
+  });
+  gate.start();
+}
+function wellAction(){
+  const f=P.stats.lostForest;
+  if(FLOOR===1&&!G3.indoor&&!P.car&&!P.pk&&wellDark(f)&&inLampReach(P.x/T,P.y/T))
+    return {k:'Light',sub:'Well lamp',wellLamp:true};
+}
 function woodOffers(){
   if(P.x<433*T||P.x>450*T||P.y<202*T||P.y>237*T)return noStops;
   const f=P.stats.lostForest;
@@ -4624,6 +4648,9 @@ function useAction() {
     return {k:childVerb(),forest:true,sub:(CH.look!=null&&!CH.atGoal&&childBeat()?.look?.[CH.look]?childBeat().look[CH.look][2]:childBeat()?.hunter?(CH.wind>0?'Open hand':CH.cry?'Quiet the bell':CH.warned?'Before he cries':'Into the trees'):childBeat()?.sub||'')};
   }
   if(onForestPath()&&!G3.indoor){
+    // While someone is still outside, the dark lamp comes before a well visit.
+    const lamp=wellAction();
+    if(useOk(lamp))return lamp;
     const door=nearbyChapterDoor();
     if(useOk(door))return door;
     const optional=visitAction();
@@ -5327,6 +5354,16 @@ function use(a0) {
     if(f.winter.index===7&&winterGoal(f)?.site==='lamp')inspectWinterGift(true);
     else completeWinter(a.input);
     return;
+  }
+  if(a.wellLamp){
+    if(!wellAction()||document.querySelector('#forestScene[open]'))return;
+    const result=lightWell(P.stats.lostForest,P.x/T,P.y/T);
+    if(!result)return;
+    P.angle=Math.atan2(wellStand.z*T-P.y,wellStand.x*T-P.x);P.face=faceAngle(P.angle);
+    if(!P.stance&&!P.atkT&&!P.dashT)P.castT=.48;
+    sfx('brassTurn');
+    if(result.memory)rememberWell(P.stats.lostForest,result.memory);
+    qtCache=forestGoal();qtT=0;renderQuest();renderUsePrompt();save(true);return;
   }
   if(a.waymark){
     if(!nearWaymark()||document.getElementById('forestScene'))return;
@@ -12429,6 +12466,7 @@ function useLabel(a) {
   if(a.roadStory||a.villain)return [a.k,a.sub,'book'];
   if(a.chatWith)return [a.k,a.sub,'talk'];
   if(a.bout)return [a.k,a.sub,'sword'];
+  if(a.wellLamp)return [a.k,a.sub,'flame'];
   if(a.lampId)return [a.k,a.sub,a.k==='Recall'?'book':'flame'];
   if(a.woods){
     const icon=a.k==='Read'||a.k==='Inspect'?'book':a.k==='Listen'||a.k==='Call bluff'||a.k==='Confront'?'talk':'bag';
@@ -18838,7 +18876,10 @@ const G3 = {
         }
       }
       if(!G3.indoor&&(family?.step===8||family?.step===9)){
-        const t=(performance.now()-page.pageStart)/1000;
+        const home=family.step===9&&k==='city'&&page.pageIndex===4;
+        const heard=home?page.voiceLine?.time:null;
+        if(heard!=null){page.visibleTime=heard;page.lastFrame=performance.now()}
+        const t=home?(heard??sceneSeconds(page)):(performance.now()-page.pageStart)/1000;
         const arrival=wardArrivalShot(family,page.scenePart,page.pageIndex,t,this.gentle,innerWidth>gameHeight,true);
         if(arrival){
           const cue=arrival.beat==='stone'?.95:arrival.beat==='cord'?1.06:arrival.beat==='roof'?.63:null;

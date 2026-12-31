@@ -25,3 +25,12 @@ export function rememberedSignal(f){
   return sign==='rope'?'You leave a little slack for the second pull, as he taught you. “I made it, Elias.”':
     'You raise the hall lamp high enough to shine out over the road. “You can see me from there, can’t you?”';
 }
+
+// Only a recorded answer on the seventh birthday can call back to the porch.
+// Late starts still have the memory of making tea before the breach.
+export function washhouseMemory(f){
+  if(!f?.campaign||f.edition!==1||f.mode==='hardcore'||!f.dawn||f.done||f.away||
+      f.age!==12||f.step!==9||f.interlude||!f.seen?.safeRoad)return '';
+  const evening=f.child?.said?.evening;
+  return evening==='hand'||evening==='light'?evening:'kettle';
+}

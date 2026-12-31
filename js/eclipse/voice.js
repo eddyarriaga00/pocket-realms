@@ -5,7 +5,7 @@ import {NARRATOR_CUES} from './narrator-cues.js';
 // Narration is opt-in per presentation. Never infer it from punctuation,
 // an absent speaker or player-entered text. No audio is loaded by this index.
 const readings = new Map(Object.entries(NARRATOR_CUES).map(([key, cue]) =>
-  [cue.text, {route:cue.route, path:'narrator/' + key}]));
+  [cue.text, {route:cue.route, path:'narrator/' + key, breaks:cue.breaks}]));
 export const narrated = (route, text) => readings.get(text)?.route === route;
 
 // Some pages show a place or memory as the title. Only redirect an exact
@@ -358,13 +358,15 @@ export function createVoice(output, load = fetchVoice,
   const queue = [];
   const taken = ambient => !!current && !(current.row && !current.row.isConnected) &&
     !(current.ambient && !ambient);
-  function subtitle(speaker, text, row, ambient = false) {
-    if (!row?.isConnected || !find(speaker, text, false) || !output()) return;
-    if (!queue.length && !taken(ambient)) return say(speaker, text, row, ambient);
-    if (!ambient && waits()) return wait(speaker, text, row);
+  function subtitle(speaker, text, row, ambient = false, elias = false) {
+    if (!row?.isConnected || !find(speaker, text, elias) || !output()) return;
+    if (!queue.length && !taken(ambient)) return say(speaker, text, row, ambient, elias);
+    if (!ambient && waits()) return wait(speaker, text, row, elias);
   }
+  // A remembered childhood line, spoken from a subtitle outside its own page.
+  const recall = (speaker, text, row) => subtitle(speaker, text, row, false, true);
 
-  function wait(speaker, text, row) {
+  function wait(speaker, text, row, elias) {
     let clip = null, done = false;
     function stop() {
       done = true;
@@ -379,7 +381,7 @@ export function createVoice(output, load = fetchVoice,
       else if (queue[0] === entry && !taken(false)) {
         queue.shift();
         row.classList?.remove('waiting');
-        clip = say(speaker, text, row, false);
+        clip = say(speaker, text, row, false, elias);
         done = !clip;
       }
       return !done;
@@ -400,12 +402,12 @@ export function createVoice(output, load = fetchVoice,
   // A story page has the floor. Lines still waiting stay as text.
   const unqueue = () => [...queue].forEach(entry => entry.stop());
 
-  function say(speaker, text, row, ambient) {
+  function say(speaker, text, row, ambient, elias) {
     // A walking exchange gets the same speaker-by-speaker captions as a page.
-    const line = find(speaker, text, false);
+    const line = find(speaker, text, elias);
     const mixed = line.first === 'Narrator' || line.breaks?.some(cue => cue[2] === 'Narrator');
-    const caption = mixed && row.querySelector?.('span');
-    const clip = play(speaker, text, caption?.textContent === text ? caption : null, false, row.querySelector?.('b'));
+    const caption = (mixed || elias) && row.querySelector?.('span');
+    const clip = play(speaker, text, caption?.textContent === text ? caption : null, elias, row.querySelector?.('b'));
     if (!clip) return;
     clip.row = row;
     clip.ambient = ambient;
@@ -418,7 +420,7 @@ export function createVoice(output, load = fetchVoice,
     });
     return clip;
   }
-  const status = {subtitle, speaking: () => !!current || !!queue.length,
+  const status = {subtitle, recall, speaking: () => !!current || !!queue.length,
     busy: () => !!queue.length || !!current && !current.ambient};
   const page = elias => (speaker, text, caption, heading) => {
     unqueue();

@@ -242,6 +242,32 @@ export function examStop(f){
   }
 }
 
+// The lamp Sen asks for at the well. Optional, and never inferred from progress.
+export const wellStand={x:414.95,z:204.7};
+export const wellDark=f=>!!(f?.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.publicExam&&f.step===19&&
+  !f.done&&!f.away&&!f.sealed&&!f.seen?.escort&&f.seen?.wellLamp!==true);
+export function wellLamp(f){
+  if(!f?.campaign||f.edition!==1||f.mode==='hardcore'||!f.publicExam||f.done||f.step<18)return null;
+  if(f.seen?.wellLamp===true)return 'lit';
+  return f.step<20?'dark':null;
+}
+export const inLampReach=(x,z)=>Math.hypot(x-wellStand.x,z-wellStand.z)<=1.9;
+// Returns the recorded reply to remember, if a question was really asked at seven.
+export function lightWell(f,x,z){
+  if(!wellDark(f)||!inLampReach(x,z))return null;
+  (f.seen??={}).wellLamp=true;
+  const asked=f.child?.said?.lamp;
+  return {memory:asked==='far'?'someone':asked==='why'?'inside':null};
+}
+export function wellMemory(f){
+  if(f.seen?.wellLamp!==true)return '';
+  const asked=f.child?.said?.lamp;
+  if(asked==='far')return 'I told Elias nobody came this far. He told me about my mother. Tonight I lit the lamp at the well. I hope the driver can see it through the trees.';
+  if(asked==='why')return 'I asked Elias if the monsters saw our light too. They do. I lit the lamp at the well anyway.'+
+    (f.seen.escort?' I kept the ward open until everyone was inside.':'');
+  return 'I lit the lamp at the ward well for the last cart. It showed the wet rope and a few yards of road.';
+}
+
 // Old slots can have the scholarship without a numerical score.
 const hasScore=f=>Number.isInteger(f.score)&&f.score>=0&&f.score<=100;
 export const examResult=f=>hasScore(f)?'Entrance exam '+f.score+'/100. ':'';

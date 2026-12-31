@@ -16,7 +16,7 @@ import {actions,fieldwork} from './fieldwork.js';
 import {onRoad} from './hunt.js';
 import {muster,brassSun} from './practicals.js';
 import {hallHint} from './first-class.js';
-import {examLine,examResult,resultsStage} from './exam.js';
+import {examLine,examResult,resultsStage,wellDark} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
 import {roadLine} from './settlement.js';
@@ -187,7 +187,8 @@ export function objective(f){
     if(f.supperWalk==='back')return {...stop,hint:'Return to the red post between the cottage and the lamp. Touch the highest notch.'};
     return {...stop,hint:'Touch the red post to continue, or choose Supper beside it to go home with Elias first.'};
   }
-  if(stop)return stop;
+  if(stop)return wellDark(f)&&(stop.id==='cart'||stop.id==='watch')?
+    {...stop,hint:stop.hint+' The well lamp is still dark.'}:stop;
   if(f.step>=10&&f.step<=12&&f.campaign&&f.edition===1&&!f.done&&f.mode!=='hardcore'&&f.dawn&&f.age===12)
     return wardErrands[f.step];
   if(f.hall&&!f.done)return {...gate,title:'Aetheris · The brass sun',hint:'Choose Inside at the north doors to enter Aetheris. '+hallHint(f.hall)[1]};

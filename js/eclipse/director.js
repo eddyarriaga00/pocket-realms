@@ -1,5 +1,5 @@
 import {springLip,springStep,shoreView} from './spring-walk.js';
-import {signal} from './personal-history.js';
+import {signal,washhouseMemory} from './personal-history.js';
 import {termMath} from './seasons.js';
 import {cartOutside,atThorns,resultsStage,schoolGrade} from './exam.js';
 
@@ -510,8 +510,14 @@ export function westRoadShot(f,image,index,seconds,still,wide,focus=false){
     const x=Math.max(0,Math.min(1,(seconds-a)/(b-a)));
     return still?1:x*x*(3-2*x);
   };
-  const drift=ease(0,3.8);
   const gate=beat==='gate',tea=beat==='tea';
+  const memory=gate&&washhouseMemory(f);
+  const holding=memory==='hand'&&!still&&seconds<7.51;
+  const windowShot=memory==='light'&&(still||seconds>=4.12)||memory==='kettle'&&!still&&seconds<4.64;
+  // Carry the last pose straight across the page turn. The child's hand
+  // comes away first. Elena's follows before we cut to the whole family.
+  const drift=holding?1:memory==='hand'?ease(7.51,10.94):memory==='kettle'?ease(4.64,8.9):ease(0,3.8);
+  if(holding)beat='elena';
   const mark=arrivingByCart(f,index)?wardCart:roadCart;
   const at={x:mark.x,y:mark.z};
   let yaw=.48-.20*drift,dist=(wide?2.87:3.24)-.34*drift,pitch=.3,y=wide?.78:.82;
@@ -529,25 +535,36 @@ export function westRoadShot(f,image,index,seconds,still,wide,focus=false){
     yaw=2.2-.26*drift;at.x+=.5;at.y+=.24;y=1.04;pitch=.17;
     dist=(wide?1.38:1.64)-.22*drift;
   }else if(beat==='elena'){
-    at.x+=.477;y=1.25-.26*ease(.55,2.18);pitch=.23+.12*drift;
+    at.x+=.477;y=1.25-.26*(holding?1:ease(.55,2.18));pitch=.23+.12*drift;
     yaw=1.06+.28*drift;dist=(wide?1.55:1.87)-.24*drift;
+    if(holding){
+      const down=ease(0,4.2);
+      y-=.055*down;dist-=.13*down;pitch+=.055*down;
+    }
+  }else if(windowShot){
+    // The actual Arlen window on the west clothesline, beyond the well.
+    const push=memory==='light'?ease(4.12,12.38):ease(0,4.64);
+    at.x=412.8;at.y=197.65;
+    pitch=.04;y=2.38;yaw=1.39+.17*push;dist=(wide?3.48:3.93)-.98*push;
   }else if(gate){
     yaw=-.25+.14*drift;dist=(wide?3.47:3.95)+.42*drift;pitch=.32-.09*drift;y=.74+.24*drift;
   }
   // Hold the eyelines below the top caption without altering the orbit.
   if(focus&&(tea||beat==='cloth'||beat==='elena'||beat==='child'||beat==='daniel'))
     y+=wide?.255:.139;
-  return {id:'cine-road/'+beat,action:'cart',beat,mark,at,yaw,dist,pitch,y,
+  const release=holding?ease(5.91,6.92):0;
+  return {id:'cine-road/'+beat,action:'cart',beat,mark,at,yaw,dist,pitch,y,release,
+    windowMoth:windowShot&&memory==='light'&&!still?seconds-4.12:null,
     gnd:true,low:1,snap:true,settle:beat==='board'?ease(.2,1.46):1,
-    give:ease(.28,1.36),grip:ease(1.26,2.36),
+    give:ease(.28,1.36),grip:holding?1:ease(1.26,2.36),
     // Reach, take weight, then withdraw. Seeking to any frame gives
     // the same contact, even if earlier pages never ran.
-    take:ease(.22,1.14),cup:ease(.52,1.28),letGo:ease(1.32,1.88),
-    steady:ease(1.23,1.99),squeeze:ease(1.32,1.71)-ease(1.91,2.48),
+    take:ease(.22,1.14),cup:holding?1-ease(6.29,7.36):ease(.52,1.28),letGo:ease(1.32,1.88),
+    steady:ease(1.23,1.99),squeeze:holding?ease(3.86,4.7)-ease(5.4,6.12):ease(1.32,1.71)-ease(1.91,2.48),
     lift:ease(1.46,1.97)-ease(2.04,2.66),
     carry:f.seen?.rest==='shoulder',lostPack:f.rescue==='straps',
     startle:beat==='banner'?ease(.1,.85)-ease(1.07,1.72):0,
-    talk:!still&&seconds>.28&&seconds<2.9};
+    talk:!gate&&!still&&seconds>.28&&seconds<2.9};
 }
 
 // Follow the actual arc of the feet. Keep the saved position on solid ground
