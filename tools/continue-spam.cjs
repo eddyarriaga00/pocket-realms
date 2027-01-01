@@ -79,12 +79,14 @@ async function rail(p,width){
   if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/mare-'+width+'.jpg'});
   assert.equal(await buttons.count(),2);
   await buttons.last().tap();
-  // This early question is subtitle-only. It must keep its reading
-  // time before Elias answers, even if the old Continue spot is tapped.
-  assert.match(await p.innerText('#forestScene p'),/Is she mine/);
+  // No silent hero page: the choice opens Elias's recorded answer, and
+  // tapping the old Continue spot cannot carry past it.
+  assert.match(await p.innerText('#forestScene p'),/She is nobody/);
+  assert.equal(await p.textContent('#forestScene h2'),'Elias');
   for(let i=0;i<10;i++)await tap();
   await p.waitForFunction(()=>window.takes[3]?.elapsed>0,null,{timeout:18000});
   assert.match(await p.innerText('#forestScene p'),/whistle/);
+  assert.deepEqual(await p.evaluate(()=>{const c=__game.P.stats.lostForest.child;return [c.beat,c.said.mare,c.dialogue.part]}),[3,'mine','answerReply']);
   console.log(width,count,'rapid taps');
   return ['narrator/kasumi-rail.mp3','elias/flat.mp3','elias/trough.mp3','elias/mine.mp3'];
 }

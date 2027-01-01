@@ -123,6 +123,8 @@ import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt, plantFlat } from './pose.js';
+import {choiceHands} from './story-hands.js';
+import {MARE} from '../eclipse/childhood.js';
 import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T, MOONLIT, SCENIC } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
@@ -3914,7 +3916,7 @@ export async function createR3D(G) {
     const spin=st.art?.id==='whirl' && st.art.ph==='act' ? st.art.u*Math.PI*4 : 0;
     r.rotation.set(st.down ? -Math.PI / 2 * (tip - settle) : c.lean + (st.pitch || 0) + c.tilt, c.yaw-spin, (st.roll || 0) + c.bank, 'YXZ'); if (st.down) r.position.y += 0.18 * PS * tip;
     // People turn their heads to the hero when close and at rest; the hero looks at whoever they face.
-    let gazeAt=st.look||null;
+    let gazeAt=hero&&actAim||st.look||null;
     const lesson=frameChild?.flint;
     if(lesson&&(hero||e===elias)){
       const high=lesson.ph===2?T.MathUtils.smoothstep(lesson.t,.35,1.5):lesson.ph===3?1-T.MathUtils.smoothstep(lesson.t,.08,1.12):0;
@@ -4942,6 +4944,29 @@ export async function createR3D(G) {
     const lean=['DEF-spine001','DEF-spine002'].map(key=>({key,rest:new T.Quaternion()}));
     return markRig={g,rule,notches,thread,knife,tie,lean,NY,v:[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]}; }
   let lampObj; api.lampPos=()=>{ if(lampObj===undefined){ lampObj=null; clearing.traverse(o=>{ if(!lampObj&&o.userData&&o.userData.flame)lampObj=o; }); } if(!lampObj)return null; const p=lampObj.getWorldPosition(new T.Vector3()); return {x:p.x,y:p.z,h:p.y+2.08}; };
+  // Where the child's hand and eyes go for each chosen question.
+  const actHand=new T.Vector3(),actLook=new T.Vector3();
+  function choiceSpot({id},child){
+    const x=G.P.x/TS,z=G.P.y/TS,y=gy(G.P.x,G.P.y),elias=child.elias;
+    const to=(a,b,c)=>({hand:actHand.set(a,b,c),look:actLook.copy(actHand)});
+    const toElias=()=>elias?actLook.set(elias.x,y+1.35,elias.y):null;
+    if(id==='mark.tall'||id==='tin.mother')return {hand:null,look:toElias()};
+    if(id==='mark.why'){
+      const r=markSetup();if(!r)return null;
+      return to(r.g.position.x,r.g.position.y+(r.y7||.73)*r.g.scale.y,r.g.position.z);
+    }
+    if(id==='mare.fast')return to(x+3,y+.8,z+.9);
+    if(id==='mare.mine')return to(MARE[0]-.52,gy((MARE[0]-.52)*TS,(MARE[1]+.31)*TS)+.66,MARE[1]+.31);
+    if(id==='shore.boat')return to(473.2,.4,217.32);
+    if(id==='shore.ears'){
+      const dx=Math.cos(G.P.angle),dz=Math.sin(G.P.angle),root=chars.get(G.P)?.ch.root.position.y??y;
+      return {hand:actHand.set(x+dx*.3,root+.5,z+dz*.3),look:actLook.set(x+dx*1.2,root+1.1,z+dz*1.2)};
+    }
+    if(id==='lamp.far')return to(440.6,y+.7,216);
+    if(id==='lamp.why'){const lamp=api.lampPos();return lamp?to(lamp.x,lamp.h-.9,lamp.y):null}
+    if(id==='tin.tin'&&G.room)return to(G.room.x+1.3,roomY(G.room)+1.4,G.room.y+6.6);
+    return null;
+  }
   api.markPost=()=>{ const r=markSetup(); if(!r)return null; const f=r.v[0].set(0,0,1).applyQuaternion(r.g.quaternion); f.y=0; f.normalize(); return {x:r.g.position.x,y:r.g.position.z,fx:f.x,fy:f.z}; };
   /* Kasumi, the bay mare of the childhood: grazing by the rail, or where the boy last got down. She lifts her head when he comes near. */
   let kumo=null;
@@ -6579,6 +6604,8 @@ export async function createR3D(G) {
     const cartScene=collegeShot?.action==='cart';
     // Shorter legs need the front edge of the step. Keep the saved
     // landmark fixed and move only the seated rig toward the lip.
+    const act=frameChild?.act,actSpot=act?choiceSpot(act,frameChild):null;
+    actAim=actSpot&&act.w>.3?actSpot.look:null;
     let laceHero;
     if(collegeShot?.action==='lace'&&lampLace&&frameChild?.lace){
       const s=advanceLace(frameChild.lace,collegeShot.step,dt,G.gentle,collegeShot);
@@ -6726,6 +6753,7 @@ export async function createR3D(G) {
     if(collegeShot?.action==='fourthDoor'&&collegeShot.touch&&collegeShot.latch&&me){
       holdAt(me.ch,'R',collegeShot.latch,latchGrip,latchPole,collegeShot.touch,.46);
     }
+    if(actSpot&&me)choiceHands(me.ch,act,actSpot.hand);
     if(porch?.on&&me&&porchKeeper&&lessonStep?.visible)porch.apply(me.ch,porchKeeper.ch,lessonStep.position.y+.33);
     if(collegeShot?.linen&&roomFx?.g.userData.deskLace)roomFx.g.userData.deskLace.visible=false;
     if(collegeShot?.aisle?.desk&&roomFx&&me){
@@ -8635,7 +8663,7 @@ export async function createR3D(G) {
   // Keep the speaker quiet while the player considers the choices after
   // a recording. Muted and missing clips retain the regular talking pose.
   const afterSpeech={speaker:null,level:0};
-  let voiceFrame=null, frameChild=null, harePrints=null, bootTrail=null;
+  let voiceFrame=null, actAim=null, frameChild=null, harePrints=null, bootTrail=null;
   // One draw for the entire animal. Animate local parts even while dialogue pauses simulation.
   let frostHare,hareFlight=null;
   function poseHare(child){

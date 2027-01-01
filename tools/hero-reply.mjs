@@ -44,7 +44,7 @@ const hero=()=>takes.findLast(t=>t.speaker==='You');
 
 /* ---------- the shared wait ---------- */
 let count=0,alive=true;
-const say=(more={})=>sayReply('Is she mine?',{alive:()=>alive,done:()=>count++,voice,...more});
+const say=(more={})=>sayReply('You gave me a home.',{alive:()=>alive,done:()=>count++,voice,...more});
 say();pass(30);assert.equal(count,0,'waits for the recording');
 hero().live=false;pass(.1);assert.equal(count,1);
 pass(30);assert.equal(count,1,'once only');
@@ -76,10 +76,10 @@ document.hidden=false;pass(.1);assert.equal(count,5);
   const ctx={state:'running',get currentTime(){return performance.now()/1000},decodeAudioData:async()=>({duration:60}),
     createBufferSource:()=>({connect(){},disconnect(){},start(){},stop(){stopped++}})};
   const player=createVoice(()=>on?{ctx,bus:{}}:null,async()=>({ok:true,arrayBuffer:async()=>null}),
-    {hero:()=>1,cues:{mine:{speaker:'You',avatar:1,text:'Is she mine?'}}}).scope();
+    {hero:()=>1,cues:{mine:{speaker:'You',avatar:1,text:'You gave me a home.'}}}).scope();
   for(const manual of [false,true]){
     on=true;stopped=0;let done=0;
-    const reply=sayReply('Is she mine?',{alive:()=>true,done:()=>done++,voice:player,manual});
+    const reply=sayReply('You gave me a home.',{alive:()=>true,done:()=>done++,voice:player,manual});
     const run=s=>{for(let i=0;i<s*20;i++){pass(.05);if(manual)reply.tick(.05)}};
     for(let i=0;i<8;i++)await null;run(.3);
     document.hidden=true;run(30);assert.equal(done,0);document.hidden=false;
@@ -116,14 +116,14 @@ for(const label of ['Goodbye','Continue','Tell a joke about it','Drop the span',
 for(const avatar of [1,6]){
   const paths=[];
   const player=createVoice(()=>({ctx:{state:'running'},bus:{}}),async url=>{paths.push(url.pathname.split('/').pop());return {ok:false}},
-    {hero:()=>avatar,cues:Object.fromEntries([1,6].map(a=>['reply-'+a,{speaker:'You',avatar:a,text:'Is she mine?'}]))});
-  sayReply('Is she mine?',{alive:()=>true,done(){},voice:player.scope()}).cancel();
+    {hero:()=>avatar,cues:Object.fromEntries([1,6].map(a=>['reply-'+a,{speaker:'You',avatar:a,text:'You gave me a home.'}]))});
+  sayReply('You gave me a home.',{alive:()=>true,done(){},voice:player.scope()}).cancel();
   assert.deepEqual(paths,['reply-'+avatar+'.mp3']);
 }
 
 /* ---------- story page ---------- */
 const {forestScene}=await import('../js/eclipse/forest.js');
-const choice=['“Is she mine?”','Drop the span'];
+const choice=['“You gave me a home.”','Drop the span'];
 function story(){
   takes=[];const state={step:-1,age:7,line:0};let finished=0;
   forestScene(state,()=>finished++,()=>{},{lines:[['bank','Kasumi','Words.']],choices:choice.map((l,i)=>[i,l])},1);
@@ -160,12 +160,46 @@ assert.equal(s.finished(),1,'actions happen at once');assert.equal(hero(),undefi
   assert.equal(state.score,95);
 }
 
+// The ten Chapter One actions commit once, with no hero page, then play one answer.
+const {CHILD}=await import('../js/eclipse/childhood.js');
+let acted=0;
+for(const beat of CHILD){
+  const scene=beat.shore||beat;
+  if(!(beat.shore||['mark','mare','lamp','tin'].includes(beat.key)))continue;
+  for(const [index,[value,label]] of scene.choices.entries()){
+    const open=(lines,choices)=>{
+      takes=[];const state={step:-1,age:7,line:0},done=[];
+      forestScene(state,()=>done.push(state.result),()=>{},{id:'child',lines,choices,action:'Continue',voice},1);
+      return {state,done,page:top,buttons:top.querySelector('footer').kids};
+    };
+    const heard=()=>{takes.at(-1).live=false;pass(60)};
+    const question=()=>open([scene.lines.at(-1)],scene.choices);
+    // Leaving first commits nothing, and the question is offered again.
+    let s=question();heard();s.page.close();
+    s=question();
+    press(s.buttons[index]);assert.deepEqual(s.done,[],label+' waits for the question');
+    heard();
+    const button=s.buttons[index];assert.equal(button.textContent,label);
+    press(button);press(button);
+    assert.deepEqual(s.done,[value],label);assert.equal(hero(),undefined,label);
+    const reply=scene.reply[value];
+    s=open([reply],null);
+    const next=s.buttons[0];
+    press(next);press(next);assert.deepEqual(s.done,[],label+' cannot skip the answer');
+    assert.equal(takes.length,1,label);assert.equal(s.page.querySelector('p').textContent,reply[2]);
+    heard();press(next);press(next);
+    assert.equal(s.done.length,1,label);assert.equal(takes.length,1,label+' plays once');
+    acted++;
+  }
+}
+assert.equal(acted,10);
+
 /* ---------- road reader ---------- */
 const {readStory}=await import('../js/eclipse/road-reader.js');
 let commits=0;
 function road(){
   takes=[];commits=0;
-  readStory({roadStory:'mile'},{at:'leanto',speaker:'Pass courier',line:'Words.',actions:[{label:'Is she mine?',next:'x'},{label:'“Is she mine?”',next:'y'}]},
+  readStory({roadStory:'mile'},{at:'leanto',speaker:'Pass courier',line:'Words.',actions:[{label:'You gave me a home.',next:'x'},{label:'“You gave me a home.”',next:'y'}]},
     ()=>{commits++;return {next:{done:true},reply:'Answer.',reward:''}},()=>{},()=>{});
   takes[0].live=false;pass(3);
   return top.querySelector('section').kids;

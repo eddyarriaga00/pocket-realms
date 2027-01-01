@@ -44,7 +44,7 @@ for(const b of CHILD.filter(b=>b.choices||b.shore)){
 }
 const label=(key,value)=>CHILD.find(b=>b.key===key).choices.find(c=>c[0]===value)[1];
 assert.match(label('mark','why'),/measure/);
-assert.match(label('tin','mother'),/mother.*\?/);
+assert.match(label('tin','mother'),/Mother saw the lamp/);
 assert.match(CHILD[ride].shore.choices[0][1],/ferry/);
 // The catch warning names the cue the meadow really shows.
 const bugs=CHILD.find(b=>b.bugs);

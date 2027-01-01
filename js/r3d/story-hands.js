@@ -1,7 +1,7 @@
 // The shore lesson and the welcome at the door use the actors' own gloves.
 // Local +Y runs down the glove, and -X is the inside of the right hand.
 import * as T from 'three';
-import {holdAt,gripFrame} from './pose.js';
+import {holdAt,gripFrame,reach} from './pose.js';
 import {deedPose,palmKneel} from '../eclipse/deeds.js';
 
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
@@ -84,4 +84,30 @@ export function makeStoryHands(root){
     holdAt(hero,s,goal,gripFrame(side.x,.2,side.z,pole.x,0,pole.z),pole,ease(u,.04,.34),.1);
   }
   return {palm,invite,hide,marks};
+}
+
+// Layer a chosen question over the child's settled pose. With no target the
+// hand goes to their own head (how tall) or heart (their mother).
+const actAt=new T.Vector3(),actPole=new T.Vector3(),actShoulder=new T.Vector3(),actOther=new T.Vector3();
+export function choiceHands(ch,act,target){
+  const B=ch.bones,{id,w,t}=act;
+  if(id==='mark.tall')ch.root.position.y+=.035*w;
+  ch.root.updateWorldMatrix(true,true);
+  const own=id==='mark.tall'?B['DEF-head']:id==='tin.mother'?B['DEF-spine003']:null;
+  if(own){
+    const yaw=ch.root.rotation.y,front=id==='mark.tall'?.04:.13;
+    own.getWorldPosition(actAt);
+    actAt.x+=Math.sin(yaw)*front;actAt.z+=Math.cos(yaw)*front;
+    if(id==='mark.tall')actAt.y+=.17;
+  }else if(target)actAt.copy(target);
+  else return;
+  // Trace a gallop with the hand while both feet stay planted at the rail.
+  if(id==='mare.fast'&&t)actAt.y+=.64*Math.sin(Math.min(t,Math.PI)*4);
+  const L=B['DEF-upper_armL'],R=B['DEF-upper_armR'];
+  if(!L||!R)return;
+  L.getWorldPosition(actShoulder);R.getWorldPosition(actOther);
+  const side=own||actAt.distanceToSquared(actOther)<actAt.distanceToSquared(actShoulder)?'R':'L';
+  actPole.subVectors(actShoulder,actOther).normalize().multiplyScalar(side==='L'?.6:-.6);
+  actPole.y-=1;
+  reach(ch,side,actAt,w,actPole);
 }

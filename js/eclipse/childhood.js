@@ -114,7 +114,7 @@ export const CHILD=[
       [440.5,216.5,'The red banners','Elias mends the red banners every autumn. “A stranger can see them long before they see the cottage.” “I’ve never seen a stranger here.” The right hem keeps slapping the post. There’s a loop just within reach.',null,'banner']],
     pre:[['measure','The red post','Every year on this night, Elias cuts a notch in the red post to mark your height. You count six marks below his knife. Tonight makes seven.']],mid:'mark',
     lines:[['notches','The seventh mark','Elias ties a white thread around your wrist. You’ve grown three fingers taller since last year. Three of yours. Only two of his.']],
-    choices:[['tall','“Am I tall for seven?”'],['why','“Why measure me tonight?”']],key:'mark',
+    choices:[['tall','Stretch up tall'],['why','Ask why we measure tonight']],key:'mark',
     reply:{tall:['measure','Elias','“Tall enough to reach my best biscuits. Even magic has a limit, but I haven’t found yours yet.” He folds the knife. “Come on. Kasumi’s trough has a leak. She hasn’t had a drink since noon.”'],
       why:['measure','Elias','“You came up this road seven years ago tonight. I never knew the hour you were born, so this is when we celebrate.” He folds the knife. “Let’s get Kasumi a drink. Then we’ll light the lamp.”']}},
   /* Before the lamp, the mare. Elias teaches the boy to meet a horse, then lets him ride her down the path and back: from here on the horse answers him. */
@@ -124,7 +124,7 @@ export const CHILD=[
     lines:[['mare','Kasumi','Kasumi lifts her head. The mare with one white foot is older than you. One winter, the cart driver who owned her ran out of money for hay. Elias barely had enough to feed her, but he took her in.'],
       ['mare','Elias','“Flat hand, and let her smell you first. That’s how a horse learns your name.” Kasumi blows warm hay breath into your sleeve, and stays.'],
       ['mare','Elias','“The trough’s dry. Take her east down the deer path. She can drink from the stream by the sea. Kumo and I will follow. When you get up there, keep your heels down and hold the mane.”']],
-    choices:[['fast','“Can she go fast?”'],['mine','“Is she mine?”']],key:'mare',
+    choices:[['fast','Ask how fast she runs'],['mine','Ask if she’s mine']],key:'mare',
     reply:{fast:['mare','Elias','“Faster than anything on this road. Which is exactly why you will walk her down to the sea. Coming home, we will see.”'],
       mine:['mare','Elias','“She is nobody’s. But she comes when you whistle, which is better.”']}},
   /* The ride out. The first time the boy leaves the clearing: east through the pines to the sea, then home against the dark. */
@@ -132,7 +132,7 @@ export const CHILD=[
     shore:{
       at:2,
       lines:[['mare','Elias','The mare tastes the seawater and sneezes all over your boot. “Salt. She tries it every spring.” Elias points to the burned beams in the shallows. “That was the ferry.”']],
-      choices:[['boat','“Who burned the ferry?”'],['ears','“What’s she listening for?”']],
+      choices:[['boat','Ask who burned the ferry'],['ears','Ask what Kasumi hears']],
       reply:{
         boat:['mare','Elias','“Our own men burned it. When we get home, I’ll draw you a map and show you why.” He rubs a flake of tar between his fingers. “Your mother always drew the ferry first.”'],
         ears:['mare','Elias','“The chain under the water. Wait for the wave to pull back.” The ferry chain knocks against the wood. The mare turns one ear. “There. You heard it together.”']
@@ -157,7 +157,7 @@ export const CHILD=[
       ['boots','Elias','“Your lace. Sit.” He ties it the way he does everything. Once, slowly, so it stays done.'],
       ['boots','You','“You bolt the door every night. Two bolts. Then you leave a light out here where anything can see it.”'],
       ['boots','Elias','“The lock is for the monsters. The lamp is for anyone running from them.”']],
-    choices:[['far','“Nobody ever comes this far.”'],['why','“What if the monsters see the light too?”']],key:'lamp',
+    choices:[['far','Insist nobody comes this far'],['why','Ask if monsters see the lamp']],key:'lamp',
     reply:{far:['lantern','Elias','“Someone did. Seven years ago tonight. Your mother.”'],
       why:['lantern','Elias','“They do. That’s why I wait till you’re inside. Seven years ago tonight, your mother saw this light. I’d have lit every lamp in the forest for her.”']}},
   {cue:'lamp',kind:'game',game:'flint',age:7,hour:.655,elias:[439.4,209.7],lantern:1,to:LAMP,r:1.8,verb:'Light',title:'Light the wayside lamp',landmark:'the wayside lamp',hint:'Elias holds out the flint and steel. Strike when the ring meets the rim.',after:'There. Now a stranger can find the cottage. You lit the lamp tonight. If someone knocks, you’ll help me welcome them.'},
@@ -167,7 +167,7 @@ export const CHILD=[
     pre:[['door','The cottage door','You slide the bottom bolt shut. Elias takes the top one. Above the door you notice a single bent nail. What used to hang there?'],
       ['kitchen','Supper','Over bowls of rice and daikon soup, you spot a dented tin on the high shelf. You’ve never seen Elias open it. “Hands.” You show him both sides. He nods at the kettle. “You are seven. Tonight you pour.”']],mid:'tea',
     lines:[['kitchen','At the table','Elias turns his cup so he can drink from the smooth side. Only then does he pick up his chopsticks.']],
-    choices:[['tin','“What’s in the tin?”'],['mother','“Did my mother see this lamp?”']],key:'tin',
+    choices:[['tin','Ask what’s in the tin'],['mother','Ask if Mother saw the lamp']],key:'tin',
     reply:{tin:['bell','Elias','“A bell. Yours. It came tied to your blanket, and it is the only thing in this house that frightens me.” He sets down his chopsticks. “Meet me on the step. I’ll bring the flour board and show you where your mother crossed.”'],
       mother:['boots','Elias','“She did.” His thumb finds the chip in the rim. “I’ve had seven years to work out how to tell you the rest.” He reaches for the flour board. “Come sit on the step. It’s easier if I draw it.”']}},
   {cue:'wars',kind:'game',game:'map',age:7,hour:.69,elias:[439.7,203.4],to:DOOR,r:2.4,sit:STEP,verb:'Sit down',title:'The map on the step',landmark:'the cottage step',hint:'Sit beside Elias on the cottage step. He’s brought the flour board.'},
@@ -873,3 +873,12 @@ export function keeperPockets(beat){
   return rows;
 }
 export const GAMES={flint,map,anatomy,measure,mark,tea};
+
+// The child acts out a chosen question while the recorded answer plays. Nothing
+// waits for it. Reduced motion holds the settled pose instead of moving into it.
+const actEase=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+export function choiceAct(key,choice,t,gentle){
+  if(!['mark','mare','shore','lamp','tin'].includes(key)||!choice)return null;
+  const w=gentle?1:actEase(t/.7)*(1-actEase((t-3.2)/.9));
+  return w>0?{id:key+'.'+choice,w,t:gentle?0:t}:null;
+}

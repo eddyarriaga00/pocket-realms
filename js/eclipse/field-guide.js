@@ -226,7 +226,7 @@ function childhoodMemory(c){
     ||line(s.lamp,{far:'I told Elias nobody came this far.',why:'I asked Elias what happens if the monsters see our light too.'})
     ||line(s.shore,{boat:'I asked Elias who burned the ferry.',ears:'I asked what Kasumi was listening for by the water.'})
     ||line(s.mare,{fast:'I asked Elias how fast Kasumi could go.',mine:'I asked Elias if Kasumi was mine.'})
-    ||line(s.mark,{tall:'I asked Elias if I was tall for seven.',why:'I asked Elias why he measures me on this night every year.'})
+    ||line(s.mark,{tall:'Elias said I was tall enough to reach his best biscuits.',why:'I asked Elias why he measures me on this night every year.'})
     ||line(s.cricket,{Pip:'I named my first cricket Pip for his song.',Thimble:'I named my first cricket Thimble for his size.'})
     ||'Elias keeps a light burning outside our cottage for anyone still on the road.';
 }

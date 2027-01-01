@@ -103,6 +103,8 @@ for(const [reply,knocks,entry,call] of [
   recall({dawn},entry);
   assert.match(sillPrompt(dawn),call);
 }
+recall({child:{ageNow:7,said:{mark:'tall'}}},/best biscuits/);
+recall({child:{ageNow:7,said:{lamp:'far'}}},/nobody came this far/);
 recall({child:{ageNow:7,said:{cricket:'Pip'}},rescue:'bridge'},/Pip/);
 recall({child:{el:1,said:{door:'still',lamp:'why'}}},/held the bolt/);
 for(const [hare,expect] of [['wait',/sat still/],['wide',/led Elias/]]){

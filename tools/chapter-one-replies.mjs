@@ -1,9 +1,9 @@
-// node tools/chapter-one-replies.mjs — every Chapter One answer for all six heroes, and the ferry tap.
+// node tools/chapter-one-replies.mjs — Chapter One choices and cricket replies for all six heroes, and the ferry tap.
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {createVoice} from '../js/eclipse/voice.js';
 import {replyLine} from '../js/eclipse/hero-reply.js';
-import {CHILD} from '../js/eclipse/childhood.js';
+import {CHILD,choiceAct} from '../js/eclipse/childhood.js';
 
 globalThis.document={hidden:false};
 const frames=[];globalThis.requestAnimationFrame=fn=>frames.push(fn);
@@ -15,25 +15,80 @@ const branches=chapter.flatMap(b=>[...(b.choices||[]),...(b.shore?.choices||[])]
 const cricket=[...cut('function nameCricket(c){','// Only save milestones').matchAll(/\['(?:Pip|Thimble)','([^']+)'\]/g)].map(m=>m[1]);
 assert.equal(branches.length,10);assert.equal(cricket.length,2);
 
-// Ten story answers are still caption-only. A recording should change this audit.
-const captionOnly=new Map(branches.map(label=>[label,[1,2,3,4,5,6]]));
+// The ten story choices are things the child does or wants to know, not lines to
+// voice: no quotes, no hero page, and each leads straight to its recorded answer.
+for(const label of branches)assert(replyLine(label)===null&&!/[“”"]/.test(label),label);
+const scenes=chapter.filter(b=>b.key||b.shore).map(b=>b.shore?{...b.shore,key:'shore'}:b);
+assert.deepEqual(scenes.map(b=>[b.key,...b.choices.map(c=>c[0])].join(' ')),
+  ['mark tall why','mare fast mine','shore boat ears','lamp far why','tin tin mother']);
+const world=readFileSync(new URL('../js/r3d/world3d.js',import.meta.url),'utf8');
+for(const {key,choices,reply} of scenes)for(const [choice] of choices){
+  const id=key+'.'+choice;
+  assert(reply[choice],id);
+  assert(world.includes("'"+id+"'"),'no action beat: '+id);
+  assert.equal(choiceAct(key,choice,0),null,id);
+  assert.equal(choiceAct(key,choice,2).w,1,id);
+  assert.equal(choiceAct(key,choice,9),null,id+' settles');
+  assert.deepEqual(choiceAct(key,choice,0,true),{id,w:1,t:0},id+' holds still');
+}
+assert.equal(choiceAct('evening','hand',2),null);
+assert.equal(choiceAct('mark',undefined,2),null);
 let hero=1,recorded=0,asked=[];
 const player=createVoice(()=>({ctx:{state:'running',currentTime:0},bus:{}}),
   async url=>{assert(statSync(url).size>1000,url.pathname);asked.push(url.pathname.split('/').pop());return {ok:false}},{hero:()=>hero});
-for(const label of [...branches,...cricket]){
-  const line=replyLine(label),silent=[];
+for(const [take,label] of cricket.entries()){
+  const line=replyLine(label);
   assert(line,label);
   for(hero=1;hero<=6;hero++){
     asked=[];
-    const clip=player.play('You',line),take=cricket.indexOf(label);
-    if(clip){
-      clip.stop();recorded++;
-      assert.deepEqual(asked,['reply-'+hero+'-'+(119+take)+'.mp3'],label);
-    }else{silent.push(hero);assert.deepEqual(asked,[],label)}
+    const clip=player.play('You',line);
+    assert(clip,label);clip.stop();recorded++;
+    assert.deepEqual(asked,['reply-'+hero+'-'+(119+take)+'.mp3'],label);
   }
-  assert.deepEqual(silent,captionOnly.get(label)??[],label);
 }
 assert.equal(recorded,12);
+
+// The full answer, including narration, must resolve to the correct recording
+// on every portrait. A missing clip must not quietly become a text-only page.
+const answers={mark:['elias/tall','elias/why'],mare:['elias/fast','elias/mine'],
+  shore:['cast/shore-map','elias/ferrychain'],lamp:['elias/someone','elias/inside'],tin:['cast/tin','cast/hearth-46']};
+for(hero=1;hero<=6;hero++){
+  const urls=[];
+  const audio=createVoice(()=>({ctx:{state:'running',currentTime:0},bus:{}}),async url=>{
+    urls.push(url.pathname.split('/voice/').pop());
+    return {ok:false};
+  },{hero:()=>hero});
+  for(const {key,choices,reply} of scenes)for(const [i,[choice]] of choices.entries()){
+    const [,speaker,text]=reply[choice];
+    assert.equal(speaker,'Elias');
+    const clip=audio.play(speaker,text);
+    assert(clip,key+'.'+choice);
+    clip.stop();
+    assert.equal(urls.at(-1),answers[key][i]+'.mp3');
+  }
+  assert.equal(urls.length,10);
+}
+for(const file of Object.values(answers).flat()){
+  assert(statSync(new URL('../sounds/voice/'+file+'.mp3',import.meta.url)).size>1000,file);
+}
+// The beat follows the saved reply page, so a reload replays it and leaving drops it.
+let page=null,beat,saved;
+const replyAct=new Function('P','sceneDialog','childBeat','choiceAct','sceneSeconds','SET',
+  cut('function replyAct(){','function eveningScene(c){')+'return replyAct')
+  ({get stats(){return {lostForest:{child:saved}}}},()=>page,()=>beat,choiceAct,d=>d.visibleTime,{});
+for(const b of chapter.filter(b=>b.shore||['mark','mare','lamp','tin'].includes(b.key))){
+  const key=b.shore?'shore':b.key,part=b.shore?'shoreReply':'answerReply';
+  for(const [choice] of (b.shore||b).choices){
+    beat=b;page={pageStart:0,visibleTime:2};
+    saved={beat:7,said:{[key]:choice},dialogue:{beat:7,part,line:0}};
+    assert.equal(replyAct().id,key+'.'+choice);
+    saved=JSON.parse(JSON.stringify(saved));assert.equal(replyAct().id,key+'.'+choice,'after reload');
+    saved.dialogue.part=b.shore?'shore':'question';assert.equal(replyAct(),null,'before the answer');
+    saved.dialogue.part=part;page=null;assert.equal(replyAct(),null,'page closed');
+    page={pageStart:0,visibleTime:2};delete saved.dialogue;assert.equal(replyAct(),null,'moved on');
+  }
+}
+
 // The ferry guard sits ahead of the Hunter's counter, so no beat may have both.
 assert(!CHILD.some(b=>b.shore&&(b.hunter||b.repel)));
 
@@ -91,4 +146,4 @@ const after={};
 for(let n=0;n<50;n++)coach(after,restored);
 assert.equal(heard,2);
 
-console.log('chapter-one-replies ok: '+recorded+' takes, '+[...captionOnly.values()].flat().length+' caption-only');
+console.log('chapter-one-replies ok: '+recorded+' takes, '+branches.length+' acted choices');

@@ -102,7 +102,7 @@ import {stations as forestStations,available as winterAvailable,restoreWinter,wi
 import {keepers,nearKeeper,meetKeeper,keeperNotes,guardReady,courier} from './eclipse/keepers.js';
 import {openIntro} from './eclipse/intro.js';
 import {fieldSignal,timeLeft} from './eclipse/signals.js';
-import {keeperPockets,supperPages,supperPose,homeHint,postCall,bannerChoices,bannerReply,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,eveningShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,parentArrive,parentLeave,routHunter,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
+import {choiceAct,keeperPockets,supperPages,supperPose,homeHint,postCall,bannerChoices,bannerReply,bannerMemory,cricketCall,cricketGreeting,freedSpot,lastEvening,KUMO_RAIL,followRide,lanternStart,lanternPace,underBridgeCover,chaseMarker,prepareChild,childGoal,homecoming,eveningShot,blanketPace,hunterPace,echoSeconds,CHILD,CHILD_BOUNDS,parentArrive,parentLeave,routHunter,SCALE as CHILD_SCALE,GAMES as CHILD_GAMES,MARE,ROADSIDE,heelLine} from './eclipse/childhood.js';
 import {startCarry,keepCarry,endCarry,nightTale,roadTrick,trickName,trickCue,useTrick} from './eclipse/night-carry.js';
 /* chapter boundaries by name, so a new beat never shifts them */
 const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2),CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3),GRAVES_AT=CHILD.findIndex(b=>b.graves);
@@ -4483,7 +4483,7 @@ function nearbyLamp(){
 // Let the old question give the answer its meaning, even eleven years later.
 // This echo never holds up the rescue. Leave it behind if a scene begins.
 function rememberWell(f,memory){
-  const question=CHILD.find(b=>b.key==='lamp')?.choices.find(([key])=>key===f.child?.said?.lamp)?.[1];
+  const question={far:'“Nobody ever comes this far.”',why:'“What if the monsters see the light too?”'}[f.child?.said?.lamp];
   if(!question)return;
   chat('You · Age 7',question,'roadMemory wellQuestion',false);
   const row=$('#subs .wellQuestion');
@@ -16276,6 +16276,12 @@ function porchPage(){
   const flour=part==='evening'&&c.dialogue.line===1&&(SET.calm||SET.reduceMotion||t>=1.12&&t<4.85);
   return {choice:part==='eveningReply'?c.said?.evening:null,flour};
 }
+function replyAct(){
+  const c=P.stats.lostForest?.child,d=sceneDialog(),part=c?.dialogue?.beat===c?.beat&&c?.dialogue?.part;
+  if(d?.pageStart==null||part!=='answerReply'&&part!=='shoreReply')return null;
+  const key=part==='shoreReply'?'shore':childBeat()?.key;
+  return choiceAct(key,c.said?.[key],sceneSeconds(d),SET.calm||SET.reduceMotion);
+}
 function eveningScene(c){
   const scene=lastEvening(c);
   const reply=answer=>childScene([scene.reply[answer],scene.last],null,childNext,7,'child','eveningReply');
@@ -19476,6 +19482,21 @@ const G3 = {
           if(beat>(page.knocks||0)){page.knocks=beat;sfx('hoof')}
         }
       }
+      // Keep the child's gesture in the shot across the decision and answer.
+      // Reframe on rotation even while holding the same page.
+      if(!cs&&CH.meal&&CH.in&&ROOM.inside&&childBeat()?.key==='tin'&&
+          (k==='kitchen'||k==='bell'||k==='boots')){
+        const wide=innerWidth>gameHeight;
+        if(page.tableWide!==wide){
+          const v=ROOM.view();
+          if(v){
+            page.tableWide=wide;
+            page.coverage={at:{x:v.x+4.22,y:v.y+5.12},yaw:wide?-1.10:-.78,
+              dist:wide?3.94:4.12,pitch:wide?.23:.29,y:wide?1.26:1.12,fitAspect:.66};
+          }
+        }
+        cs=page.coverage;
+      }
       // Legacy and childhood pages can lack a director entry. Hold a
       // local reverse angle instead of cutting away to a painted image.
       if(!cs)cs= page.coverage ??= cineShot(k)||{
@@ -19628,7 +19649,7 @@ const G3 = {
     return w&&!w.walking?{id:w.id,t:w.t,at:{x:w.at[0],y:w.at[1],h:{latch:.72,hook:.86,plank:.05}[w.id]}}:null;
   },
   get voiceFrame(){return CH.voice?.motion()||replyMotion()},
-  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {toss:CH.toss,echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,laced:b.game==='flint',frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1],turn:CH.cottageWalk?.approach?.mark.id==='kasumi'?CH.cottageWalk.approach:null}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:b.cast&&CH.given===c0.beat ? .91 :
+  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {toss:CH.toss,echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,laced:b.game==='flint',frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1],turn:CH.cottageWalk?.approach?.mark.id==='kasumi'?CH.cottageWalk.approach:null}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),act:replyAct(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:b.cast&&CH.given===c0.beat ? .91 :
       CH.rise!=null&&!CH.hush&&CH.toss==null ? .91*(1-clamp(CH.rise/.92,0,1)):CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{freed:CH.catch?CH.catch.freed:c0.i>=b.pts.length?freedSpot(c0):null,n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,jumps:c0.jumps||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar(c0):null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},

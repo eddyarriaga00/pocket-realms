@@ -5,9 +5,6 @@ import {sceneVoice} from './voice.js';
 // so they stay silent. Each line needs a `You` cast recording per portrait.
 export const HERO_LINES={
   story:[
-    '“Am I tall for seven?”','“Why measure me tonight?”','“Can she go fast?”','“Is she mine?”',
-    '“Who burned the ferry?”','“What’s she listening for?”','“Nobody ever comes this far.”',
-    '“What if the monsters see the light too?”','“What’s in the tin?”','“Did my mother see this lamp?”',
     'She left our door.','She came to the door.','“I’ll keep the lamp lit.”','“You gave me a home.”',
     'Yes. I want to stay.','Can I have time?','What would Elias want?',
     'Pip. For his song.','Thimble. For his size.',
