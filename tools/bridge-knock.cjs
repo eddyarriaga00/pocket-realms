@@ -2,6 +2,7 @@
 // Play through the bridge with real controls, using only an isolated save.
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
+const lineWait=require('./line-wait.cjs');
 
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
@@ -58,6 +59,7 @@ const assert=require('node:assert/strict');
     await p.reload();
     await enter();
     await knock();
+    await lineWait(p,'#handSkip',async()=>[await state(),await p.locator('#handSkip').count()]);
     await p.tap('#handSkip');
     await p.waitForFunction(()=>__game.G3.storyCam?.id==='chase'&&__game.P.stats.lostForest.child.beat===16);
     assert.deepEqual(await state(),[16,0,'Pip']);

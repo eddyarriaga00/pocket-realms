@@ -104,7 +104,7 @@ const run=async()=>{for(let n=0;n<3;n++){for(let i=0;i<30;i++)await null;frames.
 const ride=chapter.find(b=>b.shore),c={i:ride.shore.at},CH={voice};
 let opened=0,ready=true;
 const use=new Function('CH','P','document','childBeat','lacing','childReady','earlyTrail','shoreScene',
-  cut('function childUse(handsDone){','// A repair counts once')+'return childUse')
+  cut('function childHold(){','// A repair counts once')+'return childUse')
   (CH,{stats:{lostForest:{child:c}},riding:true},{getElementById:()=>null},()=>ride,()=>false,()=>ready,()=>true,
     ()=>{opened++;voice.play('Elias','Unrecorded page.')});
 const first=voice.subtitle('Elias','First.',row()),second=voice.subtitle('Elias','Second.',row());
@@ -118,6 +118,55 @@ use();assert.equal(opened,1);
 // Muted sound and an unready rider keep their earlier behaviour.
 on=false;voice.subtitle('Elias','First.',row());use();assert.equal(opened,2);
 ready=false;use();assert.equal(opened,2);
+// Walking beats wait for story speech and arrivals, never for ambient chatter.
+{
+  let spoken=false,can=true;
+  const P={stats:{lostForest:{child:c}}},walk=CHILD.find(b=>b.leadHome),par=[];
+  const hold=new Function('CH','P','childBeat','childReady',
+    cut('function childHold(){','function childUse(')+'return childHold')
+    ({voice:{busy:()=>spoken},par},P,()=>walk,()=>can);
+  assert.equal(hold(),null);spoken=true;assert.equal(hold(),'line');
+  can=false;assert.equal(hold(),null,'no wait where no tap would act');
+  can=true;spoken=false;par.push({run:0});assert.equal(hold(),'arrival');
+  par[0].run=null;assert.equal(hold(),null);
+  const bark=createVoice(()=>({ctx,bus:{}}),()=>new Promise(()=>{}),{cues:{a:{speaker:'Elias',text:'First.'}}});
+  bark.subtitle('Elias','First.',row(),true);assert(bark.speaking()&&!bark.busy(),'a bark never gates');
+}
+// Overlapping and cancelled fingers on a scrolling action never launder an early press.
+{
+  const on={},used=[],m={};
+  let waiting=true;
+  const button={dataset:{um:'0'},_early:false};
+  new Function('moreActions','useMoreL','waitNote','useDisplayed','useKey',
+    cut("moreActions.addEventListener('pointerdown'",'function holdButton('))
+    ({addEventListener:(t,f)=>on[t]=f,classList:{contains:()=>true}},[m],()=>waiting&&'wait',()=>used.push(1),()=>'k');
+  const target={closest:()=>button},down=isPrimary=>on.pointerdown({target,isPrimary});
+  const click=(detail=1)=>on.click({target,detail,stopPropagation(){}});
+  down(true);waiting=false;down(false);click();assert.equal(used.length,0,'second finger after readiness');
+  down(true);click();assert.equal(used.length,1,'a fresh press acts');
+  down(true);waiting=true;down(false);waiting=false;click();assert.equal(used.length,1,'second finger over a new line');
+  waiting=true;down(true);waiting=false;click(0);assert.equal(used.length,2,'keyboard and assistive click after a cancel');
+  waiting=true;down(true);waiting=false;down(true);click();assert.equal(used.length,3,'a cancelled early press is forgotten');
+}
+// The wait follows the recording's owner through interruption, a hidden tab and a reload.
+{
+  const made=[],audio={state:'running',currentTime:0,decodeAudioData:async()=>({duration:60}),
+    createBufferSource(){const s={connect(){},disconnect(){},start(){},stop(){}};made.push(s);return s}};
+  const make=()=>createVoice(()=>({ctx:audio,bus:{}}),async()=>({ok:true,arrayBuffer:async()=>null}),
+    {cues:{a:{speaker:'Elias',text:'First.'}}});
+  const settle=async()=>{for(let n=0;n<3;n++){for(let i=0;i<30;i++)await null;frames.splice(0).forEach(fn=>fn())}};
+  let owner=make(),line=row();
+  owner.subtitle('Elias','First.',line);await settle();assert(owner.busy());
+  line.isConnected=false;await settle();assert(!owner.busy(),'a removed walking line releases the button');
+  owner.subtitle('Elias','First.',row());await settle();
+  owner.play('Elias','An unrecorded page.');assert(!owner.busy(),'a story page takes the floor');
+  const held=globalThis.document;
+  owner.subtitle('Elias','First.',row());await settle();
+  globalThis.document={...held,hidden:true};await settle();assert(owner.busy(),'a hidden tab keeps the line');
+  globalThis.document=held;await settle();made.at(-1).onended();await settle();
+  assert(!owner.busy(),'ready after the return');
+  owner.subtitle('Elias','First.',row());assert(owner.busy());assert(!make().busy(),'a reload starts ready');
+}
 // A new voice never inherits the old queue.
 on=true;ready=true;
 voice.subtitle('Elias','First.',row());use();assert.equal(opened,2);

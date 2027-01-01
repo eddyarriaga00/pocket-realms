@@ -58,7 +58,8 @@ w=startWork('banner');assert.equal(workPress(w,true),'caught');
 
 /* One owner for the button, the keys and Skip. */
 const listeners={},nodes=[];
-const node=()=>{const on={},n={on,hidden:false,textContent:'',removed:false,append(){},remove(){this.removed=true},
+const node=()=>{const on={},attrs=new Map(),n={on,attrs,hidden:false,textContent:'',removed:false,append(){},remove(){this.removed=true},
+  setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),hasAttribute:k=>attrs.has(k),
   addEventListener:(t,f)=>(on[t]||=[]).push(f),setPointerCapture(){},fire(t,e={}){for(const f of on[t]||[])f({preventDefault(){},stopPropagation(){},button:0,...e})}};nodes.push(n);return n};
 globalThis.document={createElement:node,body:{append(){}},addEventListener(){},removeEventListener(){}};
 globalThis.addEventListener=(t,f)=>(listeners[t]||=new Set()).add(f);
@@ -85,6 +86,27 @@ key('keydown','Enter',{target:back});back.onclick();key('keydown','KeyW');key('k
 open=false;back.onclick();key('keydown','ArrowDown');
 assert.deepEqual(log.splice(0),['back','back','back']);repairUI.off();open=true;
 
+// Skip says it is waiting, and a press begun during the line never counts.
+let talking=true;
+const waiting=workControls({live:()=>true,busy:()=>talking,press(){},release(){},skip(){}});
+const [waitSkip]=nodes.slice(-1);
+const click=(detail=1)=>{let stopped=false;waitSkip.fire('click',{detail,stopImmediatePropagation(){stopped=true}});return !stopped};
+waiting.hold();
+assert.ok(waitSkip.attrs.has('data-wait')&&waitSkip.attrs.get('aria-disabled')==='true');
+assert.match(waitSkip.attrs.get('aria-label'),/^Skip\. Available when/);
+waitSkip.fire('pointerdown',{pointerId:1,isPrimary:true});talking=false;waiting.hold();
+assert.equal(waitSkip.attrs.size,0,'ready again the moment the line ends');
+assert.equal(click(),false,'the early press does not count on release');
+assert.equal(click(0),true,'keyboard and assistive clicks have no press to remember');
+waitSkip.fire('pointerdown',{pointerId:2,isPrimary:true});assert.equal(click(),true);
+talking=true;waitSkip.fire('pointerdown',{pointerId:3,isPrimary:true});talking=false;
+waitSkip.fire('pointerdown',{pointerId:4,isPrimary:false});assert.equal(click(),false,'a second finger cannot free the first');
+talking=true;waitSkip.fire('pointerdown',{pointerId:5,isPrimary:true});talking=false;
+waitSkip.fire('pointercancel',{pointerId:5});waitSkip.fire('pointerdown',{pointerId:6,isPrimary:true});
+assert.equal(click(),true,'a fresh press after a cancel counts');
+let prevented=0;waitSkip.fire('keydown',{repeat:true,preventDefault(){prevented++}});assert.equal(prevented,1,'a held key cannot fire later');
+waiting.off();
+
 /* The shipped hooks. */
 (await import('node:child_process')).execFileSync(process.execPath,['--check',new URL('../js/game.js',import.meta.url).pathname]);
 const game=fs.readFileSync(new URL('../js/game.js',import.meta.url),'utf8');
@@ -98,7 +120,7 @@ function world(){
     const sfx=id=>world.got.sfx.push(id),chat=(...a)=>world.got.chat.push(a),document={body:{classList:{add(){},remove(){}}}};
     const readKeys=()=>world.got.keys;
     const prepareHunterAudio=()=>{};
-    const workControls=h=>world.got.ui={...h,off(){this.closed=true},label(t,done){this.text=t;this.done=done}};
+    const workControls=h=>world.got.ui={...h,off(){this.closed=true},hold(){},label(t,done){this.text=t;this.done=done}};
     ${hooks}
     return {workStart,workRun,workDrop,HANDS,haunting:()=>CH.work?.omen?[CH.work.omen]:[]};
   `)({CH,P,input,CHILD,MARE,ROADSIDE,startWork,handStep:workStep,workPress,workRelease,workTick,got});

@@ -158,7 +158,7 @@ let talking=true,ended=0;
 const workRun=new Function('CH','P','T','readKeys','input','workDrop','renderQuest','renderUsePrompt',
   'workTick','sfx','handStep','buzz','workCue','workEnd','workOmen',between('function workRun(dt)','function workDrop(')+'return workRun');
 for(const id of Object.keys(WORK)){
-  const w={...startWork(id),spot:{stand:[0,0]}},CH={work:w,voice:{busy:()=>talking}};
+  const w={...startWork(id),spot:{stand:[0,0]},ui:{hold(){}}},CH={work:w,voice:{busy:()=>talking}};
   const run=workRun(CH,{},16,()=>[0,0],{x:0,y:0},null,null,null,workTick,()=>{},()=>({}),()=>{},()=>{},
     done=>{CH.work=null;ended++},()=>{});
   const frames=n=>{for(let i=0;i<n&&CH.work;i++){
@@ -174,11 +174,11 @@ for(const id of Object.keys(WORK)){
 // A walking tap over a walking line is dropped, not saved for later.
 const walks=CHILD.map((b,i)=>[b,i]).filter(([b,i])=>i>ch2&&b.kind==='walk'&&!b.hunter&&!b.repel);
 assert(walks.some(([,i])=>i<ch3)&&walks.some(([b,i])=>i>ch3&&b.look));
-const tap=new Function('CH','b','handsDone','childReady','used',
-  between("if(b.kind==='walk'&&!b.hunter","if(CH.routed!=null)")+'used()');
+const tap=new Function('CH','P','childBeat','handsDone','childReady','used',
+  between('function childHold(){','function childUse(')+between('if(!handsDone&&childHold())','if(CH.routed!=null)')+'used()');
 for(const [b] of walks){
   let used=0,talking=true;
-  const CH={voice:{busy:()=>talking}},use=()=>tap(CH,b,undefined,()=>true,()=>used++);
+  const CH={voice:{busy:()=>talking}},use=()=>tap(CH,{stats:{lostForest:{child:{}}}},()=>b,undefined,()=>true,()=>used++);
   use();use();use();talking=false;
   assert.equal(used,0);use();assert.equal(used,1);
 }

@@ -3780,6 +3780,11 @@ body.storyApproach::after{inset:auto 0 0;transform-origin:bottom;height:calc(var
    The note sits in the subtitle so the scrolling action list cannot clip it. */
 #btns :is(#bUse,#useMore button)[data-wait] {opacity:.7;filter:saturate(.35)}
 #btns :is(#bUse,#useMore button)[data-wait] small::after {content:" \00b7  wait\2026";white-space:nowrap;color:#ffd89f}
+/* A walking prompt often has no second line of its own. */
+#btns #bUse[data-wait] .cv small:empty {display:block}
+#btns :is(#bUse,#useMore button)[data-wait] small:empty::after {content:"wait\2026"}
+#workStage #handSkip[data-wait] {opacity:.7}
+#workStage #handSkip[data-wait]::after {content:"wait\2026";display:block;margin-top:4px;text-transform:none;letter-spacing:.08em;color:#ffd89f}
 /* Clear the actors' hands only while a blocked secondary action covers
    the exchange. Keep its place so another action never slides under a tap. */
 #btns #useMore.passingSpoon button[data-wait] {opacity:0}

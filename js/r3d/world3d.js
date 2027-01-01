@@ -8771,12 +8771,14 @@ export async function createR3D(G) {
     mesh.visible=true;
     const phase=hops%1, lift=Math.sin(phase*Math.PI);
     const run=Math.floor(hops)+phase*phase*(3-2*phase);
-    // At home the slow route from the hollow would hit the trunk just
-    // north of the rail on the first bound. Leave along its eastern side.
-    const east=home&&wait&&G.P.stats.lostForest?.mode!=='hardcore';
-    const x=hx+run*(east?.82:wait?.26:-.85),z=hz-run*(east?.36:wait?.85:.58);
+    // At the rail the two routes skirt opposite sides of the trees
+    // and cottage. Keep the hollow's directions on the first sighting.
+    const dx=home?(wait?.82:-1):(wait?.26:-.85);
+    const dz=home?(wait?-.36:-.21):(wait?-.85:-.58);
+    const x=hx+run*dx,z=hz+run*dz;
     mesh.position.set(x,gy(x*TS,z*TS)+.02+lift*.21,z);
-    mesh.rotation.y=-1.1+Math.min(1,hops*2)*(east?3.084:wait?-2.34:-1.07);
+    const turn=home?(wait?3.084:-.678):(wait?-2.34:-1.07);
+    mesh.rotation.y=-1.1+Math.min(1,hops*2)*turn;
     const clock=now*3;
     const rise=(wait?Math.sin(Math.min(1,t/1.35)*Math.PI)*.09:0)+.006*Math.sin(clock);
     const wash=home&&wait&&!hops?Math.max(0,Math.sin(clock*1.8)):0;

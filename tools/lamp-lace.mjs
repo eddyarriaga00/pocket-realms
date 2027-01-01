@@ -405,7 +405,7 @@ Object.assign(ctx,{childBeat:()=>lit.beat,childGoalPx:()=>({x:spot.post.x*16,y:s
   dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),lampApproach:()=>false,CH3_AT:99,startLesson:()=>lit.started=true});
 ctx.document.getElementById=()=>null;
 runInNewContext(cut(game,'const lacing=','const childVerb=')+
-  cut(game,'function childUse(','// A repair counts once his hands'),ctx);
+  cut(game,'function childHold(','// A repair counts once his hands'),ctx);
 const body=cut(world,'      const s=advanceLace(frameChild.lace,3','      lampHand=action.keeper');
 const settle=new Function('frameChild','advanceLace','performLace','lampLace','person','P','pl','elias','dt','TS','lampGround','G','chars',body);
 for(const leave of [false,true]){

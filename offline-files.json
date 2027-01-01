@@ -1,10 +1,10 @@
-{"version":1,"id":"18ba9dd80e06","bytes":176923522,"files":[
+{"version":1,"id":"4e41539fa32a","bytes":176925663,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
 ["css/coast.css","3e84af289273bb12",9269],
 ["css/dashboard.css","9e11424788957e2e",5596],
-["css/eclipse.css","921861c291233a17",248178],
+["css/eclipse.css","dca70f6382a6cb96",248568],
 ["css/field.css","7123c560c1208b7d",25273],
 ["css/game.css","9f2efa13344e13b8",118266],
 ["css/hud.css","47ad56d0b2b5413a",232844],
@@ -223,7 +223,7 @@
 ["js/eclipse/glassreach.js","eead2165022cdd46",3829],
 ["js/eclipse/growth.js","03b242684b3afe6b",1258],
 ["js/eclipse/hall-plan.js","87a319f8f4281bc3",6924],
-["js/eclipse/handwork.js","baaa9d8c1d6554a9",7394],
+["js/eclipse/handwork.js","85a884595b502f2a",8007],
 ["js/eclipse/hero-reply.js","1d2bc65937970afb",4738],
 ["js/eclipse/hollow.js","c726ef413a6aa712",4339],
 ["js/eclipse/house-fall.js","bb6401fb773343a9",3254],
@@ -316,7 +316,7 @@
 ["js/forecast.js","719c9f493eeacf31",2742],
 ["js/furniture.js","87a140c842e2e72e",4842],
 ["js/game-viewport.js","a2e0e677bfe815c1",4340],
-["js/game.js","95a8843e1715a70b",1410808],
+["js/game.js","e958c002c58cb8ad",1411679],
 ["js/gliders.js","d7cd8c5684c82183",3070],
 ["js/golf.js","5c11a06380edbdb2",5687],
 ["js/ground-items.js","f6b396f71de6a013",4046],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","a139d0b38b083e96",4378],
+["js/launch.js","645021a0fd00bb3b",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","28125e6ce08ec3d2",812],
@@ -489,7 +489,7 @@
 ["js/r3d/woodland-fauna.js","11bf18d83cfe455e",17233],
 ["js/r3d/woodland.js","d35ec44de1774e34",17737],
 ["js/r3d/worktables.js","0bd8e1f6cc46597b",4241],
-["js/r3d/world3d.js","b30a52a894ab96ba",814886],
+["js/r3d/world3d.js","33b4840fa806855f",814905],
 ["js/race.js","3dc9524c51a10df0",12575],
 ["js/rampage.js","032fbcb8c39dcc67",4526],
 ["js/relay-sites.js","30fd4d88e65bf285",3994],
@@ -3129,5 +3129,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","40d4b28d24733a03",300214]
+["updates.json","fb8191a027d9dd00",300462]
 ]}

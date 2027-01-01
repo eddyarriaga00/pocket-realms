@@ -1,6 +1,7 @@
 // Resume isolated saves at the question, choose, then reload during Elias's answer.
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
+const lineWait=require('./line-wait.cjs');
 async function interruptHare(page,tag,value){
   const position=()=>page.evaluate(()=>{
     const hare=__r3.scene.getObjectByName('FrostHare');
@@ -12,15 +13,39 @@ async function interruptHare(page,tag,value){
     document.dispatchEvent(new Event('visibilitychange'));
   },hidden);
   await page.waitForFunction(()=>__r3.scene.getObjectByName('FrostHare')?.visible);
+  if(tag==='rail'){
+    // Check the ground on all five bounds even if an entire hop falls
+    // between two browser samples. The west run used to hit on hop four.
+    const clear=await page.evaluate(wait=>{
+      for(let i=0;i<=100;i++){
+        const t=i/20;
+        if(__game.blk(448.3+t*(wait?.82:-1),203.4-t*(wait?.36:.21)))return false;
+      }
+      return true;
+    },value==='wait');
+    assert.ok(clear,'blocked rail path '+value);
+  }
   await hide(true);
   const start=await position();
   await page.waitForTimeout(4500);
-  await hide(false);
-  await page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)});
-  const end=await position();
-  console.log(tag,value,start,end);
+  const held=await position();
+  assert.ok(Math.hypot(held[1]-start[1],held[3]-start[3])<.5,'The hare moved in a suspended tab');
+  // Bound each frame after the return, so a slow frame rate cannot look like a jump.
+  const {end,worst}=await page.evaluate(async()=>{
+    const hare=__r3.scene.getObjectByName('FrostHare');
+    let last=hare.position.clone(),worst=0;
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+    for(let i=0;i<3;i++){
+      await new Promise(requestAnimationFrame);
+      worst=Math.max(worst,Math.hypot(hare.position.x-last.x,hare.position.z-last.z));
+      last=hare.position.clone();
+    }
+    return {end:[hare.visible,...last.toArray()],worst};
+  });
+  console.log(tag,value,start,end,worst);
   if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+tag+'-'+value+'.jpg'});
-  assert.ok(end[0]&&Math.hypot(end[1]-start[1],end[3]-start[3])<.5,'A suspended tab skipped the hare’s departure');
+  assert.ok(end[0]&&worst<.5,'A suspended tab skipped the hare’s departure');
   await page.waitForFunction(()=>{
     const hare=__r3.scene.getObjectByName('FrostHare');
     if(!hare.visible)return true;
@@ -102,12 +127,17 @@ async function interruptHare(page,tag,value){
         await move([448.3,207.8]);
         await page.waitForSelector('#subs .line:has-text("by the rail")');
         assert.match(await page.innerText('#subs'),side?/round again/:/waited for us/);
+        const rail=await page.innerText('#subs .line:has-text("by the rail") span');
         await page.waitForFunction(()=>__r3.scene.getObjectByName('FrostHare')?.position.x<450);
         await move([448.3,side?206.3:204.6]);
         await page.waitForFunction(()=>__r3.scene.getObjectByName('FrostHare').position.z<203.38);
         await interruptHare(page,'rail',value);
         assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said.hare),value);
         await move(CHILD[beat+2].to);
+        // Say the rail line again at the door, where Home used to swallow the tap.
+        await page.evaluate(line=>__game.chat('Elias',line),rail);
+        await lineWait(page,'#bUse',()=>page.evaluate(()=>[__game.P.stats.lostForest.child.beat,
+          !!document.querySelector('#forestScene'),__game.G3.storyCam?.id??null]));
         await page.tap('#bUse:has-text("Home")');
         const pose=async (name,label)=>{
           await page.waitForFunction(id=>__game.G3.storyCam?.id===id,name);

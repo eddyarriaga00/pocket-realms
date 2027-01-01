@@ -1198,7 +1198,11 @@ moreActions.addEventListener('touchmove', e => e.stopPropagation(), { passive: t
 // A click lands on release. Judge a household press by when the finger went down.
 moreActions.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-um]'), m = b && useMoreL[+b.dataset.um];
-  if (b) b._early = !!(ROOM.chapter && m && waitsForLine(m) && lineSpeaker());
+  if (!b) return;
+  // Only the primary finger clicks, so a second one never clears its early press.
+  const early = !!(m && waitNote(m));
+  if (e.isPrimary !== false) b._early = early;
+  else if (early) b._early = true;
 });
 moreActions.addEventListener('click', e => {
   const b = e.target.closest('[data-um]');
@@ -12208,9 +12212,17 @@ function lineSpeaker(){
 }
 const useButton=$('#bUse');
 let lineWaits=false;
+function waitNote(a){
+  if(!a)return null;
+  const speaker=waitsForLine(a)&&lineSpeaker();
+  if(speaker)return 'Available when '+speaker+' finishes speaking';
+  const hold=a.forest&&childActive()&&childHold();
+  return hold?hold==='line'?'Available when the line finishes':'Available in a moment':null;
+}
 function paintLineWaits(){
-  if(!ROOM.chapter&&!lineWaits)return;
-  lineWaits=!!ROOM.chapter;
+  const live=!!ROOM.chapter||childActive();
+  if(!live&&!lineWaits)return;
+  lineWaits=live;
   const passing=!!(ROOM.house?.spoonGive||ROOM.house?.spoonPlace);
   if(passing!==moreActions._passing){
     moreActions._passing=passing;
@@ -12221,19 +12233,21 @@ function paintLineWaits(){
   for(let i=0;i<rows.length;i++)paintLineWait(rows[i],useMoreL[i]);
 }
 function paintLineWait(b,a){
-  const speaker=a&&waitsForLine(a)?lineSpeaker():null;
-  if((b._waitFor||null)===speaker)return;
-  const ended=!speaker&&b._waitFor;
-  b._waitFor=speaker;
-  if(speaker){
+  const note=waitNote(a);
+  if(!note&&!b._waitFor)return;
+  const L=useLabel(a||{k:'Eat'}),name=L[0]+(L[1]?': '+L[1]:'');
+  const label=note?name+'. '+note:(!a||a.k==='Eat'?'Action':name)+(b===useButton?' (E)':'');
+  // A changed prompt rewrites its own label, so restore the wait note after it.
+  if(note&&b._waitFor===label&&b.getAttribute('aria-label')===label)return;
+  b._waitFor=note&&label;
+  if(note){
     b.setAttribute('aria-disabled','true');
     b.setAttribute('data-wait','');
   }else{
     b.removeAttribute('aria-disabled');b.removeAttribute('data-wait');
-    if(ended&&!b.classList.contains('idle')){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
+    if(!b.classList.contains('idle')){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
   }
-  const L=useLabel(a||{k:'Eat'});
-  b.setAttribute('aria-label',L[0]+(L[1]?': '+L[1]:'')+(speaker?'. Available when '+speaker+' finishes speaking':b===useButton?' (E)':''));
+  b.setAttribute('aria-label',label);
 }
 // The player can move out of reach between drawing a prompt and pressing it.
 // Recheck the displayed action so a disappearing prompt never spends a berry
@@ -16427,15 +16441,22 @@ function readHomeNote(b,c,index){
   P.stats.looked=(P.stats.looked||0)+1;
   save();
 }
+// Why childUse would drop a press now. The prompt reads the same rule.
+function childHold(){
+  const c=P.stats.lostForest.child,b=childBeat();if(!b)return null;
+  // The ferry page would cut off his coaching.
+  if(b.shore&&c.i===b.shore.at)return CH.voice?.busy?.()?'line':null;
+  if(b.kind!=='walk'||b.hunter||b.repel||CH.sat)return null;
+  const line=CH.voice?.busy?.();
+  return (line||CH.par?.some(q=>q.run!=null))&&childReady()?line?'line':'arrival':null;
+}
 function childUse(handsDone){
   if(CH.cottageWalk||CH.fade||CH.rideEnding||CH.work||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b||lacing())return;
-  // A tap over a walking line is dropped, never saved up to fire later.
-  if(b.kind==='walk'&&!b.hunter&&!b.repel&&!handsDone&&!CH.sat&&(CH.voice?.busy?.()||CH.par?.some(q=>q.run!=null))&&childReady())return;
+  // A tap over a walking or coaching line is dropped, never saved up to fire later.
+  if(!handsDone&&childHold())return;
   if(CH.routed!=null)return;
   if((b.hunter||b.key==='lamp'||(b.ride&&earlyTrail(f)))&&!childReady())return;
-  // The ferry page would cut off his coaching, so a tap over it is dropped too.
-  if(b.shore&&c.i===b.shore.at&&CH.voice?.busy?.())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
     CH.wind=0;CH.counterRest=3;CH.counters++;CH.decoy=null;CH.lastSound=null;
     CH.testing=CH.counters<b.repel&&f.mode!=='hardcore';
@@ -17152,6 +17173,7 @@ function workStart(id,done){
     press:()=>workSound(w,workPress(w,SET.calm||SET.reduceMotion)),
     release:()=>workSound(w,workRelease(w)),
     back:h.walkAway?()=>{w.leaving=true}:null,
+    busy:()=>!!CH.voice?.busy?.(),
     skip:()=>{if(!CH.voice?.busy?.())workEnd(w)}
   });
   workCue(w);
@@ -17174,6 +17196,7 @@ function workCue(w,progress=false){
   if(progress)return;
   if(!w.done&&step.cue)sfx(step.cue);
   if(!w.done&&step.say)chat(...step.say,'',CH.voice);
+  w.ui.hold();
 }
 function workSound(w,cue){
   if(cue==='hold')sfx(handStep(w).sound||w.spot.sound);
@@ -17190,6 +17213,7 @@ function workRun(dt){
     if(w.leaving||Math.hypot(kx+input.x,ky+input.y)>.2||P.atkT>0||P.dashT>0||P.jT>0){workDrop();renderQuest();renderUsePrompt();return}
   }
   P.x=x*T;P.y=y*T;P.moving=false;P.vx=P.vy=0;
+  w.ui.hold();
   const event=workTick(w,dt);
   if(event==='stroked'){sfx(handStep(w).stroked||'jarReply');workCue(w,true)}
   else if(event==='step'){if(w.done)sfx(w.spot.finish);else if(!handStep(w).cue)sfx('cord');buzz(15);w.slipped=false;workCue(w)}

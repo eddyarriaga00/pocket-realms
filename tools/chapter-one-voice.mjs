@@ -99,10 +99,12 @@ let ended=0,talking=true;
 const run=new Function('CH','P','T','readKeys','input','workDrop','renderQuest','renderUsePrompt',
   'workTick','sfx','handStep','buzz','workCue','workEnd','workOmen',
   cut('function workRun(dt)','function workDrop(')+'return workRun');
-const w={id:'kasumi',spot:{stand:[0,0]}};
+const holds=[];
+const w={id:'kasumi',spot:{stand:[0,0]},ui:{hold:()=>holds.push(talking)}};
 const workRun=run({work:w,voice:{busy:()=>talking}},{},16,null,null,null,null,null,
   ()=>'done',null,null,null,null,()=>ended++,()=>{});
 workRun(.1);assert.equal(ended,0);talking=false;workRun(.1);assert.equal(ended,1);
+assert.deepEqual(holds,[true,false],'the Skip wait repaints every frame');
 
 // Every authored Chapter One line, on every branch, finds a take under its own speaker.
 const full=createVoice(()=>({ctx:{state:'running',currentTime:0,decodeAudioData:async()=>({duration:1})},bus:{}}),

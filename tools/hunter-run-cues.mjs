@@ -20,7 +20,7 @@ function world(beat){
     faceAngle:()=>'down',lostAtNight:()=>{CH.hunter=null;CH.caught=0},sfx:n=>{if(n!=='heart')cues.push(n)}};
   // Anything else the two functions touch is presentation: a silent no-op.
   const box=vm.createContext(new Proxy(known,{has:()=>true,get:(o,k)=>k in o?o[k]:k in globalThis?globalThis[k]:noop}));
-  vm.runInContext(lift('childTick')+lift('childUse'),box);
+  vm.runInContext(lift('childTick')+lift('childHold')+lift('childUse'),box);
   const tick=(s=1/60)=>{for(let i=0;i<Math.max(1,Math.round(s*60));i++)box.childTick(1/60)};
   return {CH,P,hunter,watch,tick,use:()=>box.childUse(),heard:(...want)=>assert.deepEqual(cues.splice(0),want)};
 }

@@ -2,6 +2,7 @@
 // keeps the timing. Nothing here is saved: a reload offers the action again,
 // and Skip reaches the same outcome.
 import {bindHold} from '../hold-input.js';
+import {pressGuard} from './reading.js';
 
 export const WORK={
   kasumi:[
@@ -99,7 +100,7 @@ export function workTick(w,dt){
 
 // Repairs can be left unfinished. A second finger, a repeated key and a lost
 // window can never press or release for the first one.
-export function workControls({press,release,skip,live,back}){
+export function workControls({press,release,skip,live,back,busy}){
   const stage=document.createElement('div');stage.id='workStage';
   const main=document.createElement('button');main.id='handWork';main.type='button';
   const leave=document.createElement('button');leave.id='handSkip';leave.type='button';leave.textContent='Skip';
@@ -112,6 +113,9 @@ export function workControls({press,release,skip,live,back}){
   stage.append(main,leave);
   document.body.append(stage);
   const stop=bindHold(main,{start:e=>{e.preventDefault?.();if(!e.button&&live())press()},finish:release,cancel:release});
+  // Skip waits for the line. A press that began during it never counts.
+  pressGuard(leave,()=>!busy?.());
+  leave.addEventListener('keydown',e=>{if(e.repeat)e.preventDefault()});
   leave.onclick=()=>{if(live())skip()};
   let key=null;
   const onKey=e=>{
@@ -131,6 +135,14 @@ export function workControls({press,release,skip,live,back}){
   addEventListener('blur',drop);
   document.addEventListener('visibilitychange',drop);
   return {
+    hold(){
+      const on=!!busy?.();
+      if(on===leave.hasAttribute('data-wait'))return;
+      if(on){
+        leave.setAttribute('data-wait','');leave.setAttribute('aria-disabled','true');
+        leave.setAttribute('aria-label','Skip. Available when the line finishes');
+      }else for(const name of ['data-wait','aria-disabled','aria-label'])leave.removeAttribute(name);
+    },
     label(text,done){main.textContent=text;main.hidden=leave.hidden=done;if(cancel)cancel.hidden=done},
     off(){
       removeEventListener('keydown',onKey,true);

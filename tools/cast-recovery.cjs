@@ -58,8 +58,10 @@ async function test(browser,beat,cue,mode,width){
       if(mode==='gentle')assert(await page.evaluate(()=>__game.G3.gentle));
       await waitTime(7.02);
       assert.equal(await page.evaluate(()=>__game.G3.voiceFrame.speaker),'Elias');
-      if(mode==='long'||mode==='instant')await original();
-      else assert.equal(await d.locator('h2').textContent(),'Elias');
+      // The whole caption stays visible with these options, but the heading
+      // follows the speaking rig even when the words aren't revealed in parts.
+      if(mode==='long'||mode==='instant')assert.equal(await d.locator('p').innerText(),cue.text);
+      assert.equal(await d.locator('h2').textContent(),'Elias');
       if(mode==='mute')await page.evaluate(async()=>{
         const src=performance.getEntriesByType('resource').find(e=>e.name.split('?')[0].endsWith('/js/audio.js'));
         (await import(src.name)).setMuted(true);
@@ -73,7 +75,7 @@ async function test(browser,beat,cue,mode,width){
       assert.equal(await d.evaluate(d=>d.voiceLine?.time??null),null);
     }
     assert.deepEqual(files,mode==='muted'?[]:['h1-heel.mp3']);
-    assert.equal(await page.evaluate(()=>__game.G3.voiceFrame),undefined);
+    assert.equal(await page.evaluate(()=>__game.G3.voiceFrame),null);
     assert.deepEqual(errors,[]);
     console.log('passed',mode,width);
   }finally{await page.close()}
