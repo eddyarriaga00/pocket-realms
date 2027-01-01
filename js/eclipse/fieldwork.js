@@ -42,5 +42,5 @@ export function fieldwork(part,finish){
   insert(id,title,crossing?[
     rope?'The first light comes on. A little fist closes around the rope.':'The first light comes on. The child lifts the lamp.',
     'A second light. Two sets of wet footprints lead inside the gate.'
-  ]:[before,end],finish,{exit,rope,lamp,cues:sounds[id]});
+  ]:[before,end],finish,{exit,rope,lamp,keeperBolt:id==='bolt',cues:sounds[id]});
 }

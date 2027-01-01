@@ -67,6 +67,30 @@ const echoStart=[440.6,229.65];
 export const BRIDGE=[441.3,219.2];
 const plank=[ford.x,ford.z-.65];
 const EDGE=[445,296], HAND=[447.9,292.3], MEADOW=[437,250], SHORE=[470.5,209.5];
+// Chapter two's visible clocks. None of them is saved: a reload opens on the marks.
+const ramp=(t,a,b)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
+// His parents run the last of the east road and pull up at the crossing.
+export function parentArrive(q,dt){
+  q.run+=dt;
+  const u=Math.min(1,Math.max(0,(q.run-(q.who==='father'?.3:0))/2.6)),left=(1-u)**2;
+  q.x=q.x0+6*left;q.y=q.y0+.7*left;
+  if(u===1)delete q.run;
+}
+// His father goes first, shouting. His mother looks back before she follows.
+export function parentLeave(q,dt,gentle){
+  q.t=(q.t||0)+dt;
+  const lag=q.who==='father'?.15:.9,go=gentle?1:ramp(q.t,lag,lag+.6);
+  q.x+=dt*(q.who==='father'?3.1:2.9)*go;q.y+=dt*.12*go;
+  if(q.x>q.x0+24)q.gone=1;
+}
+// A beaten Hunter gives ground and thins into the trees. True once it is gone.
+export const ROUT=1.5;
+export function routHunter(h,from,t,dt,unit){
+  const u=Math.min(1,t/ROUT),dx=h.x-from.x,dy=h.y-from.y,d=Math.hypot(dx,dy)||1,step=3*unit*dt*(1-u*.6);
+  h.x+=dx/d*step;h.y+=dy/d*step;
+  h.fade=1-ramp(u,.25,1);h.listen=0;h.seize=0;
+  return u>=1;
+}
 export const SCALE={7:.8,8:.84,9:.88,10:.92,11:.96};
 export const ROADSIDE={stone:[439.45,229.5],logs:[443,207.6],herbs:[438.6,205.75],lantern:[446.2,288.8]};
 export const CHILD=[
@@ -247,18 +271,18 @@ export function homecoming(beat, child) {
     const answer = question === 'tin'
       ? ['bell','Elias','“Inside the bell there’s a scrap of my sleeve. It keeps the tongue still. I tore it off with my teeth. I had you in both hands.”']
       : ['home','Elias','“You asked if your mother saw the lamp. See that sliver of light between the trees? That’s how it looked to her from the crossing.”'];
-    pages.push(answer);
+    pages.push([...answer,question==='tin'?'sleeve':'lamp']);
   }
-  if(said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” Elias opens his hand. A pale scar runs across his palm.']);
-  if(said.door==='river')pages.push(['bell','Elias','“The bell stayed here. For a year, every time the river rose, I went down to listen. What if something had learned to ring it back?”']);
-  if(said.firstBridge==='mine')pages.push(['home','You','A smudge of charcoal marks your thumb. “I drew a door so they could get out. You gave them a road.”']);
-  if(said.firstBridge==='home')pages.push(['home','Elias','“Think the lower bridge will hold us?” Elias walks two fingers across the match you laid in the flour. “There. We’re home.”']);
-  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” Elias makes two dots in the flour. “There. That’s us.”']);
-  if(said.shore==='ears')pages.push(['home','Elias','“You heard the chain on the beach. I heard you laugh. For a second I thought it was your mother.”']);
-  if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','“There was red brick in the wheel track.” Elias nods. “The kiln cart. You’ll hear the boards knock when it comes back empty.”']);
-  if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”']);
-  if(said.evening==='hand')pages.push(['home','You','You uncurl your hand. His little finger is still hooked round yours.']);
-  if(said.evening==='light')pages.push(['lantern','You','The moth has gone. The light is still there.']);
+  if(said.door==='still')pages.push(['home','You','“Is that why you put two bolts on?” Elias opens his hand. A pale scar runs across his palm.','scar']);
+  if(said.door==='river')pages.push(['bell','Elias','“The bell stayed here. For a year, every time the river rose, I went down to listen. What if something had learned to ring it back?”','river']);
+  if(said.firstBridge==='mine')pages.push(['home','You','A smudge of charcoal marks your thumb. “I drew a door so they could get out. You gave them a road.”','thumb']);
+  if(said.firstBridge==='home')pages.push(['home','Elias','“Think the lower bridge will hold us?” Elias walks two fingers across the match you laid in the flour. “There. We’re home.”','bridge']);
+  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” Elias makes two dots in the flour. “There. That’s us.”','dots']);
+  if(said.shore==='ears')pages.push(['home','Elias','“You heard the chain on the beach. I heard you laugh. For a second I thought it was your mother.”','laugh']);
+  if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','“There was red brick in the wheel track.” Elias nods. “The kiln cart. You’ll hear the boards knock when it comes back empty.”','nod']);
+  if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”','sleeveSmile']);
+  if(said.evening==='hand')pages.push(['home','You','You uncurl your hand. His little finger is still hooked round yours.','clasp']);
+  if(said.evening==='light')pages.push(['lantern','You','The moth has gone. The light is still there.','light']);
   if(pages.length===1)return beat.lines;
   return [...pages, ...beat.lines.slice(1)];
 }

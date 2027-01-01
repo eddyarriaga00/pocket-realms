@@ -10,6 +10,7 @@ const watch=require('./insert-helper.cjs');
   try{
     for(const [mode,beat,wide] of [['still',run,false],['river',run,true],['legacy',run,false],
       ['railReturn',CHILD.findIndex(b=>b.ride),true],['oldRide',CHILD.findIndex(b=>b.ride),false],
+      ['arrival',run-2,false],['lamp',CHILD.findIndex(b=>b.repel===1),false],['post',CHILD.findIndex(b=>b.repel===2),true],
       ['fourth',CHILD.findIndex(b=>b.chapterDay===4),false],['daywide',CHILD.findIndex(b=>b.chapterDay===4),true],
       ['home',CHILD.findIndex(b=>b.returnHome),false],['mother',CHILD.findIndex(b=>b.returnHome),true],
       ['oldCairn',run+1,true],['crossing',run-1,true],['burial',run+1,false],['shore',CHILD.findIndex(b=>b.ride),true],['listen',CHILD.findIndex(b=>b.ride),false],
@@ -28,7 +29,7 @@ const watch=require('./insert-helper.cjs');
       });
       await p.route('https://**',r=>r.request().url().startsWith(process.env.BASE+'/')?r.continue():r.abort());
       const b=CHILD[beat];
-      await p.addInitScript(({mode,beat,age,at})=>{
+      await p.addInitScript(({mode,beat,age,at,repel})=>{
         const key='pocketrealms.save.v2';
         if(localStorage.getItem(key))return;
         const said={cricket:'Pip',firstBridge:'mine'};
@@ -45,6 +46,10 @@ const watch=require('./insert-helper.cjs');
         }
         if(mode==='detour')said.hare='wide';
         const child={beat,v:6,intro:1,cut7:1,horse:1,said,i:(mode==='shore'||mode==='listen')?2:mode==='oldCairn'?3:0,chase:2};
+        if(repel){
+          child.chase=0;
+          child.echo={beat,hits:repel};
+        }
         if(mode==='oldRide'){
           child.dialogue={beat,part:'shoreReply',line:'0'};
           child.said.shore='ears';child.mareAt=[444.7,205.1];
@@ -54,7 +59,7 @@ const watch=require('./insert-helper.cjs');
         const lostForest={campaign:true,edition:1,step:0,age,mode:'standard',child};
         localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:at[0]*16,y:at[1]*16,
           hp:88,maxHp:100,food:90,warm:100,inv:{wood:7},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
-      },{mode,beat,age:b.age,at:mode==='oldCairn'?b.pts[2]:b.at||b.to||b.pts[2]});
+      },{mode,beat,age:b.age,repel:b.repel,at:mode==='oldCairn'?b.pts[2]:b.at||b.to||b.pts[2]});
       const start=async()=>{
         await p.tap('#start.ready #tapGo');
         await p.waitForSelector('body.playing #boot.out',{state:'attached'});
@@ -85,7 +90,15 @@ const watch=require('./insert-helper.cjs');
         const actual=await scene.first().textContent({timeout:2000}).catch(()=>null);
         assert.equal(actual,text,mode+' '+JSON.stringify(await read()));
         assert.equal(await p.locator('#forestScene[open]').count(),1);
-        if(beat===run)await inside();
+        if(beat===run){
+          await inside();
+          // The normal entrance trigger must not swing the bolted door
+          // through the camera while Elias stands against its inside face.
+          await p.waitForFunction(()=>{
+            const door=__r3.scene.getObjectByName('Keeper latch');
+            return door&&Math.abs(door.parent.rotation.y)<.001;
+          });
+        }
         if(mode==='shore'||mode==='listen'){
           const gap=await p.evaluate(()=>{
             const {P,G3}=__game,m=G3.child.kumo;
@@ -112,7 +125,34 @@ const watch=require('./insert-helper.cjs');
       };
       await p.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();
-      if(beat===run){
+      if(mode==='arrival'){
+        await p.waitForFunction(()=>__game.G3.child?.cast?.length===2,null,{timeout:48000});
+        const follow=()=>__game.G3.storyCam?.id==='crossing-arrival';
+        if(process.env.QUIET)assert.equal(await p.evaluate(follow),false);
+        else{
+          await p.waitForFunction(follow);
+          await p.keyboard.down('w');
+          try{
+            await p.waitForFunction(()=>__game.G3.storyCam?.id!=='crossing-arrival',null,{timeout:800});
+          }finally{await p.keyboard.up('w')}
+          await p.waitForTimeout(440);
+          assert.equal(await p.evaluate(follow),false,'camera stays with the player after release');
+          assert.ok(await p.evaluate(()=>__game.G3.child.cast[0].run!=null),'mother is still approaching');
+        }
+      }else if(b.repel){
+        assert.equal((await read()).echo.hits,b.repel);
+        await move(b.to);
+        if(!process.env.QUIET){
+          await p.waitForFunction(()=>__game.G3.storyCam?.id==='cine-routed');
+          const first=await p.evaluate(()=>__game.G3.storyCam.at);
+          await p.waitForFunction(a=>{
+            const c=__game.G3.storyCam;
+            return c?.id==='cine-routed'&&Math.hypot(c.at.x-a.x,c.at.y-a.y)>.54;
+          },first);
+          assert.doesNotMatch(await p.innerText('body'),/The water will cover my steps/);
+          if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-retreat.jpg'});
+        }
+      }else if(beat===run){
         if(mode!=='legacy'){
           await move(b.to);
           await scene.waitFor();
@@ -149,6 +189,21 @@ const watch=require('./insert-helper.cjs');
         await use(b.to,b.verb);await scene.waitFor();
         assert.match(await scene.textContent(),/You cry out inside the cottage.*he opens the door/);
         assert.equal(await p.evaluate(()=>!!__game.ROOM.chapter),false);
+        // Check the actual glove and visible door, not just the shot target.
+        if(!process.env.QUIET){
+          await p.waitForFunction(()=>{
+            const c=document.querySelector('#forestScene').coverage;
+            if(!c||c.touch<.94)return false;
+            const {scene,chars,T}=__r3;
+            const grip=chars.get(__game.P).ch.bones['DEF-handR'];
+            const knob=scene.getObjectByName('Keeper latch');
+            for(let node=knob;node;node=node.parent)if(!node.visible)return false;
+            const target=knob.parent.localToWorld(new T.Vector3(1.011,1.02,.125));
+            return grip.localToWorld(new T.Vector3(0,.09,.02)).distanceTo(target)<.046;
+          });
+          await p.waitForFunction(()=>__r3.chars.get(__game.P).ch.root.position.z<201.15);
+          assert.equal(await p.evaluate(()=>!!__game.ROOM.chapter),false);
+        }
         await next();await inside();
         assert.equal(await p.evaluate(()=>__game.G3.storyCam.id),'first-breakfast');
         await p.evaluate(()=>{
@@ -278,6 +333,16 @@ const watch=require('./insert-helper.cjs');
         await next();
         assert.match(await scene.textContent(),wide?/lower bridge/:/charcoal marks your thumb/);
         await checkStep('bridge');
+        if(wide&&!process.env.QUIET){
+          await p.waitForFunction(()=>{
+            const {scene,chars,T}=__r3;
+            const keeper=[...chars.keys()].find(a=>a.name==='Elias');
+            const finger=chars.get(keeper).ch.bones['DEF-f_index03R'];
+            const match=scene.getObjectByName('Porch match');
+            return match&&finger.localToWorld(new T.Vector3(0,.025,0))
+              .distanceTo(match.getWorldPosition(new T.Vector3()))<.034;
+          });
+        }
         if(wide){
           await p.setViewportSize({width:568,height:320});
           await next();await checkStep('shore');
@@ -398,8 +463,18 @@ const watch=require('./insert-helper.cjs');
         await p.locator('#forestScene footer button:enabled',{hasText:deed==='child'?'Open your coat':'Hold out your hand'}).tap();
         await p.waitForFunction(id=>__game.G3.deed?.id===id&&__game.G3.deed.t>1.65,deed);
         await p.reload();await start();
-        if(mode==='crossing')await p.tap('#forestScene button:has-text("Skip")');
-        else await perform('Hold out your hand','palm');
+        if(mode==='crossing'){
+          await p.tap('#forestScene button:has-text("Skip")');
+          // Skipping the gesture still leaves Elias’s question before
+          // her goodbye. Recover the baby on the correct side of the handoff.
+          await resume('And when will I see you again?');
+          await p.waitForFunction(()=>{
+            const cast=__game.G3.child.cast;
+            return __r3.chars.get(__game.P)?.ch.gear.baby?.visible&&
+              cast?.length===2&&cast.every(q=>!q.baby);
+          });
+          await next();
+        }else await perform('Hold out your hand','palm');
         await resume(b.lines.at(-1)[2].slice(0,16));await next();
       }
       if(mode!=='shore'&&mode!=='listen')await p.waitForFunction(n=>__game.P.stats.lostForest.child.beat===n,beat+(b.chapterDay===4?2:1));

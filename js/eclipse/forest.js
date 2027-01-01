@@ -741,7 +741,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     finish();
   }
   function draw(){
-    direction.onPage?.(state.line);
+    direction.onPage?.(state.line,d);
     let [image,title,line]=part.lines[state.line];
     if(state.dawn && state.step===21 && state.line===3)
       line='The porter lays a brass key across a sealed envelope. “First lesson. Open it without leaving a mark on the key.”';
@@ -863,6 +863,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.pageStart=performance.now();
     d.visibleTime=0;d.lastFrame=null;
     d.pageIndex=state.line;d.pageTitle=title;
+    if(part.id==='homecoming'){
+      d.homeAct=part.lines[state.line][3]||null;
+      d.flourMarks=part.lines.slice(0,state.line).some(row=>row[3]==='dots');
+    }
     if(part.packingTable)packingView(d,part.packingTable[state.line],sceneSeconds,state.ferrySketch);
     // Only the current shot can call for steel. A memory may open at
     // the same quest step, and a reload can start on any page.

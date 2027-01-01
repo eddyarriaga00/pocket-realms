@@ -123,7 +123,7 @@ export function insert(id,title,lines,finish,options={}){
     if(gate.check())focusStory(d,foot.children);
     if(!options.atEnd)options.onEnd?.();
   }
-  const timedLesson=['notch','flour','crossing','ferry','toll','homeLight','splint','span'].includes(id);
+  const timedLesson=options.keeperBolt||['notch','flour','crossing','ferry','toll','homeLight','splint','span'].includes(id);
   function tick(now){
     if(!d.open||!d.isConnected){clear();return}
     if(over||active!==shot)return;

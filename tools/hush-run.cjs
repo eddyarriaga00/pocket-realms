@@ -128,7 +128,11 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           const h=carryTest.ch.hunter;
           return [h.x,h.y];
         });
-        await p.waitForFunction(()=>carryTest.ch.glance>.05&&carryTest.ch.glance<.87);
+        if(!process.env.QUIET){
+          await p.waitForFunction(()=>__game.G3.storyCam?.id==='cine-throw'&&carryTest.ch.toss>.36);
+          await snap('release');
+        }
+        await p.waitForFunction(()=>carryTest.ch.glance>.05&&carryTest.ch.glance<.59);
         assert.equal((await read()).shot,'cine-echo');
         assert.deepEqual(await p.evaluate(()=>{
           const h=carryTest.ch.hunter;

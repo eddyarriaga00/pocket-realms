@@ -146,3 +146,121 @@ export function makeLampMoth(){
   };
   return moth;
 }
+
+// Back on the same step after the crossing. Memory pages are optional,
+// so a gesture is keyed to the answer and sampled from that line alone.
+const down=gripFrame(-.42,-1,.13,0,0,.9);
+const out=gripFrame(-.34,.16,.9,0,-1,0);
+const across=gripFrame(.77,.58,.23,0,0,-1);
+const pinky=gripFrame(.95,.1,.45,0,-1,0);
+const mark=new T.Vector3();
+function beat(t,a,b,c,d){return span(t,a,b)*(1-span(t,c,d))}
+
+export function recallGaze(v,s,young,x,y,z){
+  const act=s.act,t=s.elapsed;
+  let w=0;
+  v.set(x+(young?.65:.16),y+(young?.87:.63),z+.19);
+  if(s.still)return v;
+  switch(act){
+    case 'lamp':case 'light':case 'river':
+      w=act==='lamp'?beat(t,young?3.42:2.98,4.13,5.45,6.45):beat(t,.24,1.22,2.61,3.71);
+      return v.lerp(goal.set(x+.84,y+.82,z+2.45),w);
+    case 'laugh':case 'nod':case 'sleeveSmile':
+      if(!young){
+        const start=act==='nod'?2.94:act==='laugh'?3.1:5.22;
+        v.y-=.44*beat(t,start,start+.52,start+.67,start+1.19);
+      }
+      return v;
+    case 'bridge':case 'dots':case 'scar':case 'thumb':case 'clasp':
+      w=beat(t,act==='thumb'||act==='clasp'?0:1.42,act==='thumb'||act==='clasp'?.62:2.25,
+        act==='bridge'?6.88:3.65,act==='bridge'?7.7:4.52);
+      return v.lerp(goal.set(x+.4,y+.44,z+.17),w);
+    default:return v;
+  }
+}
+
+export function makeReunion(board){
+  // Reuse the actual flour board. Keep the marks with it, including when
+  // a saved conversation starts one line after he made the two dots.
+  const props=new T.Group();board.add(props);
+  function box(name,w,h,d,color,x,y,z){
+    const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}));
+    o.position.set(x-.91,y,z-.12);o.name=name;props.add(o);return o;
+  }
+  box('Porch match',.146,.009,.011,0x9c5b29,.054,.428,.014);
+  box('Charred match head',.018,.012,.014,0x402121,-.019,.428,.014);
+  const first=box('First print',.016,.003,.018,0x825028,.091,.426,.061);
+  const second=box('Second print',.013,.003,.016,0x825028,.046,.426,.061);
+  const clear=()=>{if(props.visible){props.visible=false;board.position.set(0,0,0)}};
+  const scar=box('Old cut',.048,.002,.006,0xf0caa2,0,0,0);
+  function apply(s,child,keeper){
+    const act=s.act,t=s.elapsed;
+    board.position.set(.91,0,.17);props.visible=true;
+    scar.visible=false;
+    first.visible=s.drawn||act==='dots'&&t>=2.95;
+    second.visible=s.drawn||act==='dots'&&t>=3.84;
+    if(s.still)return;
+    board.getWorldPosition(a);
+    const x=a.x-.91,y=a.y,z=a.z;
+    const give=(weight,curl,frame=offered)=>holdAt(keeper,'R',goal,frame,offeredPole,weight,curl);
+    if(act==='scar'){
+      const palm=span(t,2.03,2.82);
+      goal.set(x+.05,y+.585+.052*palm,z-.015);
+      give(beat(t,1.72,2.63,4.84,5.63),.73-.7*palm);
+      const hand=keeper.bones['DEF-handR'];
+      if(hand&&t>2.55&&t<4.91){
+        scar.visible=true;
+        hand.getWorldQuaternion(scar.quaternion);
+        hand.localToWorld(scar.position.set(0,.087,.045));
+        props.worldToLocal(scar.position);
+        scar.rotateX(Math.PI/2);scar.rotateY(.4);
+        scar.scale.x=beat(t,2.55,2.85,4.71,4.91);
+      }
+    }else if(act==='bridge'||act==='dots'){
+      const walk=act==='bridge';
+      const reach=walk?beat(t,1.75,2.92,6.41,7.52):beat(t,1.84,2.83,4.03,4.91);
+      if(!reach)return;
+      const travel=walk?span(t,2.97,6.24):span(t,3.01,3.83);
+      const stride=Math.sin(Math.PI*travel*(walk?4:1));
+      mark.set(x+(walk?.124-.141*travel:.091-.045*travel),y+.431+(walk?.009:.046)*Math.abs(stride),
+        z-.12+(walk?.014:.061));
+      goal.copy(mark);goal.x+=.029;goal.y+=.061;
+      give(reach,.085,down);
+      // Put the pad, not the centre of the glove, on the board. Alternate
+      // index and middle fingers without accumulating rotations on a hold.
+      const index=keeper.bones['DEF-f_index03R'];
+      if(!index||!keeper.fistNow)return;
+      if(reach===1){
+        index.localToWorld(b.set(0,.025,0));
+        goal.add(mark.sub(b));
+        give(1,.085,down);
+      }
+      for(const f of ['index','middle','ring','pinky']){
+        const bone=keeper.bones['DEF-f_'+f+'01R'];
+        const lift=f==='index'?Math.max(0,stride):walk&&f==='middle'?Math.max(0,-stride):1;
+        if(bone)bone.rotateX(.89*lift*reach);
+      }
+      keeper.fistNow.R=null;
+    }else if(act==='clasp'||s.joined){
+      const w=s.joined?1:span(t,0,.84);
+      const squeeze=s.joined?0:Math.sin(Math.PI*span(t,1.27,3.92));
+      goal.set(x-.035,y+.562+.018*squeeze,z-.066);
+      give(w,.45+.23*squeeze);
+      if(!keeper.bones['DEF-handR'])return;
+      palmWorld(keeper.bones['DEF-handR'],goal);
+      goal.y+=.014;goal.x-=.008;
+      holdAt(child,'L',goal,pinky,placedPole,w,.62-.49*(s.joined?1:span(t,.58,1.54))+.18*squeeze);
+    }else if(act==='thumb'){
+      goal.set(x-.162,y+.637,z-.025);
+      holdAt(child,'L',goal,showPalm,placedPole,beat(t,0,.83,2.72,3.58),.24);
+    }else if(act==='sleeve'||act==='sleeveSmile'){
+      const smile=act==='sleeveSmile';
+      goal.set(x+.25,y+(smile?.865:.698),z-.005);
+      give(smile?beat(t,5.17,5.89,6.56,7.48):beat(t,.82,1.65,2.66,3.42),.62,across);
+    }else if(act==='lamp'){
+      goal.set(x+.16,y+.765,z+.092);
+      give(beat(t,2.91,3.81,5.11,5.96),.13,out);
+    }
+  }
+  return {apply,clear};
+}

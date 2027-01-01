@@ -671,9 +671,48 @@ function build(shot,look){
     }
     if(door){
       const bar=group(props,.56,.82,.29);
-      box(bar,iron,0,0,0,1.69,.17,.17);bulb(bar,brass,.41,0,.188,.109);
-      for(const x of [-.71,.09,.71])box(props,oak,x,.82,.33,.18,.36,.24);
-      act(t=>bar.position.x=.56-.6*step(t,.8,2.43)+.021*Math.sin(54*t)*(step(t,2.7,3)-step(t,3.5,3.8)));
+      if(opt.keeperBolt){
+        box(bar,iron,.03,0,0,2.79,.17,.17);
+        box(bar,0x9e9991,.03,.072,.085,2.78,.009,.007);
+        box(bar,oak,.41,0,.126,.075,.08,.11);
+        for(const x of [-.71,.09,1.19]){
+          box(props,0x392e36,x,.82,.426,.165,.43,.064);
+          for(const sign of [-1,1]){
+            box(props,iron,x,.82+sign*.159,.319,.165,.11,.222);
+            bulb(props,brass,x,.82+sign*.158,.462,.031,.031,.018);
+          }
+        }
+        for(let i=0;i<4;i++){
+          const cut=box(props,0xc3814b,.24+i*.031,1.117+.026*Math.cos(i),.166,.008,.14+i*.008,.006);
+          cut.rotation.z=-.32+.04*i;
+        }
+      }else{
+        box(bar,iron,0,0,0,1.69,.17,.17);
+        for(const x of [-.71,.09,.71])box(props,oak,x,.82,.33,.18,.36,.24);
+      }
+      bulb(bar,brass,.41,0,.188,.109);
+      // The keeper catches the sliding knob. Bram's cupboard shares the
+      // ironwork but has its own story and no keeper in the room.
+      if(opt.keeperBolt&&look){
+        const arm=keep(makeCharacter({...look,sword:false,unarmedScene:true},false,true));
+        scene.add(arm.root);
+        arm.root.scale.setScalar(3.48);
+        arm.root.rotation.y=-1.48;
+        const shoulder=arm.bones['DEF-upper_armR'],pivot=new T.Vector3(),target=new T.Vector3();
+        const palm=gripFrame(-1,.47,.13,-.23,-.13,-1),pole=new T.Vector3(1,-1,.42);
+        act((t,gentle)=>{
+          const grab=step(t,.45,1.52),press=step(t,3,3.39);
+          const shake=gentle?0:.023*Math.sin(36*t)*(step(t,1.54,1.86)-press);
+          bar.position.x=.56-.6*step(t,.8,1.62)+shake+.11*press;
+          animate(arm,0,{speed:0,still:true,gentle:true});
+          arm.root.position.set(0,0,0);
+          shoulder.getWorldPosition(pivot);
+          arm.root.position.set(1.73,1.06-.05*press,1.57).sub(pivot);
+          arm.root.updateMatrixWorld(true);
+          target.set(bar.position.x+.419+.13*(1-grab),.793+.15*(1-grab)-.019*press,.584+.30*(1-grab));
+          holdAt(arm,'R',target,palm,pole,1,.08+.37*grab+.17*press);
+        });
+      }else act(t=>bar.position.x=.56-.6*step(t,.8,2.43)+.021*Math.sin(54*t)*(step(t,2.7,3)-step(t,3.5,3.8)));
     }else{
       const mallet=id==='soundPost'?key(props,0,.87,.4):box(props,brass,0,.54,.28,1.3,.077,.06);
       for(let i=0;i<20;i++)box(props,i===19?red:ink,0,.41+.048*i,.173,.76,.014,.018);
@@ -971,6 +1010,11 @@ function build(shot,look){
       const distance=width/(.65*fit);
       camera.position.set(x+Math.sin(pan)*distance*Math.cos(tilt),h+distance*Math.sin(tilt),Math.cos(pan)*distance*Math.cos(tilt));
       camera.lookAt(x,h,0);
+    }
+    if(opt.keeperBolt){
+      const x=.71-.15*detail,d=(2.12-.24*detail)/Math.min(1,aspect*1.12);
+      camera.position.set(x-.21*d,.84+.34*d,.31+d);
+      camera.lookAt(x,.8,.31);offset=100;
     }
     camera.setViewOffset(aspect*1000,1000,0,offset,aspect*1000,1000);
     fire.intensity=gentle?6:6+.44*Math.sin(7*t);

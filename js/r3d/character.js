@@ -1548,15 +1548,26 @@ export function animate(ch, dt, st = {}) {
     foldLeg(ch,'R',q,st.kneel,weight);
     foldLeg(ch,'L',q,st.kneel,weight);
   }
+  if(st.chore?.hearth){
+    // The swaddle rides on the chest. Lift it with both supporting arms,
+    // then listen at the child's cheek as the last echo fails to answer.
+    const h=st.chore.hearth,sec=h.visibleTime;
+    const lift=1-T.MathUtils.smoothstep(sec,.08,1.41);
+    const listen=T.MathUtils.smoothstep(sec,2.09,2.98)*(1-T.MathUtils.smoothstep(sec,3.53,4.47));
+    spine.rotateX(.32*lift+.085*listen);
+    spine.rotateY(-.19*lift+.07*listen);
+    head.rotateZ(.15*listen-.07*lift);
+  }
   // Blend work over the same locomotion skeleton. Aim in actor space so
   // hands reach the table even when a station faces the opposite wall.
   if(st.chore||ch.workBlend){
-    const active=st.chore&&(sp<.25||st.chore.work==='cedar'||st.chore.work==='hunterGuard'||st.chore.work==='echoCounter'||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar');
+    const active=st.chore&&(sp<.25||st.chore.work==='cedar'||st.chore.work==='hunterGuard'||st.chore.work==='echoCounter'||st.chore.work==='sillBrace'||st.chore.work==='pullCart'||st.chore.work==='firstToll'||st.chore.work==='rainshade'||st.chore.work==='lantern'||st.chore.work==='carryPeel'||st.chore.work==='cradle'||st.chore.work==='jar'||st.chore.work==='toss');
     ch.workBlend=(ch.workBlend||0)+((active?1:0)-(ch.workBlend||0))*(1-Math.exp(-10*dt));
     if(st.chore?.hearth)ch.workBlend=1; // Already carrying the baby on the first indoor frame.
     if(active){
       ch.task=st.chore.work;ch.workTime=st.chore.beat;
       if(ch.task==='handOver')ch.gift=st.chore.gift;
+      ch.toss=st.chore.toss;
     }
     if(!active&&ch.workBlend<.001)ch.workBlend=0;
     if(active&&ch.task==='inspectVial'){
@@ -1572,9 +1583,16 @@ export function animate(ch, dt, st = {}) {
       const side=sign>0?'L':'R',arm=ch.bones['DEF-upper_arm'+side];
       if(!arm)continue;
       let x=sign*.1,y=-.72,z=.87,bend,fx=sign*.06,fz=1;
+      // The free arm draws a sound from his chest and flings it wide of the road.
+      const tossing=sign<0&&ch.toss!=null&&(k==='toss'||k==='cradle')&&!st.chore?.sheltered;
       // The carrying arm stays clear of the hip while the free arm swings.
       // The elbow bends as the forearm reaches out to meet the handle.
-      switch(k){
+      if(tossing){
+        const ease=T.MathUtils.smoothstep,u=ch.toss,draw=ease(u,0,.25),fling=ease(u,.28,.55);
+        x=-.16-.74*fling;y=-1+.5*draw+.62*fling;z=.55+.25*fling;
+        fx=.75-1.65*fling;bend=.45*draw-.2*fling;fz=.45+.2*fling;
+      }else switch(k){
+        case 'toss':continue;
         case 'pullCart':
           // Shafts extend behind each hip. Leave the legs on the walking clip.
           x=sign*.24;y=-1;z=-.34;
@@ -1842,7 +1860,8 @@ export function animate(ch, dt, st = {}) {
       _d.set(x,y,z).normalize().applyQuaternion(facing);
       _q2.setFromUnitVectors(_up,_d);
       arm.parent.getWorldQuaternion(_q1).invert().multiply(_q2);
-      const weight=ch.workBlend*(k==='cradle'&&sign<0?(st.chore?.rock||0):1);
+      const weight=ch.workBlend*(tossing?T.MathUtils.smoothstep(ch.toss,0,.18)*(1-T.MathUtils.smoothstep(ch.toss,.82,1.2)):
+        k==='cradle'&&sign<0?(st.chore?.rock||0):1);
       arm.quaternion.slerp(_q1,weight);
       const fore=ch.bones['DEF-forearm'+side];
       if(fore&&bend!=null){

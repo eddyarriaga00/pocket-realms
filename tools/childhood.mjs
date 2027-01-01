@@ -1,3 +1,4 @@
+import {threshold} from '../js/eclipse/fourth.js';
 import {objective} from '../js/eclipse/forest.js';
 import * as charter from '../js/eclipse/charters.js';
 import {honours,earned,standing,reputation,houses} from '../js/eclipse/standing.js';
@@ -6,7 +7,7 @@ import {wornArmour} from '../js/eclipse/armour.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,freedSpot,cricketCall,lastEvening,lanternStart,lanternPace,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, prepareChild, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
+import {parentArrive,parentLeave,routHunter,keeperPockets,supperPages,homeHint,postCall,bannerMemory,cricketGreeting,freedSpot,cricketCall,lastEvening,lanternStart,lanternPace,followRide,KUMO_RAIL,MARE,BRIDGE, underBridgeCover, chaseMarker, CHILD, prepareChild, childGoal, homecoming, hunterPace, echoSeconds} from '../js/eclipse/childhood.js';
 
 const ride = CHILD.findIndex(b => b.ride);
 // The keeper must not wait behind a player who beat him to either
@@ -50,6 +51,32 @@ const bugs=CHILD.find(b=>b.bugs);
 assert.match(bugs.steps[1],/dots turn pink/);
 for(const step of bugs.steps)assert.ok(step.length<80,step);
 
+// Remembered and uninterrupted crossings must converge on the same marks.
+for(const hz of [20,30,60,120]){
+  const step=1/hz,parents=CHILD.find(b=>b.cast).cast.map(([who,x0,y0])=>({who,x0,y0,run:0}));
+  for(const q of parents){
+    parentArrive(q,0);
+    assert.ok(q.x>q.x0);
+    for(let i=0;i<3*hz&&q.run!=null;i++){
+      const before=q.x;
+      parentArrive(q,step);
+      assert.ok(q.x<=before&&q.x>=q.x0);
+    }
+    assert.deepEqual([q.x,q.y,q.run],[q.x0,q.y0,undefined]);
+    for(let i=0;i<hz*.6;i++)parentLeave(q,step,false);
+  }
+  assert.equal(parents[0].x,parents[0].x0);
+  assert.ok(parents[1].x>parents[1].x0);
+  const h={x:3,y:4,fade:1},from={x:0,y:0};
+  for(let i=1;i<=hz*1.5;i++){
+    const before=h.fade;
+    assert.equal(routHunter(h,from,i/hz,step,1),i===hz*1.5);
+    assert.ok(h.fade<=before&&h.fade>=0);
+  }
+  assert.equal(h.fade,0);
+  assert.ok(Math.hypot(h.x,h.y)>7.9);
+}
+
 const ending = CHILD.find(b => b.returnHome);
 for (const [tin, shot] of [['tin','bell'], ['mother','home']]) {
   const pages = homecoming(ending, {said:{tin}});
@@ -57,6 +84,33 @@ for (const [tin, shot] of [['tin','bell'], ['mother','home']]) {
   assert.equal(pages.at(-1), ending.lines.at(-1));
 }
 assert.equal(homecoming(ending, {}), ending.lines);
+// Optional replies change the page number. The action must follow the
+// actual answer, even on a save missing every earlier question.
+const recallActions=said=>homecoming(ending,{said}).slice(1,-1).map(row=>row[3]);
+assert.deepEqual(recallActions({shore:'boat'}),['dots']);
+assert.deepEqual(recallActions({tin:'mother',door:'still',firstBridge:'home',shore:'boat',evening:'hand'}),
+  ['lamp','scar','bridge','dots','clasp']);
+assert.deepEqual(recallActions({tin:'tin',door:'river',firstBridge:'mine',shore:'ears',evening:'light'}),
+  ['sleeve','river','thumb','laugh','light']);
+for(const [x,z,yaw] of [[440.5,203.3,0],[439.4,203.4,-2.9],[441.6,203.1,Math.PI]]){
+  const shot={at:{},startX:x,startZ:z,startYaw:yaw};
+  threshold(shot,0,false,false);
+  assert.deepEqual([shot.x,shot.z,shot.speed,shot.open],[x,z,0,0]);
+  threshold(shot,3.33,false,false);
+  assert.deepEqual([shot.listen,shot.speed,shot.open],[1,0,0]);
+  threshold(shot,5.13,true,false);
+  assert.deepEqual([shot.touch,shot.open],[1,0]);
+  const contact=JSON.stringify(shot);
+  threshold(shot,6.99,true,false);
+  assert.ok(shot.z<201&&shot.open===1&&shot.touch===0&&shot.speed===0);
+  threshold(shot,5.13,true,false);
+  assert.equal(JSON.stringify(shot),contact);
+  threshold(shot,1,false,true);
+  const still=JSON.stringify(shot);
+  threshold(shot,6,false,true);
+  assert.equal(JSON.stringify(shot),still);
+}
+
 assert.equal(ending.lines.length, 2);
 assert.equal(hunterPace(0,4,8,null,false,0), 0);
 assert.equal(hunterPace(.3,4,8,null,false,0), .55);

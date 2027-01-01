@@ -489,7 +489,8 @@ export function homeThreshold(scene,name,detail){
   hall.name='Threshold';scene.add(hall);
   if(spill)hall.add(spill);
   let u=0;
-  return (door,dt,still,f,fall,t=0,hold=false)=>{
+  const latch=new T.Vector3();
+  return (door,dt,still,f,fall,t=0,hold=false,opening=null)=>{
     const locked=cottage&&(fall!=null||f?.step===2||f?.step===3);
     const target=!locked&&(door?.home===key||hold&&u>0)?1:0;
     if(detail){
@@ -499,7 +500,11 @@ export function homeThreshold(scene,name,detail){
         else detail.scale.y=still?1:1+.075*Math.sin(t*9)+.042*Math.sin(t*15);
       }
     }
-    if(u!==target){
+    if(cottage&&opening&&!locked){
+      u=opening.open;
+      leaf.rotation.y=1.5*u*u*(3-2*u);
+      opening.latch=leaf.localToWorld(latch.set(1.011,1.02,.125));
+    }else if(u!==target){
       u=locked||still?target:Math.max(0,Math.min(1,u+(target?3.8:-2.6)*dt));
       // Swing into the room so neither the child nor a companion gets swept.
       leaf.rotation.y=1.5*u*u*(3-2*u);
