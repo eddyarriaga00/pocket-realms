@@ -13,6 +13,19 @@ const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2);
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
 const lead=['This part.','You do now.','Here’s the bit I left out.','Because I want you to know the whole of it.','It does. Listen.'];
 const reply=['I believe you.','I have doubts.','I know that feeling.','Teach me something.','Can I help?'];
+// In Chapter One Elias answers the child, then offers a personal memory
+// to keep or the old rule of the road to pass on. Indices are saved choices.
+const young={
+  reactions:[
+    'Good.',
+    'Take your time. I am not going on without you.',
+    'I used to listen for wolves at night. Now I listen for your feet coming up the path.',
+    '“Spread your hand. From your thumb to your little finger is one span. Tie a knot there, then measure again.”',
+    'Walk with me, not in front of me.'
+  ],
+  share:['“The first time you took my hand, you could only hold one finger.”','“Every road must carry a stranger home.”'],
+  repair:'I could put the kettle back on.'
+};
 const endings=['Just between us','In my journal','I’ll draw it','Say nothing','Around the fire','One trusted friend','Make it a song','On the road'];
 // Optional witness pairs. Only an explicit offer to share can open the other side.
 const ties=[
@@ -84,6 +97,7 @@ export function conversation(f,name,greeting,house,day){
   if(!Array.isArray(m.tales))m.tales=v.stories.map((_,i)=>m.tales?.[i]??null);
   const room=roomLines(name,house);
   const personal=confidences.get(name);
+  const first=name==='Elias'&&f.child&&!f.child.done&&!f.done&&f.child.beat<CH2_AT;
   // Advice given in this chat pays off at the next meeting.
   const outcome=validIndex(m.advice?.choice,personal.choices.length)?personal.choices[m.advice.choice]:null;
   // Older resolved friendships may have a trust result but no branch.
@@ -98,7 +112,7 @@ export function conversation(f,name,greeting,house,day){
     const count=v.stories.reduce((n,_,i)=>n+(m.tales[i]?1:0),0);
     const understood=v.stories.some((_,i)=>m.tales[i]?.reply===personal.value);
     const rank=['In conversation','One story told','Familiar','In confidence','In confidence','Confidants'][count];
-    let text=line, options=[];
+    let text=line, options=[], prompt;
     const run=page==='home'||page==='clinic'?parcelOffer(f,name):null;
     const crossing=page==='home'||page==='crossing'?account(f,name):'';
     const heard=crossing&&listeners[name]&&m.crossing===f.rescue;
@@ -162,7 +176,10 @@ export function conversation(f,name,greeting,house,day){
           if(count>prior.distance||count===5||understood)options.push(choice('I owe you an apology.',()=>{
             prior.favor=true;line=outcome?.secret||v.again;page='follow';
           }));
-          else options.push(choice('Can we start over?',()=>{line='Hear me out on something new first.';page='follow'}));
+          else{
+            if(first)prompt='Keeping a distance · hear a new story first';
+            options.push(choice('Can we start over?',()=>{line=first?young.repair:'Hear me out on something new first.';page=first?'repair':'follow'}));
+          }
         }
       }
       if(!prior?.resolved||prior.favor){
@@ -207,14 +224,15 @@ export function conversation(f,name,greeting,house,day){
       }else if(d.reply==null){
         // These five Chapter One stories start directly with Elias's answer.
         // Keep the saved question, but show exactly what his recording says.
-        const first=name==='Elias'&&f.child&&!f.child.done&&!f.done&&f.child.beat<CH2_AT;
         text=first?secret:lead[d.ask]+' '+secret;
         options=reply.map((s,i)=>choice(s,()=>d.reply=i));
       }else if(d.share==null){
-        text=personal.reactions[d.reply]+' Will you keep this between us?';
+        if(first)prompt=cap(subject);
+        text=first?young.reactions[d.reply]:personal.reactions[d.reply]+' Will you keep this between us?';
         options=['Keep it private','Pass it on'].map((s,i)=>choice(s,()=>d.share=i));
       }else{
-        text=d.share?'All right. Who will you tell?':'How will you remember it?';
+        if(first)prompt=d.share?'Words to pass on':'A memory to keep';
+        text=first?young.share[d.share]:d.share?'All right. Who will you tell?':'How will you remember it?';
         options=endings.slice(d.share*4,d.share*4+4).map((s,i)=>choice(s,()=>{
           const end=d.share*4+i;
           m.tales[d.topic]={ask:d.ask,reply:d.reply,end};m.last=d.reply;
@@ -228,6 +246,11 @@ export function conversation(f,name,greeting,house,day){
       }
     }else{
       options=[choice('Keep talking',menu)];
+      if(page==='repair'){
+        prompt='Rebuilding trust · hear a new story first';
+        const topic=v.stories.findIndex((_,i)=>!m.tales[i]);
+        if(topic>=0)options.unshift(choice(cap(v.stories[topic][0]),()=>{m.pending={topic};page='story'}));
+      }
       if(page==='end'&&f.sharedTale?.from===name&&m.tales[f.sharedTale.topic]?.end>=4){
         const topic=f.sharedTale.topic;
         const pair=ties.find(([a,b])=>(name===a||name===b)&&topic===(a==='Pell'?4:3));
@@ -243,7 +266,7 @@ export function conversation(f,name,greeting,house,day){
     }
     const path=bond(f,name);
     const relation=path==='race'?'Friendly rivals':path==='study'?'Study partners':path?'Kept your word':familiar&&count<3?'Trusted':rank;
-    return {text,options,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};
+    return {text,options,prompt,replay:first,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};
   }
   return view;
 }
@@ -277,7 +300,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
   let clip=null,replying=null;
   d.onclose=()=>{replying?.cancel();clip?.stop();d.remove();done()};
   const settle=()=>focusStory(d,d.querySelectorAll('section button'));
-  // A line read once in this sitting does not hold the player again.
+  // Remember completed lines for conversations that allow instant backtracking.
   const told=new Set();
   const gate=readingGate(caption,()=>d.open&&d.isConnected,ready=>{
     if(replying||!ready||told.has(caption()))return;
@@ -307,8 +330,8 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
       done:()=>{replying=null;d.querySelector('strong').textContent=name;apply()}});
   }
   function draw(){
-    const {rank,text,options}=view();
-    d.querySelector('small').textContent=rank;
+    const {rank,text,options,prompt,replay}=view();
+    d.querySelector('small').textContent=prompt||rank;
     d.querySelector('p').textContent=text;
     d.querySelector('section').replaceChildren(...options.map(o=>{
       const b=document.createElement('button');b.textContent=o.label;
@@ -335,8 +358,9 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
     }));
     gate.restart();
     clip?.stop();
-    // The reading gate deliberately lets you revisit a line immediately.
-    // Don't restart its recording when backing up through the same chat.
+    // Replaying a Chapter One answer must also reset its input lock.
+    // Other conversations still allow instant backtracking.
+    if(replay)told.delete(text);
     clip=!told.has(text)?voice?.play(name,text,fullCaptions?null:d.querySelector('p')):null;
     if(clip)gate.hold=clip.held;
     hold(!ready());

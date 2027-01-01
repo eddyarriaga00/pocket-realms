@@ -248,7 +248,12 @@ assert.equal(takes.length,before,'leaving drops the answer');assert.equal(hero()
   const stories=voices.get('Elias').stories,ch2=CHILD.findIndex(b=>b.kind==='card'&&b.n===2);
   const journey=(beat,pending)=>({campaign:true,edition:1,child:{beat},
     ...(pending?{conversations:{Elias:{tales:[],pending}}}:{})});
-  const takeFor=text=>Object.keys(CAST_CUES).find(k=>CAST_CUES[k].speaker==='Elias'&&CAST_CUES[k].text===text)+'.mp3';
+  const {voiceName}=await import('../js/eclipse/voice.js');
+  const takeFor=text=>{
+    const key=voiceName('Elias',text)||Object.keys(CAST_CUES).find(k=>CAST_CUES[k].speaker==='Elias'&&CAST_CUES[k].text===text);
+    assert(key,text);
+    return key+'.mp3';
+  };
 
   const secretAt=f=>{const view=conversation(f,'Elias');view().options[0].select();return view().text};
   assert.equal(secretAt(journey(ch2-1,{topic:0,ask:0})),stories[0][2]);
@@ -304,6 +309,107 @@ assert.equal(takes.length,before,'leaving drops the answer');assert.equal(hero()
       assert.equal(playing().length,0);
     }
   }
+  // Old pending saves reach the recorded reaction, share and parting pages.
+  const {confidences}=await import('../js/eclipse/confidences.js');
+  const personal=confidences.get('Elias');
+  const cap=s=>s[0].toUpperCase()+s.slice(1);
+  const replies=['I believe you.','I have doubts.','I know that feeling.','Teach me something.','Can I help?'];
+  const page=pending=>{const view=conversation(JSON.parse(JSON.stringify(journey(ch2-1,pending))),'Elias');view().options[0].select();return view().text};
+  const reactions=replies.map((_,reply)=>page({topic:0,ask:0,reply}));
+  const shares=[0,1].map(share=>page({topic:0,ask:0,reply:0,share}));
+  assert.equal(new Set([...reactions,...shares]).size,7);
+  assert.deepEqual(reactions.map(takeFor),['lamp-good','road-time','e30e151ad','keeper-12','road-beside'].map(k=>k+'.mp3'));
+  assert.deepEqual(shares.map(takeFor),['hearth-144.mp3','keeper-7.mp3']);
+  for(const [reply,label] of replies.entries()){
+    const f=journey(ch2-1,{topic:0,ask:0}),chat=open(f);
+    const hears=async text=>{
+      await finish();
+      assert.equal(chat.text(),text);
+    };
+    const speaks=async(label,text)=>{
+      await chat.next(label);
+      for(let i=0;i<50&&!(chat.text()===text&&playing()[0]?.buffer.name===takeFor(text));i++){
+        if(playing()[0]?.buffer.name!==takeFor(text))for(const s of playing())s.onended();
+        await settle();
+      }
+      assert.equal(chat.text(),text);
+      assert.equal(playing()[0]?.buffer.name,takeFor(text),text);
+    };
+    await chat.next('Go on');
+    await speaks(label,reactions[reply]);
+    await hears(reactions[reply]);
+    await speaks('Keep it private',shares[0]);
+    await speaks('Change my mind',reactions[reply]);
+    assert(chat.find('Pass it on').disabled,'the replay holds the choice');
+    chat.find('Pass it on').onclick();
+    assert.equal(f.conversations.Elias.pending.share,undefined);
+    await speaks('Keep it private',shares[0]);
+    await chat.next('Change my mind');
+    await speaks('Pass it on',shares[1]);
+    await speaks('On the road',personal.partings[7]);
+    assert.equal(f.conversations.Elias.tales[0].reply,reply);
+    // The same story and answer again in one sitting is still spoken.
+    await hears(personal.partings[7]);
+    await chat.next('Keep talking');
+    await chat.next('↻ The blunt knife');
+    await chat.next('What stands out?');
+    await finish();
+    await speaks(label,reactions[reply]);
+    chat.d.close();
+  }
+  // Every story, reply and ending, reloading between pages as an old save would.
+  const copy=x=>JSON.parse(JSON.stringify(x));
+  const pick=(view,label)=>{const o=view().options.find(o=>o.label===label);assert(o,label);o.select()};
+  const endings=['Just between us','In my journal','I’ll draw it','Say nothing','Around the fire','One trusted friend','Make it a song','On the road'];
+  for(const [topic,[title]] of stories.entries())for(let ask=0;ask<5;ask++)for(const reply of replies.keys())for(const [end,label] of endings.entries()){
+    let f=journey(ch2-1,{topic,ask,reply});
+    const resume=()=>{f=copy(f);const view=conversation(f,'Elias',null,undefined,1);pick(view,'Go on');return view};
+    let view=resume();
+    assert.equal(view().text,reactions[reply]);
+    pick(view,end<4?'Pass it on':'Keep it private');
+    view=resume();pick(view,'Change my mind');
+    assert.equal(view().text,reactions[reply]);
+    assert.equal(f.conversations.Elias.pending.share,undefined);
+    pick(view,end<4?'Keep it private':'Pass it on');
+    assert.equal(resume()().text,shares[end>>2]);
+    view=resume();pick(view,label);
+    assert.deepEqual(f.conversations.Elias.tales[topic],{ask,reply,end});
+    assert.equal(view().text.startsWith(personal.partings[end]),true,title);
+    assert.deepEqual(f.sharedTale,end<4?undefined:{from:'Elias',topic});
+    // The next day he still remembers the answer.
+    assert.equal(conversation(copy(f),'Elias',null,undefined,2)().text,personal.callbacks[reply]);
+  }
+  // A shared story comes back from its listener after a reload.
+  {
+    let f={...journey(ch2-1),sharedTale:{from:'Elias',topic:3},conversations:{Elias:{tales:[null,null,null,{ask:0,reply:0,end:4}]}}};
+    const told=conversation(f,'Sable');
+    pick(told,'Tell Sable about '+stories[3][0]);
+    f=copy(f);
+    const back=conversation(f,'Elias',null,undefined,2);
+    pick(back,'What Sable said');
+    assert.match(back().text,/Sable/);
+  }
+  // A strained friendship says what mends it, and one new story does.
+  {
+    let f=journey(ch2-1);
+    f.conversations={Elias:{tales:[],advice:{choice:0,resolved:true,favor:false,distance:0}}};
+    const view=conversation(f,'Elias');
+    assert.match(view().prompt,/new story first/);
+    pick(view,'Can we start over?');
+    assert.equal(takeFor(view().text),'meadow-2080.mp3');
+    assert.match(view().prompt,/new story first/);
+    assert.equal(f.conversations.Elias.advice.favor,false);
+    for(const label of ['The blunt knife','What stands out?','I have doubts.','Keep it private','Say nothing','Keep talking'])pick(view,label.startsWith('The')?cap(stories[0][0]):label);
+    assert.equal(view().rank,'Keeping a distance');
+    pick(view,'I owe you an apology.');
+    assert.equal(f.conversations.Elias.advice.favor,true);
+  }
+
+  // Later chapters keep the written reactions.
+  const later=conversation(journey(ch2,{topic:0,ask:0,reply:0}),'Elias');
+  later().options[0].select();
+  assert.equal(later().text,personal.reactions[0]+' Will you keep this between us?');
+
   // Leaving before a slow download lands never starts the stale secret.
   const saved=journey(ch2-1,{topic:0,ask:0});
   const cold=createVoice(()=>({ctx,bus:{}}),async url=>{

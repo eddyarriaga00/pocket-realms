@@ -1,4 +1,4 @@
-{"version":1,"id":"03fb91b2e2ba","bytes":170352394,"files":[
+{"version":1,"id":"a4ac7481052e","bytes":170354072,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -198,7 +198,7 @@
 ["js/eclipse/compass.js","396bf432b8be2372",3350],
 ["js/eclipse/confidences.js","d05eb357beb61260",44426],
 ["js/eclipse/contact.js","e4f67fea8bda2758",3035],
-["js/eclipse/conversations.js","8c6fe856f668271a",22299],
+["js/eclipse/conversations.js","bc8f5a1d2711bb66",23617],
 ["js/eclipse/cottage-place.js","1bc80755981e77ff",2330],
 ["js/eclipse/cricket-jar.js","60a2643521a8a18d",2328],
 ["js/eclipse/deeds.js","79c4723987de2f55",3152],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","167e558d7aff31e6",4378],
+["js/launch.js","1fe8d104d6dda1ca",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","c199f688c19f565b",645],
@@ -2918,5 +2918,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","fa6773299bda6525",297084]
+["updates.json","3112b958a5aa5244",297444]
 ]}

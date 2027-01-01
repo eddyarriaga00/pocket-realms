@@ -1,5 +1,5 @@
 // node tools/chapter-voice-coverage.mjs — indexed Chapter One and Two lines against all six heroes.
-// Require every scripted line. Add --require-all to include optional fireside reactions.
+// Require every scripted line, including the optional fireside pages.
 // The Chapter Two calls and story pages are also pinned to speaker and take.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -88,17 +88,14 @@ assert.deepEqual(gaps,[]);
 // These optional conversations used to count a written fragment even when
 // playback of the composed line failed. Pin each actual page by branch.
 assert.equal(new Set(fireside.map(r=>r.branch)).size,34);
-const missing=new Set();
+const missing=[];
 for(const r of fireside){
   assert.equal(r.speaker,'Elias');
   const take=recording(r.speaker,r.text,r.route);
   if(take)assert.equal(r.recorded,'sounds/voice/'+take+'.mp3',r.branch);
-  else missing.add(r.branch);
+  else missing.push(r.branch);
 }
-for(const branch of missing){
-  assert.match(branch,/^(reaction \/ [0-4]|share \/ [01]|repair)$/,branch);
-}
-if(process.argv.includes('--require-all'))assert.deepEqual([...missing],[]);
+assert.deepEqual(missing,[]);
 
 // The Chapter Two calls keep their place, their speaker and their take.
 const chase=between('function childEnter','function keepsakeTick');
@@ -205,4 +202,4 @@ assert(first.live&&!second.live&&!sources[0].stopped);
 sources[0].onended();await settle();
 assert.equal(sources.length,1);assert.deepEqual(loaded,['a.mp3']);assert(!live.speaking());
 
-console.log('chapter-voice-coverage ok: '+recordings.size+' files, required lines covered, '+missing.size+' optional fireside gaps');
+console.log('chapter-voice-coverage ok: '+recordings.size+' files, '+fireside.length+' fireside pages, no gaps');
