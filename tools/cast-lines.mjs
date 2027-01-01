@@ -691,6 +691,62 @@ for(const [speaker,v] of voices){
   repair().options.find(o=>o.label==='Can we start over?').select();
   log(repair,'repair');
 }
+// Walk the actual Chapter One roadside menus. Check composed replies too,
+// including the original teller's response after saving on the way back.
+{
+  const {conversation}=await import('../js/eclipse/conversations.js');
+  const visit=(f,name)=>conversation(f,name,null,null,1);
+  const pick=(view,key)=>{
+    const choices=view().options;
+    const option=typeof key==='number'?choices[key]:choices.find(o=>o.label.startsWith(key));
+    if(!option)throw Error('Missing conversation choice '+key);
+    option.select();
+  };
+  for(const speaker of ['Net mender','Reed cutter','Pass courier','Kiln porter','Elias']){
+    const log=(view,branch)=>add({segment:'trail talk',chapter:1,scene:speaker,speaker,branch,
+      text:view().text,route:'talk',speech:true,files:['js/eclipse/conversations.js','js/eclipse/confidences.js','js/eclipse/voices.js']});
+    const fresh=m=>({campaign:true,child:{beat:2},conversations:{[speaker]:{tales:[],...m}}});
+    const other=speaker==='Reed cutter'?'Net mender':speaker==='Kiln porter'?'Nettle':'Reed cutter';
+    for(let end=0;end<8;end++){
+      // Cover all subjects, including the fourth story's named witness.
+      const topic=[0,1,2,3,3,0,1,4][end],reply=end%5,share=end>>2;
+      const f=fresh({});
+      const view=visit(f,speaker);
+      pick(view,topic+1);
+      log(visit(structuredClone(f),speaker),'resume '+topic);
+      pick(view,reply);
+      log(view,'answer '+topic);
+      pick(view,reply);
+      log(view,'reaction '+reply);
+      pick(view,share);
+      log(view,'share '+share);
+      pick(view,end%4);
+      log(view,'parting '+end);
+      if(view().options.some(o=>o.label==='Who might know more?')){
+        pick(view,'Who might know more?');log(view,'witness');
+      }
+      pick(view,'Keep talking');log(view,'return '+reply);
+      if(!share)continue;
+      f.conversations[other]={tales:[{end:0},{end:0}]};
+      const hear=visit(f,other);
+      pick(hear,'Tell '+other+' about ');
+      const back=visit(structuredClone(f),speaker);
+      pick(back,'What '+other+' said');log(back,'report '+end);
+    }
+    for(const topic of [0,3]){
+      const f=fresh({});
+      f.sharedTale={from:other,topic};
+      f.conversations[other]={tales:[]};
+      f.conversations[other].tales[topic]={end:4};
+      const hear=visit(f,speaker);
+      pick(hear,'Tell '+speaker+' about ');log(hear,'heard '+topic);
+      const again=visit(structuredClone(f),speaker);
+      pick(again,'Remember '+other+'?');log(again,'reminder');
+    }
+    const repair=visit(fresh({advice:{choice:0,resolved:true,favor:false,distance:0}}),speaker);
+    pick(repair,'Can we start over?');log(repair,'repair');
+  }
+}
 for(const c of COURSES)c.lessons.forEach((l,i)=>{
   const page=(branch,text)=>add({segment:'optional college lectures',chapter:null,scene:c.name+' lecture '+(i+1),
     branch,speaker:c.who,text,route:'lecture',speech:true,files:['js/eclipse/college.js']});

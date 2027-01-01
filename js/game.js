@@ -17084,7 +17084,7 @@ function workStart(id,done){
     press:()=>workSound(w,workPress(w,SET.calm||SET.reduceMotion)),
     release:()=>workSound(w,workRelease(w)),
     back:h.walkAway?()=>{w.leaving=true}:null,
-    skip:()=>workEnd(w)
+    skip:()=>{if(!CH.voice?.busy?.())workEnd(w)}
   });
   workCue(w);
   if(h.haunt){prepareHunterAudio();import('./r3d/horrors.js').then(m=>m.prepareHunter()).catch(()=>{})}
@@ -17298,10 +17298,17 @@ function lastKnock(c,fromRoad=false){
     c.dialogue={beat,part:'bolt',line:0};save();
     releaseControls();hunterCut(true);dreadSet(null);CH.toss=null;P.moving=false;P.vx=P.vy=0;paused=true;
     sfx('latch');
-    storyFade('',()=>{
-      if(!childActive()||P.stats.lostForest.child!==c||c.beat!==beat)return;
-      paused=overlayOpen();resetTiming();hunterCut(false);lastKnock(c);
-    });
+    // The door pages would cut off a chase call. Hold the shot until it ends.
+    const hold=CH.fade={};
+    const here=()=>childActive()&&P.stats.lostForest.child===c&&c.beat===beat;
+    const resume=()=>{paused=overlayOpen();resetTiming();hunterCut(false)};
+    (function enter(){
+      // A newer fade now owns the screen. Only drop this shot's letterbox.
+      if(CH.fade!==hold){hunterCut(false);return}
+      if(!here()){CH.fade=false;resume();return}
+      if(CH.voice?.speaking?.())return afterTrailDelay(enter,100);
+      storyFade('',()=>{resume();if(here())lastKnock(c)});
+    })();
     return;
   }
   dropHunter();CH.par=null;

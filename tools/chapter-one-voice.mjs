@@ -174,4 +174,83 @@ for(let hero=1;hero<=6;hero++)for(const [speaker,text] of built){
   if(bank==='cast')assert.deepEqual([cue.speaker,cue.avatar],[speaker,speaker==='You'?hero:undefined],stem);
 }
 
+// Lesson captions are assembled inside functions the line inventory never runs.
+const source=readFileSync(new URL('../js/eclipse/childhood.js',import.meta.url),'utf8');
+const part=(from,to)=>{const at=source.indexOf(from),end=source.indexOf(to,at);assert(at>=0&&end>at,from);return source.slice(at,end)};
+const rule=readFileSync(new URL('../js/eclipse/insert.js',import.meta.url),'utf8').match(/const speaker=(narrated\('prop-shot'.*?);\n/);
+assert(rule);
+const reader=new Function('narrated','lines','n','options','return '+rule[1]);
+const captions=new Map();
+const lessons=new Function('insert',part('function flint(api,done){','// Shared two-shot')+
+  part('function lessonShot(','function anatomy(')+part('function mark(api,done){','// Two cups: the child')+
+  'return {map,flint,mark}')((id,title,text,next,options={})=>{
+    text.forEach((line,n)=>{const speaker=reader(narrated,text,n,options);captions.set(speaker+'\n'+line,[speaker,line])});
+    for(const [,value] of options.answers||[[]])next(value);
+  });
+for(const shore of ['ears','boat',undefined])lessons.map({said:{shore}},()=>{});
+lessons.flint({},()=>{});lessons.mark({},()=>{});
+assert.equal(captions.size,21);
+// Request, load and start each take, and hold it until the source ends. The audio context is a stand-in.
+for(let hero=1;hero<=6;hero++)for(const [speaker,text] of captions.values()){
+  let url,source;
+  const ctx={state:'running',get currentTime(){return performance.now()/1000},
+    decodeAudioData:async()=>({duration:60,sampleRate:1000,getChannelData:()=>new Float32Array(1000)}),
+    createBufferSource:()=>source={connect(){},disconnect(){},start(){source.started=true},stop(){source.stopped=true}}};
+  const clip=createVoice(()=>({ctx,bus:{}}),async asked=>{url=asked;return {ok:true,arrayBuffer:async()=>null}},
+    {hero:()=>hero}).play(speaker,text);
+  assert(clip,hero+' '+speaker+': '+text);
+  await tick();assert(clip.held()&&source.started&&!source.stopped,text);
+  source.onended();assert(!clip.live&&clip.time!==null,text);
+  assert(statSync(url).size>1000,url.pathname);
+  const [bank,stem]=url.pathname.split('/sounds/voice/')[1].replace('.mp3','').split('/');
+  assert.equal(bank,speaker==='Narrator'?'narrator':'cast',text);
+  const cue=(bank==='cast'?CAST_CUES:NARRATOR_CUES)[stem];
+  assert.equal(cue.text,text,stem);
+  if(bank==='cast')assert.deepEqual([cue.speaker,cue.avatar],[speaker,speaker==='You'?hero:undefined],stem);
+}
+
+// Reaching the door during a chase call: the call finishes, then the real fade runs and cleans up.
+for(const [when,newer] of [['never'],['waiting'],['fading'],['waiting',true],['never',true]]){
+  r=rig();r.say(coach);await r.run();
+  const c={beat:11},P={stats:{lostForest:{child:c}}},CH={voice:r.voice.scope()},later=[];
+  const seen={arrived:0,cut:false,paused:false,other:0};
+  const node={querySelector:()=>({}),classList:{add(){},remove(){}},remove(){}};
+  const run=new Function('P','CH','c','seen','afterTrailDelay','document','requestAnimationFrame','setTimeout',
+    `let paused=false;const earlyTrail=()=>false,childActive=()=>true,childBeat=()=>({}),overlayOpen=()=>false,
+    save=()=>{},releaseControls=()=>{},dreadSet=()=>{},sfx=()=>{},resetTiming=()=>{seen.paused=paused};
+    const hunterCut=on=>{seen.cut=on};
+    ${cut('function storyFade(caption,fn){','function childNext(){')}
+    ${cut('function lastKnock','  dropHunter();CH.par=null;')}seen.arrived++}
+    return {knock:()=>{lastKnock(c,true);seen.paused=paused},fade:storyFade,paused:()=>paused}`)
+    (P,CH,c,seen,fn=>later.push(fn),{getElementById:()=>node,body:{classList:{toggle(){},remove(){}}}},()=>{},()=>{});
+  const drain=()=>{for(let i=0;later.length;i++){assert(i<20);later.shift()()}};
+  run.knock();
+  assert(CH.fade&&seen.cut&&run.paused(),'the run stays frozen behind the latch');
+  later.shift()();assert.equal(later.length,1);assert(!r.sources[0].stopped);
+  if(when==='waiting')c.beat++;
+  if(newer)run.fade('',()=>seen.other++);
+  await r.end();
+  if(when==='fading'){later.shift()();c.beat++}
+  drain();
+  assert.equal(seen.arrived,when==='never'&&!newer?1:0,when);
+  assert.equal(seen.other,newer?1:0,'the newer fade keeps its callback');
+  assert(!CH.fade&&!seen.cut,when);
+  if(!newer)assert(!run.paused(),when);
+}
+
+// Skip on a hands-on lesson cannot open the next page over Elias, from loading through the queue.
+r=rig();
+let skip,finished=0;
+const begin=new Function('CH','HANDS','P','T','SET','document','releaseControls','faceAngle','startWork','workControls',
+  'workCue','resetTiming','renderUsePrompt','workEnd',cut('function workStart(id,done){','/* What answers from up the road')+'return workStart');
+begin({voice:r.voice.scope()},{kasumi:{stand:[0,0],face:[1,0]}},{},16,{},{body:{classList:{add(){}}}},()=>{},()=>0,
+  ()=>({}),controls=>{skip=controls.skip},()=>{},()=>{},()=>{},()=>finished++)('kasumi',()=>{});
+const refused=stage=>{skip();assert.equal(finished,0,stage)};
+r.say(coach);assert.equal(r.sources.length,0);refused('loading');
+await r.run();assert.equal(r.sources.length,1);refused('playing');
+r.say(arrive);refused('queued');
+await r.end();assert.equal(r.sources.length,2);refused('next line playing');
+await r.end();skip();assert.equal(finished,1);
+r.on=false;r.say(coach);skip();assert.equal(finished,2,'muted text never blocks Skip');
+
 console.log('chapter-one-voice ok');

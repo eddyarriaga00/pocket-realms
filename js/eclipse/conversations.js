@@ -26,6 +26,58 @@ const young={
   share:['“The first time you took my hand, you could only hold one finger.”','“Every road must carry a stranger home.”'],
   repair:'I could put the kettle back on.'
 };
+// A remembered name and subject belong in the heading. Each voice has
+// a first hearing, a reminder and four responses to the way the tale travelled.
+const roadReplies={
+  'Elias':[
+    'You know, that reminds me of something I never told you.',
+    'I remember. You stopped halfway through to make sure I was listening.',
+    'So somebody stayed by the fire to hear the end. I’m glad.',
+    'You picked a good friend. That matters more than the story.',
+    'I heard a tune on the way home. Was that yours?',
+    'Well, our little story has gone further than my old boots have.'
+  ],
+  'Net mender':[
+    'That reminds me of something I caught in my net.',
+    'I remember. We talked while I worked on the net.',
+    'I thought nobody was listening by that fire.',
+    'You chose well. We can trust each other.',
+    'I caught myself humming our song out on the water.',
+    'That went further than any boat of mine.'
+  ],
+  'Reed cutter':[
+    'That sounds like something I saw down by the river.',
+    'I do. I remember just where we were standing.',
+    'Someone was listening after all. I could hardly hear over that fire.',
+    'Good. I trust you both.',
+    'I heard our song across the river this morning.',
+    'Word travels faster than the river runs.'
+  ],
+  'Kiln porter':[
+    'That reminds me of my own days on the road.',
+    'I remember. You told me while the cart was resting.',
+    'I’m glad somebody stayed by the fire to listen.',
+    'Good. Those are hands I can trust.',
+    'Was that our song I heard on the road?',
+    'Faster than a cart with two good wheels.'
+  ],
+  'Pass courier':[
+    'That reminds me of a delivery I made once.',
+    'I do. I thought about it all the way up the pass.',
+    'Even by the fire, I never thought anyone would stay for the whole thing.',
+    'Good choice. I know it’s in safe hands.',
+    'I heard our song on the way down from the pass.',
+    'Already? I ought to hire you.'
+  ]
+};
+// Reconstruct the original choice from the saved reply without changing
+// save data or relying on the most recent retelling of the same tale.
+const reports=(subject,listener)=>[
+  'I didn’t expect anyone by that fire to remember '+subject+'. I’m glad '+listener+' stayed.',
+  'You chose '+listener+'? Good. I can trust you both with '+subject+'.',
+  'I heard someone humming on the road. Was that our song about '+subject+'?',
+  'All the way to '+listener+' already? Word of '+subject+' travels faster than I do.'
+];
 const endings=['Just between us','In my journal','I’ll draw it','Say nothing','Around the fire','One trusted friend','Make it a song','On the road'];
 // Optional witness pairs. Only an explicit offer to share can open the other side.
 const ties=[
@@ -97,15 +149,18 @@ export function conversation(f,name,greeting,house,day){
   if(!Array.isArray(m.tales))m.tales=v.stories.map((_,i)=>m.tales?.[i]??null);
   const room=roomLines(name,house);
   const personal=confidences.get(name);
-  const first=name==='Elias'&&f.child&&!f.child.done&&!f.done&&f.child.beat<CH2_AT;
+  const early=f.child&&!f.child.done&&!f.done&&f.child.beat<CH2_AT;
+  const first=early&&name==='Elias';
+  const responses=early&&roadReplies[name];
   // Advice given in this chat pays off at the next meeting.
   const outcome=validIndex(m.advice?.choice,personal.choices.length)?personal.choices[m.advice.choice]:null;
   // Older resolved friendships may have a trust result but no branch.
   // Retain the relationship without inventing a private reply.
   if(!outcome&&!m.advice?.resolved)delete m.advice;
   const prior=m.advice;
+  let source;
   let page=m.pending?'resume':'home',line='',intro=greeting;
-  const menu=()=>{page='home';intro=''};
+  const menu=()=>{page='home';intro='';source=null};
   const choice=(label,select)=>({label,select});
   function view(){
     const d=m.pending, subject=v.stories[d?.topic]?.[0];
@@ -195,24 +250,25 @@ export function conversation(f,name,greeting,house,day){
       if(m.returned){
         const {listener}=m.returned;
         options.unshift(choice('What '+listener+' said',()=>{
-          line=m.returned.answer;page='follow';delete m.returned;
+          const {topic,answer}=m.returned;
+          const subject=v.stories[topic]?.[0];
+          const ending=responses&&subject?reports(subject,listener).indexOf(answer):-1;
+          line=ending>=0?responses[2+ending]:answer;
+          if(ending>=0)source=listener+' · '+subject;
+          page='follow';delete m.returned;
         }));
       }
       if(validIndex(delivery,endings.length)&&delivery>=4&&news.from!==name&&(delivery!==5||!prior?.resolved&&count>=2||prior?.favor||familiar)){
         options.unshift(choice('Tell '+name+' about '+story[0],()=>{
           const pair=ties.find(([a,b])=>a===news.from&&b===name||b===news.from&&a===name);
-          line=pair&&news.topic===(pair[0]==='Pell'?4:3)?pair[pair[0]===name?3:2]:
+          if(pair&&news.topic===(pair[0]==='Pell'?4:3))line=pair[pair[0]===name?3:2];
+          else line=responses?responses[0]:
             'So that’s the story of '+story[0]+'. It reminds me of '+v.stories[news.topic][0]+'.';
           // Tell the original speaker what happened, even after a save and reload.
-          all[news.from].returned={listener:name,topic:news.topic,answer:[
-            'I didn’t expect anyone by that fire to remember '+story[0]+'. I’m glad '+name+' stayed.',
-            'You chose '+name+'? Good. I can trust you both with '+story[0]+'.',
-            'I heard someone humming on the road. Was that our song about '+story[0]+'?',
-            'All the way to '+name+' already? Word of '+story[0]+' travels faster than I do.'
-          ][delivery-4]};
+          all[news.from].returned={listener:name,topic:news.topic,answer:reports(story[0],name)[delivery-4]};
           m.heard=news;delete f.sharedTale;page='heard';
         }));
-      }else if(validTopic(m.heard))options.unshift(choice('Remember '+m.heard.from+'?',()=>{line='I do. We talked about '+voices.get(m.heard.from).stories[m.heard.topic][0]+'.';page='heard'}));
+      }else if(validTopic(m.heard))options.unshift(choice('Remember '+m.heard.from+'?',()=>{line=responses?responses[1]:'I do. We talked about '+voices.get(m.heard.from).stories[m.heard.topic][0]+'.';page='heard'}));
     }else if(page==='small'||page==='heard'){
       const topic=page==='heard'?m.heard.topic:count%5;
       options=[choice('Ask about '+v.stories[topic][0],()=>{m.pending={topic};page='story'}),choice('Change subject',menu)];
@@ -222,9 +278,9 @@ export function conversation(f,name,greeting,house,day){
       if(d.ask==null){
         text=start;options=ask.map((s,i)=>choice(s,()=>d.ask=i));
       }else if(d.reply==null){
-        // These five Chapter One stories start directly with Elias's answer.
-        // Keep the saved question, but show exactly what his recording says.
-        text=first?secret:lead[d.ask]+' '+secret;
+        // Keep the child's question, then use the speaker's complete recorded answer.
+        if(responses)prompt=cap(subject);
+        text=responses?secret:lead[d.ask]+' '+secret;
         options=reply.map((s,i)=>choice(s,()=>d.reply=i));
       }else if(d.share==null){
         if(first)prompt=cap(subject);
@@ -264,9 +320,13 @@ export function conversation(f,name,greeting,house,day){
       const memory=roadTalk(f,name,day);
       if(memory)options.unshift(choice(memory[0],()=>{line=memory[1];page='follow'}));
     }
+    if(responses&&page==='heard'){
+      const {from,topic}=m.heard;
+      prompt=from+' · '+voices.get(from).stories[topic][0];
+    }else if(page==='follow'&&source)prompt=source;
     const path=bond(f,name);
     const relation=path==='race'?'Friendly rivals':path==='study'?'Study partners':path?'Kept your word':familiar&&count<3?'Trusted':rank;
-    return {text,options,prompt,replay:first,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};
+    return {text,options,prompt,replay:!!responses,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};
   }
   return view;
 }

@@ -17,13 +17,14 @@ const game=read('js/game.js');
 const between=(from,to)=>{const at=game.indexOf(from),end=game.indexOf(to,at+from.length);assert(at>=0&&end>at,from);return game.slice(at,end)};
 
 const rows=[],fireside=[];
+const firstWalk=new Set(['Elias','Reed cutter','Net mender','Pass courier','Kiln porter']);
 const dir=mkdtempSync(join(tmpdir(),'chapter-voice-'));
 try{
   const out=join(dir,'lines.json');
   execFileSync(process.execPath,[fileURLToPath(new URL('./cast-lines.mjs',import.meta.url)),out],{stdio:'ignore'});
   for(const r of JSON.parse(readFileSync(out,'utf8')).lines)
     if(r.segment==='fireside')fireside.push(r);
-    else if(r.segment==='childhood'&&(r.chapter===1||r.chapter===2)||r.segment==='optional talk'&&r.speaker==='Elias')
+    else if(r.segment==='trail talk'||r.segment==='childhood'&&(r.chapter===1||r.chapter===2)||r.segment==='optional talk'&&firstWalk.has(r.speaker))
       rows.push([r.speaker,r.text,r.route,r.avatars]);
 }finally{rmSync(dir,{recursive:true,force:true})}
 assert(rows.length>150);

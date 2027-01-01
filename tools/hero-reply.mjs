@@ -387,7 +387,7 @@ assert.equal(takes.length,before,'leaving drops the answer');assert.equal(hero()
     f=copy(f);
     const back=conversation(f,'Elias',null,undefined,2);
     pick(back,'What Sable said');
-    assert.match(back().text,/Sable/);
+    assert.equal(back().prompt,'Sable · '+stories[3][0]);    assert.equal(takeFor(back().text),'trail-elias-more-2.mp3');
   }
   // A strained friendship says what mends it, and one new story does.
   {
