@@ -1838,3 +1838,7 @@ body.printFocus #hud .tl, body.printFocus #hud #banner { visibility:hidden }
   #writ summary {min-height:44px;padding:2px 9px;font-size:17px}
   #writ summary small {font-size:14px}
 }
+
+/* A marker for stale mobile media rules after rotation (game-viewport.js). */
+:root { --hud-wide:0 }
+@media (orientation: landscape) { :root { --hud-wide:1 } }

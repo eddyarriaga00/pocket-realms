@@ -1,4 +1,4 @@
-{"version":1,"id":"e7001a5d9a96","bytes":176958885,"files":[
+{"version":1,"id":"327f7c3e75da","bytes":176963884,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -7,7 +7,7 @@
 ["css/eclipse.css","dca70f6382a6cb96",248568],
 ["css/field.css","7123c560c1208b7d",25273],
 ["css/game.css","9f2efa13344e13b8",118266],
-["css/hud.css","47ad56d0b2b5413a",232844],
+["css/hud.css","22934cae7884dc1a",233006],
 ["css/kitbag.css","af04d3d8eb423aa1",1461],
 ["css/motion.css","0eba0fdc60cd9fb3",4533],
 ["css/options.css","35c0b25977562dc7",13179],
@@ -315,8 +315,8 @@
 ["js/footprints.js","c0d486f3c07c4623",6442],
 ["js/forecast.js","719c9f493eeacf31",2742],
 ["js/furniture.js","87a140c842e2e72e",4842],
-["js/game-viewport.js","a2e0e677bfe815c1",4340],
-["js/game.js","f591c190315dc15f",1412411],
+["js/game-viewport.js","ef51aae7dcd9801f",5028],
+["js/game.js","c3b4667cab6f5c86",1416096],
 ["js/gliders.js","d7cd8c5684c82183",3070],
 ["js/golf.js","5c11a06380edbdb2",5687],
 ["js/ground-items.js","f6b396f71de6a013",4046],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","8f7209f1c375731a",4378],
+["js/launch.js","080382c2995614a6",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","28125e6ce08ec3d2",812],
@@ -494,7 +494,7 @@
 ["js/rampage.js","032fbcb8c39dcc67",4526],
 ["js/relay-sites.js","30fd4d88e65bf285",3994],
 ["js/relay.js","060633028f54df43",21441],
-["js/relics.js","a884c6b1d4cace0a",18358],
+["js/relics.js","718b5b7c16cc220f",18498],
 ["js/rescue.js","c14344a39c5b52eb",4513],
 ["js/rooms.js","932cd3f0f0d456f5",55112],
 ["js/save-guard.js","dcb42ee1fc6f3dd4",2103],
@@ -3130,5 +3130,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","b57a5d04d2e39bb6",301288]
+["updates.json","457674eb240b4a41",301612]
 ]}

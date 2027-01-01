@@ -37,6 +37,18 @@ export function watchViewport(){
   // On WebKit an open dialog can keep its old media-query inset when
   // rotating straight from short landscape to the unfolded display.
   const touch=matchMedia('(pointer:coarse)');
+  // WebKit can change the viewport while retaining the previous orientation's
+  // media rules. Only revalidate a stale sheet, once after the screen turns.
+  const landscape=matchMedia('(orientation: landscape)');
+  landscape.addEventListener?.('change',()=>requestAnimationFrame(()=>{
+    if(!touch.matches)return;
+    const css=getComputedStyle(document.documentElement).getPropertyValue('--hud-wide').trim();
+    if(!css||Number(css)===Number(landscape.matches))return;
+    const probe=document.createElement('style');
+    probe.textContent='@media (orientation: landscape){:root{--hud-wide:1}}';
+    document.head.append(probe);
+    requestAnimationFrame(()=>probe.remove());
+  }));
   let lastW,lastH,height,edge;
   function apply(next){
     const style=document.documentElement.style;

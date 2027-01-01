@@ -145,14 +145,20 @@ export function initRelics(api) {
   // the little card that slides in when one drops
   let popT = 0;
   function pop(r, why) {
-    let d = document.getElementById('relicPop'); if (!d) { d = document.createElement('div'); d.id = 'relicPop'; }
-    // In free roam the right edge belongs to the combat controls.
-    const host=document.querySelector('body:is(.eclipseRoam,.termHud) #noticeStack')||document.body;
-    if(d.parentNode!==host)host.appendChild(d);
-    d.style.setProperty('--rc', REL_COL[r.star]); d.style.setProperty('--sc', setInfo(r.set).col);
-    d.innerHTML = `${tile(r, 'sm')}<div><small></small><b>${name(r)}</b><em>${'★'.repeat(r.star)} · ${setInfo(r.set).name}</em></div>`;
-    d.querySelector('div > small').textContent=why||'Relic found';
-    d.classList.remove('on'); void d.offsetWidth; d.classList.add('on'); clearTimeout(popT); popT = setTimeout(() => d.classList.remove('on'), 3200);
+    let d;
+    const show = () => {
+      d = document.getElementById('relicPop'); if (!d) { d = document.createElement('div'); d.id = 'relicPop'; }
+      // In free roam the right edge belongs to the combat controls.
+      const host=document.querySelector('body:is(.eclipseRoam,.termHud) #noticeStack')||document.body;
+      if(d.parentNode!==host)host.appendChild(d);
+      d.style.setProperty('--rc', REL_COL[r.star]); d.style.setProperty('--sc', setInfo(r.set).col);
+      d.innerHTML = `${tile(r, 'sm')}<div><small></small><b>${name(r)}</b><em>${'★'.repeat(r.star)} · ${setInfo(r.set).name}</em></div>`;
+      d.querySelector('div > small').textContent=why||'Relic found';
+      d.classList.remove('on'); void d.offsetWidth; d.classList.add('on');
+    };
+    const hide = () => d?.classList.remove('on');
+    if (api.queueCard?.({ show, hide })) return;
+    show(); clearTimeout(popT); popT = setTimeout(hide, 3200);
   }
 
   // ---------- levelling, salvage, equip ----------

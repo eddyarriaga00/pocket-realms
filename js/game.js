@@ -1352,6 +1352,16 @@ function burst(x, y, col, n = 8, sp = 40, life = 0.5, grav = 60) {
   if (parts.length > 420) return;
   for (let i = 0; i < n; i++) { const a = rand(0, 7); parts.push({ x, y, vx: Math.cos(a) * rand(sp * 0.3, sp), vy: Math.sin(a) * rand(sp * 0.3, sp) - 20, life, max: life, col, grav, sz: Math.random() < 0.3 ? 2 : 1 }); }
 }
+// The buttons can be moved, so measure them once as a burst of text begins.
+const toolBoxes=[];let toolsStale=true;
+addEventListener('resize',()=>{toolsStale=true});
+function measureTools(){
+  toolsStale=false;toolBoxes.length=0;
+  for(const el of document.querySelectorAll('#bFocus,#bPhone,#bKit,.miniwrap,#quest,#pad,#btns > button,#noticeStack')){
+    const r=el.getBoundingClientRect();
+    if(r.width&&r.height)toolBoxes.push((r.left-4)*DPR,(r.right+4)*DPR,(r.top-4)*DPR,(r.bottom+4)*DPR);
+  }
+}
 function float(x, y, text, col = '#fff', big = false, reactionTarget) {
   // Several contacts with the same aura share a callout. Damage and the
   // reaction itself still resolve for every strike and each separate foe.
@@ -1362,12 +1372,14 @@ function float(x, y, text, col = '#fff', big = false, reactionTarget) {
       return;
     }
   }
+  if(!texts.length)toolsStale=true;
   texts.push({x,y,text,col,life:big?1.2:1,big,pop:big?.15:0,
     target:reactionTarget,reaction:reactionTarget?text:null,hits:1});
 }
 function bolt(x0, y0, x1, y1, jag = 6, life = 0.22) { bolts.push({ ...boltPath(x0, y0, x1, y1, jag), life, max: life, x1, y1 }); }
 const hudLayout = createHudLayout(anchor => { padAnchor = anchor; });
 function applyUi() {
+  toolsStale = true;
   const r = document.documentElement.style, o = SET.stickOp ?? 100; r.setProperty('--ui', (SET.ui || 100) / 100);
   r.setProperty('--stick-a', (0.55 + o * 0.0045).toFixed(2)); r.setProperty('--stick-g', (o * 0.0042).toFixed(2)); // the stick while held, and its resting hint
   document.body.classList.toggle('lefty', !!SET.lefty);
@@ -1467,8 +1479,13 @@ function chat(name, msg, cls = '', voice = null, narration = false) {
       setTimeout(() => row.remove(), 450);
     }, hold);
   }
-  chatLog.push({ name, msg, cls }); if (chatLog.length > 80) chatLog.shift(); if ($('#chatbar').classList.contains('open')) renderHist();
+  logMessage(name,msg,cls);
   return row.clip;
+}
+function logMessage(name,msg,cls){
+  chatLog.push({name,msg,cls});
+  if(chatLog.length>80)chatLog.shift();
+  if($('#chatbar').classList.contains('open'))renderHist();
 }
 // chat history, shown above the input while you type; filter by channel
 const chatLog = []; let histTab = 'all';
@@ -1481,16 +1498,54 @@ function renderHist() {
   const els = box.querySelectorAll('.hrows .line'); rows.forEach((l, i) => { if (l.name) els[i].querySelector('b').textContent = l.name; els[i].querySelector('span').textContent = l.msg; });
   const r = box.querySelector('.hrows'); r.scrollTop = r.scrollHeight;
 }
-const bannerQ = []; let bannerOn = false, bannerTimer;
+const bannerQ = []; let bannerOn = false, bannerTimer, bannerNow, bannerUp = false;
+const fieldHud = () => document.body.matches('.eclipseRoam,.termHud');
+const bannerHidden = () => paused || document.hidden || !!document.querySelector('#talk.open,#gatebox.open') ||
+  document.body.matches('.scene,.cut,.cinePage,.inInsert,.huntCine,.breachFarewell,.catching,.marking,.watchRing,.westFilm,.resting');
+// Warnings interrupt. A relic leads its victory and the field note follows.
+const bannerRank = b => /\bwarn\b/.test(b[3]) ? 0 : b[5] ? 1 : /\bbestiaryNote\b/.test(b[3]) ? 3 : 2;
+// A relic card takes its turn in the same queue but does not cover the world's names.
+const bannerCovers = () => bannerUp && !bannerNow?.[5];
 function banner(small, big, sub = '', cls = '', ms = 3000) { // the system message across the middle of the screen; they queue, never overwrite
-  bannerQ.push([small, big, sub, cls, ms]); if (!bannerOn) nextBanner();
+  queueBanner([small, big, sub, cls, ms]);
+}
+function queueBanner(b) {
+  const rank = bannerRank(b), place = (item, r) => {
+    let i = 0; while (i < bannerQ.length && bannerRank(bannerQ[i]) < r) i++;
+    bannerQ.splice(i, 0, item);
+  };
+  // The newest warning shows at once; whatever it interrupts comes back after.
+  const interrupt = bannerOn && (!rank || bannerNow && rank < bannerRank(bannerNow));
+  if (interrupt) {
+    clearTimeout(bannerTimer);
+    if (bannerNow) { bannerNow[5]?.hide(); place(bannerNow, bannerRank(bannerNow)); }
+  }
+  place(b, rank ? rank + 1 : 0);
+  if (interrupt || !bannerOn) nextBanner();
 }
 function nextBanner() {
-  const b = bannerQ.shift(), el = $('#banner'); if (!b) { bannerOn = false; return; }
-  const [small, big, sub, cls, ms] = b; bannerOn = true; el.className = ''; void el.offsetWidth;
-  el.querySelector('small').textContent = small; el.querySelector('b').textContent = big; el.querySelector('span').textContent = sub;
-  el.className = 'on ' + cls;
-  bannerTimer = setTimeout(() => { el.classList.remove('on'); setTimeout(nextBanner, 450); }, bannerQ.length ? Math.min(ms, 2200) : ms);
+  const b = bannerQ.shift(), el = $('#banner'); bannerUp = false;
+  if (!b) { bannerOn = false; bannerNow = null; return; }
+  const [small, big, sub, cls, ms, card] = b; bannerOn = true; bannerNow = b; el.className = '';
+  const show = () => {
+    bannerUp = true;
+    if (card) return card.show();
+    void el.offsetWidth;
+    el.querySelector('small').textContent = small; el.querySelector('b').textContent = big; el.querySelector('span').textContent = sub;
+    el.className = 'on ' + cls;
+  };
+  const hide = () => { bannerUp = false; if (card) card.hide(); else el.classList.remove('on'); };
+  const done = () => { bannerNow = null; hide(); bannerTimer = setTimeout(nextBanner, 450); };
+  let left = bannerQ.length ? Math.min(ms, 2200) : ms;
+  if (!/\bspoils\b/.test(cls)) { show(); bannerTimer = setTimeout(done, left); return; }
+  // Rewards leave the screen to scenes and menus, and spend reading time only while shown.
+  const read = () => {
+    if (bannerHidden()) { if (bannerUp) hide(); }
+    else if (!bannerUp) show();
+    else if ((left -= 250) <= 0) return done();
+    bannerTimer = setTimeout(read, 250);
+  };
+  read();
 }
 // A detour has a different forecast and map from the opening chapters.
 // Mark only notices that expire at the story boundary. Never clear the
@@ -2301,7 +2356,7 @@ const BEAST = {
   hunter: { name: 'The Hunter', kin: 'breach', seal: 'mamori', oil: 'breach', note: 'It follows a sound, not a sight. Nothing in these pages has cut it. A ward will turn one blow, once.' } };
 const OILS = { beast: ['Beast oil', 'wolf fat and pine tar'], spirit: ['Spirit oil', 'salt and camphor'], breach: ['Breach oil', 'lamp oil and iron filings'], ogre: ['Ogre oil', 'bitter gourd and ash'] };
 const beastOf = e => e.great ? e.kind : e.hunter ? 'hunter' : e.kind;
-function beastLearn(e) { const k = beastOf(e); if (!BEAST[k] || !tires()) return; const b = (P.stats.beasts ||= {}); b[k] = (b[k] || 0) + 1; if (b[k] === 1) { banner('BESTIARY', BEAST[k].name, 'New entry in Pause → Bestiary.', 'level', 2600); } }
+function beastLearn(e) { const k = beastOf(e); if (!BEAST[k] || !tires()) return; const b = (P.stats.beasts ||= {}); b[k] = (b[k] || 0) + 1; if (b[k] === 1) { banner('BESTIARY', BEAST[k].name, 'New entry in Pause → Bestiary.', 'level bestiaryNote spoils', 2600); } }
 function oilK(e) { const o = P.oil; return o && BEAST[beastOf(e)]?.oil === o.kind ? 1.25 : 1; }
 function useOil(kind) { if (!OILS[kind]) return; P.oil = { kind, t: 240 }; sfx('craft'); toast(OILS[kind][0] + ' on the blade: a quarter more against its kind, for a while'); closeBestiary(); }
 /* Contracts, as a hunter takes them off a notice board: a name, a place, a price. Take one and the road is marked;
@@ -3055,8 +3110,8 @@ function damage(e, n, a, o = {}) {
     else if (e.rare) {
       P.stats.rares = (P.stats.rares || 0) + 1;
       give('coin', 8 + Math.floor(Math.random() * 8), e.x, e.y - 30);
-      treasure=dropTrinket(e.x,e.y,1,true);
-      banner('RARE DEFEATED', e.rare.toUpperCase(), treasure, 'level', 2400);
+      treasure=dropTrinket(e.x,e.y,1,true,fieldHud());
+      banner('RARE DEFEATED', e.rare.toUpperCase(), treasure, 'level spoils', 2400);
       shake(0.5);
     } else if (e.kind !== 'hare' && Math.random() < 0.025) treasure=dropTrinket(e.x,e.y,0,true);
     { let c = e.kind === 'hare' ? (Math.random() < 0.3 ? 1 : 0) : e.kind === 'slime' ? (Math.random() < 0.6 ? 1 : 0) : 1 + Math.floor(Math.random() * 3); if (c) { c = Math.round(c * (1 + SOC.perk('coin') / 100)); give('coin', c, e.x, e.y - 24, true); float(e.x + 8, e.y - 26, '+' + tradeMoney(c), '#48f5d6'); } }
@@ -7125,14 +7180,24 @@ function mkTrinket(minR = 0) {
   const roll = Math.random(), rr = Math.max(minR, roll < 0.5 ? 0 : roll < 0.8 ? 1 : roll < 0.95 ? 2 : 3), keys = Object.keys(TRINKETS), s2 = keys[Math.floor(Math.random() * keys.length)], [base, aff, k] = TRINKETS[s2];
   return { n: `${RARITY[rr][3]} ${base} ${aff}`, r: rr, s: s2, v: Math.max(1, Math.round(k * RARITY[rr][2])) };
 }
-function dropTrinket(x, y, minR = 0, deferSave = false) {
+function dropTrinket(x, y, minR = 0, deferSave = false, carded = false) { // carded: the victory card names it
   const t = mkTrinket(minR), list = (P.stats.trinkets ||= []);
-  if (list.length >= 12) { const c = 5 * (t.r + 1); give('coin', c, x, y - 20); toast(`Pouch full. ${t.n} sold for ${tradeMoney(c)}.`); if(!deferSave)save(); return 'Pouch full · +'+tradeMoney(c); }
+  if (list.length >= 12) {
+    const c=5*(t.r+1),msg=`Pouch full. ${t.n} sold for ${tradeMoney(c)}.`;
+    give('coin',c,x,y-20);
+    if(carded)logMessage('',msg,'sys');
+    else toast(msg);
+    if(!deferSave)save();
+    return (carded?t.n+' sold':'Pouch full')+' · +'+tradeMoney(c);
+  }
   list.push(t); if (P.stats.wornI == null) P.stats.wornI = -1;
-  float(x, y - 26, t.n, RARITY[t.r][1], true); sfx('quest'); burst(x, y - 10, RARITY[t.r][1], 14, 50, 0.8, -20); rings.push({ x, y, life: 0.5, max: 0.5, r: 22, col: RARITY[t.r][1] });
-  toast(`Loot: ${t.n} (${RARITY[t.r][0]}) · ${TRINKETS[t.s][3](t.v)}. Wear it from ${inTale()?'Pause → Pack':'Phone → Backpack'}.`, 4200); chat('', `${P.name} found ${t.n}.`, 'sys');
+  if(!carded)float(x, y - 26, t.n, RARITY[t.r][1], true);
+  sfx('quest'); burst(x, y - 10, RARITY[t.r][1], 14, 50, 0.8, -20); rings.push({ x, y, life: 0.5, max: 0.5, r: 22, col: RARITY[t.r][1] });
+  const pack = inTale()?'Pause → Pack':'Phone → Backpack';
+  if (carded) logMessage('',`${P.name} found ${t.n} (${RARITY[t.r][0]}).`,'sys');
+  else { toast(`Loot: ${t.n} (${RARITY[t.r][0]}) · ${TRINKETS[t.s][3](t.v)}. Wear it from ${pack}.`, 4200); chat('', `${P.name} found ${t.n}.`, 'sys'); }
   if(!deferSave)save();
-  return t.n;
+  return carded ? `${t.n} · ${TRINKETS[t.s][3](t.v)} · ${pack}` : t.n;
 }
 function wearTrinket(i, deferSave=false) { // one at a time; max HP moves with it
   const old = worn(); if (old && old.s === 'hp') { P.maxHp -= old.v; P.hp = Math.min(P.hp, P.maxHp); }
@@ -11234,7 +11299,7 @@ function draw() {
       label(x, y - 8 * sc, String(i + 1), nx ? '#48f5d6' : '#cfe0f2', nx ? 13 : 10); ux.globalAlpha = 1; }
     label(ui.width / 2, ui.height * 0.2, `🏁 ELK RUN · GATE ${run.i + 1}/${run.gates.length} · ${(time - run.t0).toFixed(1)}s${P.stats.runBest ? ' · BEST ' + P.stats.runBest + 's' : ''}`, '#48f5d6', 14);
   }
-  const tagsOn=started&&!paused&&!photoOn&&!cine&&!P.dead&&!boss&&!bannerOn;
+  const tagsOn=started&&!paused&&!photoOn&&!cine&&!P.dead&&!boss&&!bannerCovers();
   if(tagsOn&&r3.nearPeople?.length&&!busyUi())drawPeople();
   if(tagsOn&&r3.petTags){
     for(const kind of petKinds){
@@ -11266,7 +11331,7 @@ function draw() {
   if (pet && (P.stats.petNames || {})[pet.kind]) { const [x, y] = toS(pet.x, pet.y, 16); label(x, y, petName(pet.kind), '#cfe0f2', 9); }
   if(started)drawLoot(ux,toS,inView);
   const seen3 = e => { const c = r3 && r3.chars && r3.chars.get(e); return !r3?.chars || !!c?.ch.root.visible; }; /* no name floating over someone whose body is not on screen yet */
-  if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerOn && (!P.car || P.car.hornTime>0) && !(P.sayT > 0)
+  if (started && !photoOn && !cine && !P.dead && !boss && !duel && !busyUi() && !bannerCovers() && (!P.car || P.car.hornTime>0) && !(P.sayT > 0)
       && (!inTale()||(SET.chatter&&!subtitles.childElementCount&&!talkNpc)))
     drawThoughts({ P, T, ux, DPR, occupiedTags, tagBlocked, npcs, walkers: r3?.walkers?.(), seen3, inView, toS, hudZone, time, clock, wanted: WANTED.stars });
   if (started) for (const b of bots) if ((b.sayT>0||duel?.bot===b) && inView(b.x, b.y) && seen3(b)) { const [x, y] = toS(b.x, b.y, 22); if (duel && duel.bot === b) { const w = 30 * DPR, h = 3 * DPR, by = y + 4 * DPR; ux.fillStyle = '#0a1220'; ux.fillRect(x - w / 2 - DPR, by - DPR, w + 2 * DPR, h + 2 * DPR); ux.fillStyle = '#48f5d6'; ux.fillRect(x - w / 2, by, w * Math.max(0, duel.hp / duel.max), h); } if (b.sayT > 0) bubble(x, y - 13 * DPR, b.say); }
@@ -11336,6 +11401,13 @@ function draw() {
   if (ua.bell && ua.k === 'Ring' && !vigilEntry()) { const [x, y] = toS(ua.bell.x, ua.bell.y, 26); label(x, y, 'Ring the bell (Use)', '#7be08f', 10); }
   // Pack in projected space. Moving world Y alone can stack every number
   // on one pixel when the camera is behind the opponent.
+  if(texts.length){
+    // Reuse the active combat observer. Only sample controls independently
+    // at the beginning of an unobserved burst or after a layout change.
+    if(!cueBoxes.length&&toolsStale)measureTools();
+    const boxes=cueBoxes.length?cueBoxes:toolBoxes;
+    for(let i=0;i<boxes.length;i++)occupiedTags.push(boxes[i]);
+  }
   for(let i=texts.length-1,drawn=0;i>=0;i--){
     const t=texts[i],cue=t.bout;
     // Bout feedback is never dropped for being late in a crowded queue.
@@ -11352,17 +11424,20 @@ function draw() {
       drawn++;
       continue;
     }
-    let line=y;
-    for(let row=0;row<6;row++){
-      if(line<h)break;
-      if(!hudZone(x,line)&&!overlapsTag(x-half,x+half,line-h,line)){
+    // Near the top buttons, make room below them rather than off the screen.
+    const down=y<220*DPR,step=(down?1:-1)*(h+3*DPR);
+    // If that column is full (e.g. a mirrored HUD), try the middle.
+    let line=y,cx=Math.max(half,Math.min(ui.width-half,x));
+    for(let row=0;row<18;row++){
+      if(row===9){line=Math.max(h,Math.min(y,ui.height-3*DPR));cx=ui.width*.5}
+      if(line>=h&&line<=ui.height-3*DPR&&!hudZone(cx,line)&&!overlapsTag(cx-half,cx+half,line-h,line+2*DPR)){
         ux.globalAlpha=Math.min(1,t.life*2);
-        label(x,line,t.text,t.col,size);
-        occupiedTags.push(x-half,x+half,line-h,line+2*DPR);
+        label(cx,line,t.text,t.col,size);
+        occupiedTags.push(cx-half,cx+half,line-h,line+2*DPR);
         drawn++;
         break;
       }
-      line-=h+3*DPR;
+      line+=row<9?step:-step;
     }
   }
   ux.globalAlpha=1;
@@ -11395,7 +11470,7 @@ function draw() {
 }
 // the corners the HUD owns on a phone: the status block top left, the minimap and party column down the right. World
 // labels and speech bubbles that would land there are skipped, so names never sit on top of the portraits.
-const hudZone = (x, y) => { if (!started || photoOn) return false; const cw = ui.width / DPR, lx = x / DPR, ly = y / DPR; const ch = ui.height / DPR; return cw < 700 && ((lx > cw - 96 && ly < 362) || (lx < 216 && ly < 170) || (bannerOn && ly > ch * 0.25 && ly < ch * 0.385)); };
+const hudZone = (x, y) => { if (!started || photoOn) return false; const cw = ui.width / DPR, lx = x / DPR, ly = y / DPR; const ch = ui.height / DPR; return cw < 700 && ((lx > cw - 96 && ly < 362) || (lx < 216 && ly < 170) || (bannerCovers() && ly > ch * 0.25 && ly < ch * 0.385)); };
 function bubble(x, y, txt) {
   if (hudZone(x, y)) return;
   const storyVoice=inTale();
@@ -12697,6 +12772,11 @@ const RELIC=initRelics({P,sfx,save,toast,float,heroArt:id=>heroArtOf(id),
   deferNotice(show){
     if(!watchEndings.has(CUTS?.id))return false;
     gateNotice=show;
+    return true;
+  },
+  queueCard(card){
+    if(!fieldHud())return false;
+    queueBanner(['','','','spoils',3200,card]);
     return true;
   }
 });

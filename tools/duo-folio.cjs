@@ -120,7 +120,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.cv?.bram?.f?.bram1);
     await start();assert.deepEqual(await state(),[14,1,1]);
     await visit('bram');await p.tap('[data-talk=convo]');await pick(/Hana/);await pick(/wonderful/);
-    assert.equal(await p.evaluate(()=>__game.P.inv.stone),28);
+    const reward=()=>p.evaluate(()=>[__game.P.inv.stone,__game.P.stats.cv.bram.f.bram2]);
+    // Bram hands the stone over once he has finished speaking.
+    assert.equal((await reward())[0],13);
+    await p.waitForSelector('#cvSheet.open .cvOpts.in');
+    assert.deepEqual(await reward(),[28,1]);
+    await p.tap('[data-cv=x]');
+    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.cv?.bram?.f?.bram2);
+    await start();assert.deepEqual(await reward(),[28,1]);
     assert.deepEqual(errors,[]);
     console.log('Duo book, trade, conversation, old contact and earned rewards passed');
   }finally{await b.close()}
