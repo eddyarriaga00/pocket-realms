@@ -52,10 +52,18 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    }
  };
  try{
-   await p.goto(base+'/play.html?canon',{waitUntil:'domcontentloaded'});
-   await p.tap('#start.ready #tapGo');await p.tap('#enter');
-   await p.waitForSelector('#chronicle.in',{timeout:70000});await require('./read-intro.cjs')(p);
-   await p.waitForSelector('#chronicle',{state:'detached'});
+   // Start at the storm door with no earlier walking scene still playing.
+   await p.addInitScript(()=>{
+     const key='pocketrealms.save.v2';if(localStorage.getItem(key))return;
+     const lostForest={campaign:true,edition:1,step:1,age:12,mode:'standard',
+          dawn:{intro:1,road:1},child:{done:true,said:{firstBridge:'home'}},
+          seen:{measure:true,waking:true,reach:true}};
+     localStorage.setItem(key,JSON.stringify({v:3,wv:3,name:'Aster',x:440.5*16,y:201.9*16,
+          hp:100,maxHp:100,food:90,warm:100,inv:{wood:7,berry:3},lvl:4,floor:1,t:.31,day:1,stats:{lostForest}}));
+   });
+   await p.goto(base+'/play.html');
+   await p.tap('#start.ready #tapGo');
+   await p.waitForSelector('#boot',{state:'hidden'});
    await p.evaluate(({door,bridge})=>{
      const f=__game.P.stats.lostForest;
      Object.assign(f,{step:1,seen:{measure:true,waking:true,reach:true}});
@@ -113,7 +121,10 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    if(process.env.DOOR)assert.match(await p.innerText('#hearthVoice'),process.env.DOOR==='river'?
      /Two tugs.*fooled it with a bell/:/Follow the light.*father’s voice/);
    if(process.env.FOCUS)await p.tap('#bFocus');
-   await tap('Climb out');await check('knock');await p.tap('#sceneCue');
+   await tap('Climb out');
+   await p.waitForSelector('#sceneCue');
+   assert.equal(await p.locator('#hearthVoice').count(),0,'the previous warning must not hide the knock');
+   await check('knock');await p.tap('#sceneCue');
    await p.waitForFunction(()=>__game.room.house.farewellTime<.34);
    await p.tap('#sceneCue');
    assert.ok(await p.evaluate(()=>{

@@ -1,4 +1,4 @@
-{"version":1,"id":"2fd71256b8c6","bytes":176980666,"files":[
+{"version":1,"id":"e2732dc3b616","bytes":176981546,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -10,7 +10,7 @@
 ["css/hud.css","22934cae7884dc1a",233006],
 ["css/kitbag.css","af04d3d8eb423aa1",1461],
 ["css/motion.css","0eba0fdc60cd9fb3",4533],
-["css/options.css","35c0b25977562dc7",13179],
+["css/options.css","c109686c81b4a5c1",13232],
 ["css/packing.css","3991ab05cd06815b",7272],
 ["css/pocket.css","2db3aeae0d928b94",6985],
 ["css/prologue.css","2f2338916afcb08b",30234],
@@ -216,7 +216,7 @@
 ["js/eclipse/first-class.js","fc8dfe12c50a6dc6",15370],
 ["js/eclipse/ford.js","20c883370f017288",4852],
 ["js/eclipse/forest-secrets.js","3bd550e20de03204",4505],
-["js/eclipse/forest.js","b56bc17f6edcfdf9",77967],
+["js/eclipse/forest.js","7c005b016108867d",78575],
 ["js/eclipse/fourth.js","b8d2bc9c30866e21",1265],
 ["js/eclipse/gallery.js","d767bd2c91da494d",4888],
 ["js/eclipse/game.js","0059c9ce37c3dd3c",15251],
@@ -268,7 +268,7 @@
 ["js/eclipse/score.js","be108510b4c4622a",3649],
 ["js/eclipse/script.js","30f4d31f37096d6c",32452],
 ["js/eclipse/seasons.js","63d561fc8b29448c",12635],
-["js/eclipse/settlement.js","08266b15bb2b10de",25905],
+["js/eclipse/settlement.js","2e981662dab6d2e1",25714],
 ["js/eclipse/seventh-mark.js","8bfc83f6123f9590",3162],
 ["js/eclipse/signals.js","293853f5b3bfba23",1831],
 ["js/eclipse/sill-shot.js","e20c2c4d8da254c5",704],
@@ -316,7 +316,7 @@
 ["js/forecast.js","719c9f493eeacf31",2742],
 ["js/furniture.js","87a140c842e2e72e",4842],
 ["js/game-viewport.js","ef51aae7dcd9801f",5028],
-["js/game.js","c3b4667cab6f5c86",1416096],
+["js/game.js","a69dc388c607d36b",1416252],
 ["js/gliders.js","d7cd8c5684c82183",3070],
 ["js/golf.js","5c11a06380edbdb2",5687],
 ["js/ground-items.js","f6b396f71de6a013",4046],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","e5d775b6c1e8eada",4378],
+["js/launch.js","e3b3698a5d3a2bdb",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","28125e6ce08ec3d2",812],
@@ -3131,5 +3131,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","04a4d3fcedeb5f2d",302612]
+["updates.json","92bbd6be24e53557",302866]
 ]}

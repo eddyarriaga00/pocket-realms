@@ -347,7 +347,7 @@ for(let id=1;id<=6;id++){
   const hud={appendChild(n){n.parentNode=this;n.isConnected=true}};
   const driver=rig(),room={};
   const draw=new Function('CH','ROOM','hudRoot','hearthVoice','hearthName','hearthLine','hudText',
-    hearth+';return Object.assign(renderHearthVoice,{hold:holdHearthReading})')({voice:driver.voice},room,hud,row,{},{},(e,t)=>e.textContent=t);
+    'let sillWalk=null;'+hearth+';return Object.assign(renderHearthVoice,{hold:holdHearthReading,walk:w=>sillWalk=w})')({voice:driver.voice},room,hud,row,{},{},(e,t)=>e.textContent=t);
   draw(cues.lily);await tick();pass(.1);
   const greeting={...cues.lily,time:5.99,until:6,next:18};
   draw.hold(greeting,.05);assert.equal(greeting.until,6.05);assert.equal(greeting.next,18.05);
@@ -361,6 +361,11 @@ for(let id=1;id<=6;id++){
   draw(cues.lily);pass(.1);assert.equal(driver.sources.length,3);
   draw({speaker:'Lily',text:'Only written.'});pass(.1);
   assert(driver.sources[2].stopped);assert.equal(driver.sources.length,3);
+  draw.walk({});
+  draw(cues.lily);pass(.1);
+  assert(!row.isConnected,'a quest redraw cannot reattach the old warning on the way to the sill');
+  assert.equal(driver.sources.length,3,'the old voice cannot restart over the knock');
+  draw.walk(null);
   for(const heading of ['The eastern shore','Two sets of boots','The way back']){
     const entry=CHILD.flatMap(b=>[...(b.lines||[]),...(b.look||[])]).find(r=>r.includes(heading));
     const text=entry[entry.indexOf(heading)+1];

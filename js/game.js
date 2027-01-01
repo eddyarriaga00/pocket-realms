@@ -11983,7 +11983,9 @@ function holdHearthReading(house,dt){
 }
 function renderHearthVoice(house){
   const voice=house?.text?house:ROOM.roomSpeech;
-  if(!voice?.text||voice.lastSeal||voice.climb){
+  // The objective redraws during the walk to the sill. Reattaching the
+  // old latch warning would hide the knock prompt until the next redraw.
+  if(sillWalk||!voice?.text||voice.lastSeal||voice.climb){
     hearthClip?.stop();hearthClip=null;
     if(hearthVoice.parentNode)hearthVoice.remove();
     return;

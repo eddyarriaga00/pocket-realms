@@ -485,6 +485,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   // Record what is on screen. Pages that swap their words call this again,
   // naming the speaker when it is not the one in the heading.
   const unheld=()=>false;
+  const pitcherQuestion='“When Dad can walk again, do you have to go back to the forest?”';
   function speak(speaker,caption=null,text=el('p').textContent){
     // Put the scene title back before reading it as the default speaker.
     d.voiceLine?.stop();
@@ -493,8 +494,18 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     // Keep the scene heading while the actor follows the recorded reader.
     const reader=pageReader(speaker,text);
     const clip=d.voiceLine=(part.voice||sceneVoice())?.play(reader,text,caption,el('h2'));
-    // The private record speaks only the hero's thought, not its figures.
-    clip?.cover?.(text===awakeningThought?el('p').querySelector('i'):caption??el('p'));
+    // The pitcher take ends at Leo's question. In Voices only, the
+    // answer and action must remain readable even while he speaks.
+    if(clip && reader==='Leo' && text===trail[12].lines[1][2]&&text.startsWith(pitcherQuestion)){
+      const question=document.createElement('span');
+      question.className='callWords';
+      question.textContent=pitcherQuestion;
+      el('p').replaceChildren(question,text.slice(pitcherQuestion.length));
+      clip.cover?.(question,pitcherQuestion);
+    }else{
+      // The private record speaks only the hero's thought, not its figures.
+      clip?.cover?.(text===awakeningThought?el('p').querySelector('i'):caption??el('p'));
+    }
     gate.hold=clip?clip.held:unheld;
   }
   function button(label,fn){

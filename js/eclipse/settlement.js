@@ -360,7 +360,6 @@ export function roadLine(f){
       break;
     case 12:
       if(f.line===0)return ['river','Leo','“It sticks there. Put your hand next to mine. Now push!”'];
-      if(f.line===1)return ['siblings','Leo','“When Dad can walk again, will you have to go back to the forest?” You tell Leo you don’t know. He takes the heavy side of the pitcher.'];
       break;
     case 13:
       if(f.line===0)return ['tea','The boy','“Just a little, please.”'];

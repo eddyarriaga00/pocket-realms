@@ -15,15 +15,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
    p.on('request',r=>{if(r.url().includes('/sounds/voice/'))voice.push(r.url().split('/').pop())});
    await p.route('https://**',r=>r.abort());
    p.setDefaultTimeout(40000);
-   await p.addInitScript(({at,beat,wide,mark})=>{
+   await p.addInitScript(({at,beat,wide,mark,hero})=>{
     const child={v:6,beat,intro:1,i:0,said:{cricket:'Pip'}};
     if(mark){
       child.said.mark=mark;
       child.dialogue={beat,part:'question',line:1};
     }
     const lostForest={campaign:true,edition:1,mode:'standard',step:0,age:7,child};
-    localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,name:'Robin',look:{avatar:wide?6:1},x:at[0]*16,y:at[1]*16,hp:100,maxHp:100,food:96,warm:96,inv:{wood:7},lvl:4,floor:1,t:.63,day:1,stats:{lostForest}}));
-   },{at,beat,wide,mark:meal?test:null});
+    localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,name:'Robin',look:{avatar:hero},x:at[0]*16,y:at[1]*16,hp:100,maxHp:100,food:96,warm:96,inv:{wood:7},lvl:4,floor:1,t:.63,day:1,stats:{lostForest}}));
+   },{at,beat,wide,mark:meal?test:null,hero:process.env.HERO?Number(process.env.HERO):wide?6:1});
    await p.goto((process.env.BASE||'http://127.0.0.1:8197')+'/play.html');
    await p.tap('#start.ready #tapGo');
    await p.waitForFunction(()=>window.__game?.P.stats.lostForest?.child);
@@ -66,7 +66,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
      await p.evaluate(([x,y])=>{__game.P.x=x*16;__game.P.y=y*16},to);
      const next=test==='rail'?'#handWork':'#forestScene[open]';
      const act=()=>tap(new RegExp('^'+verb));
-     await act();
+     // Normal locator taps wait for aria-disabled to clear. Press the
+     // on-screen coordinates to exercise an actual premature touch.
+     const earlyTap=async()=>{
+       const button=p.locator('button:visible').filter({hasText:new RegExp('^'+verb)}).first();
+       await button.waitFor();
+       const b=await button.boundingBox();
+       assert(b&&b.width&&b.height);
+       assert.equal(await button.getAttribute('aria-disabled'),'true',verb+' waiting for the line');
+       await p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+     };
+     await earlyTap();
      assert(await p.evaluate(()=>sample.live),'must press before the walking line ends');
      await p.waitForFunction(()=>!sample.live);
      await p.waitForTimeout(450);
@@ -82,7 +92,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
          return true;
        },CHILD[beat].say.at(-1)[1]);
        assert(voice.includes('road-trail-49.mp3'));
-       await act();
+       await earlyTap();
        assert(await p.evaluate(()=>supper.live));
        await p.waitForFunction(()=>!supper.live);
        assert(await p.evaluate(()=>supper.time>=supper.duration-.05));

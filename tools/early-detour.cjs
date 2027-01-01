@@ -64,7 +64,22 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         await p.tap('#bUse:has-text("Resume story")');
         for(const size of [null,portrait]){
           if(size)await start(size);
-          await p.waitForFunction(s=>document.querySelector('#forestScene[open] p')?.innerText.includes(s),expected);
+          if(ferry||hare){
+            await p.waitForFunction(s=>document.querySelector('#forestScene[open] p')?.innerText.includes(s),expected);
+          }else{
+            // Voice captions reveal one phrase at a time. The full line stays
+            // in the text node, including the previous and following phrases.
+            await p.waitForFunction(s=>{
+              const dialog=document.querySelector('#forestScene[open]'),clip=dialog?.voiceLine;
+              if(!clip?.live||clip.time<=0||dialog.querySelector('p')?.textContent!==s)return false;
+              window.audibleReply=clip;
+              return true;
+            },expected);
+            await p.waitForFunction(()=>!audibleReply.live);
+            const [t,d]=await p.evaluate(()=>[audibleReply.time,audibleReply.duration]);
+            assert.ok(d>0&&t>=d-.05,id+' reply interrupted');
+            console.log(id,'voice completed',t,d);
+          }
           const f=await read();
           assert.ok(!f.away&&!f.storyPlace);
           if(ferry){
