@@ -6,7 +6,7 @@ import {confidences} from './confidences.js';
 import {realm,response} from './road-watch.js';
 import {voices} from './voices.js';
 import {focusStory,arrowChoice} from '../neutral-choice.js';
-import {readingGate} from './reading.js';
+import {readingGate,pressGuard} from './reading.js';
 
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
 const lead=['This part.','You do now.','Here’s the bit I left out.','Because I want you to know the whole of it.','It does. Listen.'];
@@ -284,6 +284,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
     leave.disabled=wait;
     for(const b of d.querySelectorAll('section button'))b.disabled=wait;
   }
+  pressGuard(d,ready);
   leave.onclick=()=>{if(ready())d.close()};
   d.oncancel=e=>{e.preventDefault();if(ready())d.close()};
   // The hero says a spoken answer before it takes effect. Leaving drops it.

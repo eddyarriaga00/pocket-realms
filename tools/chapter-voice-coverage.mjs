@@ -121,30 +121,18 @@ for(const id of Object.keys(WORK)){
   talking=false;frames(1);assert.equal(ended,1,id);
 }
 
-// A Chapter Two tap waits for the walking line, and is dropped if anything changes.
-const walks=CHILD.map((b,i)=>[b,i]).filter(([b,i])=>i>ch2&&i<ch3&&b.kind==='walk');
-assert.equal(walks.length,2);
-const tap=new Function('CH','P','c','b','handsDone','CH3_AT','childReady','used',
-  between("if(c.beat<CH3_AT&&b.kind==='walk'","if((b.hunter||b.key==='lamp'")+'used()');
-const tick=new Function('CH','P','T','childReady','childUse',
-  between('if(CH.pendingUse){','if(CH.heel){'));
-for(const [b,beat] of walks){
-  const scene=()=>{
-    const r={used:0,talking:true,ready:true,P:{x:100,y:100,stats:{lostForest:{child:{beat}}}}};
-    r.CH={atGoal:1,voice:{busy:()=>r.talking}};
-    r.tap=()=>tap(r.CH,r.P,r.P.stats.lostForest.child,b,undefined,ch3,()=>r.ready,()=>r.used++);
-    r.tick=()=>tick(r.CH,r.P,16,()=>r.ready,()=>r.used++);
-    r.tap();assert.equal(r.used,0);assert(r.CH.pendingUse);
-    return r;
-  };
-  let r=scene();r.tap();r.tick();assert.equal(r.used,0);
-  r.talking=false;r.tick();r.tick();assert.equal(r.used,1);
-  for(const change of [r=>r.P.x+=16,r=>r.ready=false,r=>r.P.stats.lostForest.child.beat++,r=>r.CH.atGoal=0]){
-    r=scene();change(r);r.talking=false;r.tick();assert.equal(r.used,0);assert.equal(r.CH.pendingUse,null);
-  }
+// A walking tap over a walking line is dropped, not saved for later.
+const walks=CHILD.map((b,i)=>[b,i]).filter(([b,i])=>i>ch2&&b.kind==='walk'&&!b.hunter&&!b.repel);
+assert(walks.some(([,i])=>i<ch3)&&walks.some(([b,i])=>i>ch3&&b.look));
+const tap=new Function('CH','b','handsDone','childReady','used',
+  between("if(b.kind==='walk'&&!b.hunter","if(CH.routed!=null)")+'used()');
+for(const [b] of walks){
+  let used=0,talking=true;
+  const CH={voice:{busy:()=>talking}},use=()=>tap(CH,b,undefined,()=>true,()=>used++);
+  use();use();use();talking=false;
+  assert.equal(used,0);use();assert.equal(used,1);
 }
-// The tap is never saved, and entering a beat (a reload or retry) forgets it.
-assert.match(between('function childEnter(','function chapterCard('),/CH\.pendingUse=null/);
+assert.doesNotMatch(game,/pendingUse/);
 
 // Capture during playback: the call being said finishes, the waiting one never starts.
 fakeFrames();

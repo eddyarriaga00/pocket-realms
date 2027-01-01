@@ -64,8 +64,15 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
     }else{
      const {to,verb}=CHILD[beat];
      await p.evaluate(([x,y])=>{__game.P.x=x*16;__game.P.y=y*16},to);
-     await tap(new RegExp('^'+verb));
-     await p.waitForSelector(test==='rail'?'#handWork':'#forestScene[open]');
+     const next=test==='rail'?'#handWork':'#forestScene[open]';
+     const act=()=>tap(new RegExp('^'+verb));
+     await act();
+     assert(await p.evaluate(()=>sample.live),'must press before the walking line ends');
+     await p.waitForFunction(()=>!sample.live);
+     await p.waitForTimeout(450);
+     assert.equal(await p.locator(next).count(),0,'the early tap should be forgotten');
+     await act();
+     await p.waitForSelector(next);
     }
    }
    await p.waitForFunction(()=>!sample.live);

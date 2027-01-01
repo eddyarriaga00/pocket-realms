@@ -6,6 +6,7 @@ import {houses,kilnBooks,writs} from './eclipse/kiln-rooms.js';
 // a quiet hour of study), the Hospital (patched up, and tonics at cost) and the Police (a bounty board of named
 // troublemakers, each one marked on your GPS). One panel, opened at the door.
 import { COURSES, lessonsLeft, courseMarks, courseDone, grade, standing, attend } from './eclipse/college.js';
+import { pressGuard } from './eclipse/reading.js';
 import { sceneVoice } from './eclipse/voice.js';
 export function initCivic(api) {
   const { P, $, esc, sfx, toast, banner, give, gainXP, addGp, save, cash, T, skill, setMark, spot, spawnBoss, alive, clockDay, heal, feat } = api;
@@ -77,6 +78,9 @@ export function initCivic(api) {
     return `<div class="cv-card${col?' lecture-book':''}" style="--c:${L.col};--c2:${L.col2}"><div class="cv-head"><i>${L.ic}</i><div><b>${L.name}</b><small>${L.sub}</small></div><button data-cvx aria-label="Close">✕</button></div><div class="cv-body">${body}</div></div>`;
   }
   let lectureClip;
+  // Remember the press even if WebKit delivers its click after the voice ends.
+  // Closing the lecture explicitly still leaves the saved page available.
+  pressGuard($('#civic'),()=>!lectureClip,e=>e.target===$('#civic')||e.target.closest('[data-cvx]'));
   function render() {
     lectureClip?.stop();
     lectureClip=null;

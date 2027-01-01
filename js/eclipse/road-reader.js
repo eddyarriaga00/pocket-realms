@@ -1,7 +1,7 @@
 import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {stories,location,sites,storyById} from './road-stories.js';
 import {pageReader,sceneVoice,narrated} from './voice.js';
-import {readingGate} from './reading.js';
+import {readingGate,pressGuard} from './reading.js';
 import {replyLine,sayReply} from './hero-reply.js';
 
 const firstClue='Follow red knots west from the Old Logging Road. Inspect the rope bed under the rock.';
@@ -80,6 +80,7 @@ export function readStory(offer,s,commit,pin,finish){
     if(ready)focusStory(d,row.children);
   }):null;
   const ready=()=>!gate||gate.check();
+  pressGuard(d,ready);
   function speak(who){
     if(!gate)return;
     const reader=pageReader(who,line.textContent);

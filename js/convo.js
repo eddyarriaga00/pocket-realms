@@ -1,3 +1,4 @@
+import {pressGuard} from './eclipse/reading.js';
 import {lineSeconds} from './line-time.js';
 import {replyLine,sayReply} from './eclipse/hero-reply.js';
 // Conversations: real back-and-forth with anyone in Aozora. The camp folk have hand-written dialogue trees with their own
@@ -56,13 +57,12 @@ export function initConvo(api) {
   };
   /* ---------- the sheet ---------- */
   function sheet() { if (el) return el; el = document.createElement('div'); el.id = 'cvSheet'; document.body.appendChild(el);
-    let early = false;
-    el.addEventListener('pointerdown', () => { early = !!typing; });
+    pressGuard(el, () => !typing && !reply, e => !!reply && (e.target === el || e.target.closest('[data-cv="x"]')));
     el.addEventListener('keydown', e => {
       if ((typing || e.repeat) && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault();
     });
     el.addEventListener('click', e => {
-      if (typing || (early && e.detail)) return;
+      if (typing) return;
       const b = e.target.closest('[data-cv]');
       if (e.target === el || b?.dataset.cv === 'x') close();
       else if (b) choose(+b.dataset.cv);

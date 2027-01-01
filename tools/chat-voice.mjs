@@ -376,10 +376,9 @@ for(const [keptJar,answer,file] of [[true,BOOTS,'road-boots.mp3'],[false,JAR,'ro
 const hush=new Function('CH','childActive','childBeat','document',cut('function hushChildTrail(){','function keepToForest')+'hushChildTrail()');
 for(const [beat,stops] of [[post,true],[CHILD.find(b=>b.bugs),true],[{},false]]){
   const a=real();a.chat('Elias',CALL);await a.run();
-  const state={homeNotes:[0],pendingUse:{beat:2}};
+  const state={homeNotes:[0]};
   hush(state,()=>true,()=>beat,{querySelectorAll:s=>a.subs.children.filter(row=>
     s.split(',').some(selector=>row.classList.contains(selector.split('.')[1])))});
-  assert.equal(state.pendingUse,null);
   await a.run();
   assert.equal(state.homeNotes,null);
   assert.equal(!!a.sources[0].stopped,stops);assert.equal(a.voice.scope().speaking(),!stops);

@@ -1069,7 +1069,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   // that same tap's click to the newly opened dialogue, skipping its first
   // page or even selecting an answer. Accept pointer clicks begun here only.
   let pressedHere=false;
-  d.addEventListener('pointerdown',()=>{pressedHere=gate.check()},true);
+  d.addEventListener('pointerdown',e=>{pressedHere=e?.isPrimary!==false&&!answering&&gate.check()},true);
   d.addEventListener('pointercancel',()=>{pressedHere=false},true);
   d.addEventListener('click',e=>{
     if(!e.isTrusted||!e.detail)return; // keyboard, assistive and scripted activation

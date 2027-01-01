@@ -460,6 +460,9 @@ function sheet(title,who){
   // including on resume, and release every control on failure or mute.
   const reading=()=>!!clip?.live;
   const say=(t,name=who)=>{
+    clip?.stop();
+    d.classList.remove('reading');
+    d.querySelector('.cg-foot').inert=false;
     heading.textContent=name;caption.textContent=t;
     clip=name?sceneVoice()?.play(name,t,caption,heading):null;
     if(!clip)return;

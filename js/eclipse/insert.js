@@ -95,7 +95,7 @@ export function insert(id,title,lines,finish,options={}){
     const b=document.createElement('button');
     b.textContent=label;
     b.disabled=!gate.check();
-    b.onpointerdown=()=>{pressed=true};
+    b.onpointerdown=e=>{pressed=e?.isPrimary!==false&&gate.check()};
     b.onpointercancel=()=>{pressed=false};
     b.onclick=e=>{
       e.stopPropagation();

@@ -1,5 +1,5 @@
 import { chronicle } from './prologue.js';
-import {readingGate} from './reading.js';
+import {readingGate,pressGuard} from './reading.js';
 import {sceneVoice} from './voice.js';
 // The childhood chronicle uses stills staged with the game's cast and scenery.
 // Storm uses live sets first, then captures of those sets. Ink works offline.
@@ -270,6 +270,8 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
     i--;
     page(true);
   }
+  // Close always works. Other taps may only finish revealing the words.
+  pressGuard(d,ready,e=>!!e.target.closest?.('.ch-skip')||shown<words.length&&!e.target.closest?.('.ch-back'));
   back.onclick=previous;
   d.querySelector('.ch-next').onclick=e=>{e.stopPropagation();next()};
   if(replay)d.querySelector('.ch-skip').onclick=e=>{e.stopPropagation();sfx('ui');close()};

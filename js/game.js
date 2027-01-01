@@ -1,6 +1,6 @@
 import {threshold as fourthDoor} from './eclipse/fourth.js';
 import {lineSeconds} from './line-time.js';
-import {readingGate} from './eclipse/reading.js';
+import {readingGate,pressGuard} from './eclipse/reading.js';
 import {caveEntrances} from './eclipse/cave-map.js';
 import { restScene, sleepingPlace, restLength, ease as restEase } from './eclipse/rest.js';
 import {miniTerrain} from './eclipse/mini-terrain.js';
@@ -5018,7 +5018,7 @@ function doorStride(dt,ix,iy){
     // and checkpoint path even when the player never taps Go in.
     if(way===1&&childActive()&&supperDoor()&&Math.abs(P.x/T-440.5)<.62&&
        P.y/T<=203.27&&P.y/T>=201.74&&lodgingFree()&&!buildOn&&!P.sit&&childReady()){
-      if(!CH.pendingUse)childUse();
+      childUse();
       return true;
     }
     const o=walkSite(1.5);
@@ -5305,6 +5305,8 @@ function use(a0) {
     return;
   }
   if(ROOM.chapter&&(a.resident||a.job)){
+    // Let a resident finish before another tap changes the line. Alarms never wait.
+    if(hearthClip?.live&&!ROOM.house?.alarm)return;
     ROOM.speak(a);useMoreT=0;renderUsePrompt();renderQuest();return;
   }
   if(a.act?.find){
@@ -8229,13 +8231,11 @@ $('#cinePrev').addEventListener('click', () => {
 });
 // A press that began on an unfinished caption cannot advance on release.
 for (const host of [$('#cine'),$('#talk')]) {
-  let early = false;
-  host.addEventListener('pointerdown',()=>{ early = speakingNow(); },true);
+  pressGuard(host,()=>!speakingNow());
   host.addEventListener('click',e=>{
-    if ((early && e.detail>0) || speakingNow()) {
+    if (speakingNow()) {
       e.preventDefault(); e.stopImmediatePropagation();
     }
-    early = false;
   },true);
   host.addEventListener('keydown',e=>{
     if ((e.repeat || speakingNow()) && (e.code==='Space'||e.code==='Enter')) {
@@ -15211,7 +15211,6 @@ function chapterShelter(){
 }
 // Leaving the meadow or the walk home also ends the line being said there.
 function hushChildTrail(){
-  CH.pendingUse=null;
   CH.homeNotes=null;
   const b=childActive()&&childBeat();
   if(b&&(b.bugs||b.mid==='mark'))document.querySelectorAll('#subs .speaking,#subs .waiting').forEach(row=>row.remove());
@@ -16005,7 +16004,7 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
   if(!resumeSteps)delete c.o;
   CH.listen=0;CH.notes=0;CH.hush=0;
   if(!b.eastBank||resuming)CH.hareReply=null;
-  CH.pendingUse=null;CH.homeNotes=null;CH.waveHome=0;CH.roadPause=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
+  CH.homeNotes=null;CH.waveHome=0;CH.roadPause=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
   if(resuming&&b.mid==='mark'&&(part||practice||c.cut7)){
     forestPlace((b.to[0]-.5)*T,b.to[1]*T);
@@ -16356,12 +16355,8 @@ function readHomeNote(b,c,index){
 function childUse(handsDone){
   if(CH.cottageWalk||CH.fade||CH.rideEnding||CH.work||CH.mark||CH.flint||CH.catch||document.getElementById("forestScene"))return;
   const f=P.stats.lostForest,c=f.child,b=childBeat();if(!b||lacing())return;
-  // Keep one tap at this exact destination while a walking line finishes.
-  // Leaving, changing the target or restoring a save cancels the intent.
-  if(c.beat<CH3_AT&&b.kind==='walk'&&!handsDone&&!CH.sat&&(CH.voice?.busy?.()||CH.par?.some(q=>q.run!=null))&&childReady()){
-    CH.pendingUse={beat:c.beat,x:P.x,y:P.y,look:CH.atGoal?null:CH.look};
-    return;
-  }
+  // A tap over a walking line is dropped, never saved up to fire later.
+  if(b.kind==='walk'&&!b.hunter&&!b.repel&&!handsDone&&!CH.sat&&(CH.voice?.busy?.()||CH.par?.some(q=>q.run!=null))&&childReady())return;
   if(CH.routed!=null)return;
   if((b.hunter||b.key==='lamp'||(b.ride&&earlyTrail(f)))&&!childReady())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
@@ -17353,12 +17348,6 @@ function childTick(dt){
   if(CH.in||CH.cottageWalk||windowLanding)return; // Exterior routines wait until we leave the cottage.
   if(!childActive()||!CH.live||paused||CH.fade)return;
   const b=childBeat();if(!b)return;
-  if(CH.pendingUse){
-    const tap=CH.pendingUse;
-    if(tap.beat!==P.stats.lostForest.child.beat||Math.hypot(P.x-tap.x,P.y-tap.y)>.7*T||
-       !childReady()||tap.look!==(CH.atGoal?null:CH.look))CH.pendingUse=null;
-    else if(!CH.voice?.busy?.()&&!CH.par?.some(q=>q.run!=null)){CH.pendingUse=null;childUse();return}
-  }
   if(CH.heel){
     // Wait for the reading to start on a cold cache. Silent play uses game time.
     const last=CH.heel.t,now=Math.max(last,CH.heel.clip?.time??last+dt);
@@ -19494,7 +19483,7 @@ const G3 = {
     if(!childActive()||!CH.live)return null;
     const b=childBeat();if(!b)return null;
     // See them coming along the shore before the cedars obscure them.
-    if(b.cast&&CH.par?.[1]?.run!=null&&!this.gentle&&CH.arrivalShot&&!CH.pendingUse){
+    if(b.cast&&CH.par?.[1]?.run!=null&&!this.gentle&&CH.arrivalShot){
       const [m,f]=CH.par,u=clamp(f.run/2.9,0,1);
       const c=CH.arrivalShot;
       c.at.x=(m.x+f.x)/2-.09;c.at.y=(m.y+f.y)/2;
