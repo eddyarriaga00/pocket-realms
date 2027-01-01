@@ -3952,7 +3952,9 @@ export async function createR3D(G) {
       if(c.stroke!==stroke){
         c.stroke=stroke;
         c.ch.swingAtT=c.ch.t;
-        c.ch.swingT=c.ch.hookT=0;
+        // A sword chain carries on from the pose the last cut left.
+        c.ch.hookT=0;
+        if(st.weapon!=='blade'&&st.weapon!=='twin')c.ch.swingT=0;
       }
     }else if(c.stroke){
       c.ch.swingT=c.ch.hookT=0;c.stroke=null;

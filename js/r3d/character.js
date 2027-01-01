@@ -1,7 +1,7 @@
 import {forms,sequence} from '../eclipse/boxing.js';
 import {replyGap} from '../eclipse/thread.js';
 import {palmLocal} from './grip.js';
-import {reach,plant,foldLeg,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,bracePose,heedPose,landingPose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
+import {reach,plant,foldLeg,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,bracePose,heedPose,landingPose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L,restShoulder} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -1310,6 +1310,7 @@ function pose(ch,p,h){
   if(ch.gaze){ch.gaze.x+=x.eyeX;ch.gaze.y+=x.eyeY}
 }
 export function animate(ch, dt, st = {}) {
+  restShoulder(ch);
   // A staged cut can interrupt a jump, crouch, dash or conversation.
   // Discard only render-time overlays. The simulation owns combat and saves.
   if(st.cutToMark){
@@ -1918,7 +1919,8 @@ export function animate(ch, dt, st = {}) {
     const active=ring.u>0&&ring.u<1;
     if(ring.weapon==='blade'||ring.weapon==='twin'){
       if(active){
-        if(!(ch.swingT>0)||ch.swingCut!==ring.cut)startCut(ch,1,ring.cut);
+        if(!(ch.swingT>0)||ch.swingCut!==ring.cut||ch.swingOf!==ring)startCut(ch,1,ring.cut);
+        ch.swingOf=ring;
       }else ch.swingT=0;
     }else{
       ch.hookForm=ring.form;
@@ -1931,6 +1933,8 @@ export function animate(ch, dt, st = {}) {
   if (ch.swingT > 0) {
     if (sw) sw.userData.rest();
     if (melee) fist(ch, 'R', 1);
+    // The cut lifts off the carried blade, not the bare run clip under it.
+    if (melee) carryPose(ch, dt, sp, st.air ? 0 : 1);
     cutPose(ch, dt, sp, !!st.air, st.art,ring?.u,ring);
   } else {
     if (sw && ch.swingT > -1) { sw.userData.rest(); ch.swingT = -1; }

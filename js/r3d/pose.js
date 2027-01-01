@@ -8,6 +8,8 @@ import * as T from 'three';
 
 const FINGERS=['f_index','f_middle','f_ring','f_pinky'];
 const CURL=[1.2,1.5,1.05];
+// How far a blade in the fist leans toward the knuckles.
+const LEAN=.5;
 const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
 const _s=new T.Vector3(),_e=new T.Vector3(),_h=new T.Vector3(),_t=new T.Vector3();
 const _a=new T.Vector3(),_b=new T.Vector3(),_c=new T.Vector3(),_p=new T.Vector3();
@@ -249,10 +251,121 @@ export function turnHand(ch,side,world,w=1,contact=false){
   ha.updateWorldMatrix(false,false);
 }
 
+// Shortest arcs from the clip flip when an arm passes overhead. A cut instead
+// takes each joint's roll from the elbow's bend plane: upper arm X is the
+// hinge, and the forearm only flexes about it. Nothing depends on the clip.
+const HINGE=new T.Vector3(),TWIST=new T.Quaternion(),limbClip=[new T.Quaternion(),new T.Quaternion(),new T.Quaternion()];
+const _d=new T.Quaternion(),_v=new T.Vector3(),_off=new T.Vector3(),limbEase=new T.Quaternion();
+function aimSword(up,fo,hand,target,pole){
+  up.parent.updateWorldMatrix(true,false);
+  _m.copy(up.parent.matrixWorld).invert();
+  _t.copy(target).applyMatrix4(_m).sub(up.position);
+  const arm=fo.position.y*up.scale.y,fore=hand.position.y*fo.scale.y;
+  const axial=fore*up.scale.y,radial=fore*up.scale.x;
+  const d=T.MathUtils.clamp(_t.length(),Math.abs(arm-axial)+.008,arm+axial-.008);
+  const k=arm*axial,c=arm*arm+radial*radial-d*d;
+  const bend=-c/(k+Math.sqrt(Math.max(0,k*k-(axial*axial-radial*radial)*c)));
+  const along=T.MathUtils.clamp((arm+axial*bend)/d,-1,1);
+  _t.normalize();
+  _p.copy(pole).transformDirection(_m);
+  _p.addScaledVector(_t,-_p.dot(_t));
+  // Poles are kept clear of every authored hand; never build a frame from nothing.
+  if(_p.lengthSq()<1e-8){
+    if(Math.abs(_t.y)<.85)_p.set(0,-1,0).addScaledVector(_t,_t.y);
+    else _p.set(1,0,0).addScaledVector(_t,-_t.x);
+  }
+  _p.normalize();
+  HINGE.crossVectors(_p,_t);
+  _b.copy(_t).multiplyScalar(along).addScaledVector(_p,Math.sqrt(1-along*along)).normalize();
+  _c.crossVectors(HINGE,_b);
+  up.quaternion.setFromRotationMatrix(_m.makeBasis(HINGE,_b,_c));
+  up.updateWorldMatrix(false,false);
+  _m.copy(up.matrixWorld).invert();
+  _b.copy(target).applyMatrix4(_m).sub(fo.position);
+  fo.quaternion.setFromAxisAngle(X,Math.atan2(_b.z,_b.y));
+  fo.updateWorldMatrix(false,false);
+}
+// Blend from the clip along one side of the sphere for the whole cut, so a
+// half-turn never swaps direction between frames.
+function fromClip(q,clip,w,memory){
+  _d.copy(clip).invert().multiply(q);
+  if(memory.live?_d.dot(memory.q)<0:_d.w<0)_d.set(-_d.x,-_d.y,-_d.z,-_d.w);
+  memory.q.copy(_d);memory.live=true;
+  if(w>=1)return;
+  _v.set(_d.x,_d.y,_d.z);
+  const n=_v.length();
+  q.copy(clip);
+  if(n>1e-6)q.multiply(_d.setFromAxisAngle(_v.divideScalar(n),2*Math.atan2(n,memory.q.w)*w));
+}
+// Put a sword wrist on its line. `grip` is the hand's world orientation, or
+// builds it from the solved forearm. `hold` eases a hand on and off a hilt.
+function swordLimb(ch,side,target,pole,w,grip,hold=1,key=side){
+  const B=ch.bones,up=B['DEF-upper_arm'+side],fo=B['DEF-forearm'+side],ha=B['DEF-hand'+side];
+  if(!up||!fo||!ha||w<=0)return;
+  const m=(ch.cutArms||={})[key]||={twist:0,turned:false,hand:new T.Quaternion(),ease:{q:new T.Quaternion(),live:false},at:[0,1,2].map(()=>({q:new T.Quaternion(),live:false}))};
+  limbClip[0].copy(up.quaternion);limbClip[1].copy(fo.quaternion);limbClip[2].copy(ha.quaternion);
+  aimSword(up,fo,ha,target,pole);
+  const held=hold>0&&(grip||m.turned);
+  if(held){
+    let twist=m.twist;
+    if(grip){
+      const world=typeof grip==='function'?grip(fo):grip;
+      localGrip(fo,world);
+      // Share the roll with the forearm, unwrapped so it never jumps a turn.
+      // A wrist folded right back has no roll of its own, so hold the last.
+      const near=m.turned?m.twist:0;
+      let turn=2*Math.atan2(_r.y,_r.w)-near;
+      turn-=Math.round(turn/(2*Math.PI))*2*Math.PI;
+      twist=near+turn*Math.min(1,4*(_r.y*_r.y+_r.w*_r.w));
+      m.twist=twist;m.turned=true;
+      m.hand.setFromAxisAngle(Y,-twist*.6).multiply(_r);
+    }
+    fo.quaternion.multiply(TWIST.setFromAxisAngle(Y,twist*.6*hold));
+    fo.updateWorldMatrix(false,false);
+    limbEase.copy(ha.quaternion);ha.quaternion.copy(m.hand);
+    fromClip(ha.quaternion,limbEase,hold,m.ease);
+  }
+  for(let i=0;i<(held?3:2);i++){
+    const bone=i===0?up:i===1?fo:ha;
+    fromClip(bone.quaternion,limbClip[i],w,m.at[i]);
+    bone.updateWorldMatrix(false,false);
+  }
+}
+// A hand just out of reach brings its shoulder forward along the collarbone.
+// The clip owns that bone, so the next frame puts it back before posing.
+function rollShoulder(ch,up,target,w){
+  const bone=up.parent,fo=ch.bones['DEF-forearmL'],ha=ch.bones['DEF-handL'];
+  if(!ha||!fo||w<=0||bone===ch.bones['DEF-spine003']||!bone.parent)return;
+  ha.updateWorldMatrix(true,false);
+  _a.setFromMatrixPosition(up.matrixWorld);_b.setFromMatrixPosition(fo.matrixWorld);_c.setFromMatrixPosition(ha.matrixWorld);
+  const short=_a.distanceTo(target)-(_a.distanceTo(_b)+_b.distanceTo(_c))*.99;
+  if(short<=0)return;
+  const length=_a.distanceTo(_b.setFromMatrixPosition(bone.matrixWorld));
+  (ch.rolled||={bone,was:new T.Quaternion(),live:false}).was.copy(bone.quaternion);ch.rolled.live=true;
+  // Always toward the same point ahead and inward: an axis taken from the
+  // hand itself would spin when the hand passed behind the shoulder.
+  _a.sub(_b).normalize();
+  _c.set(-.4,0,1).applyQuaternion(_root).normalize();
+  _c.crossVectors(_a,_c).transformDirection(_m.copy(bone.parent.matrixWorld).invert());
+  bone.quaternion.premultiply(_q.setFromAxisAngle(_c,Math.min(.8,short/length)*w));
+  bone.updateWorldMatrix(false,true);
+}
+export function restShoulder(ch){
+  const r=ch.rolled;
+  if(r?.live){r.bone.quaternion.copy(r.was);r.live=false}
+}
+// A hand frame with the blade on `line` and its flat facing the swing plane.
+const HAND_BLADE=new T.Vector3(0,Math.sin(LEAN),Math.cos(LEAN));
+const HAND_BASIS=new T.Matrix4().makeBasis(X,HAND_BLADE,new T.Vector3().crossVectors(X,HAND_BLADE)).invert();
+const _flat=new T.Vector3(),_edge=new T.Vector3(),_basis=new T.Matrix4();
+function cutGrip(line,normal,out){
+  _flat.copy(normal).addScaledVector(line,-normal.dot(line)).normalize();
+  _edge.crossVectors(_flat,line);
+  return out.setFromRotationMatrix(_basis.makeBasis(_flat,line,_edge).multiply(HAND_BASIS));
+}
 // How a melee weapon sits in a closed right fist: the grip crosses the
 // palm, the blade leaves by the thumb and leans toward the knuckles, and
 // the edge leads the way the knuckles face.
-const LEAN=.5;
 export const HILT=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
   new T.Vector3(0,Math.cos(LEAN),-Math.sin(LEAN)),
   new T.Vector3(0,Math.sin(LEAN),Math.cos(LEAN)),
@@ -263,7 +376,7 @@ export const HILT_L=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().mak
   new T.Vector3(0,-Math.cos(LEAN),Math.sin(LEAN)),
   new T.Vector3(0,Math.sin(LEAN),Math.cos(LEAN)),
   new T.Vector3(-1,0,0)));
-const HILT_INV=HILT.clone().invert();
+const HILT_L_INV=HILT_L.clone().invert();
 
 // The combo. Each cut is a short list of keys in the actor's frame
 // (x to their left, y up, z ahead): where the wrist is from the right
@@ -272,6 +385,7 @@ const HILT_INV=HILT.clone().invert();
 // `two` brings the left hand onto the pommel.
 const CUTS=[
   { // high right to low left
+    n:[-.68,-.06,.73],
     keys:[
       {u:0,   p:[-.42,.52,-.05],b:[-.35,.78,-.52],tw:-.5,bow:-.05,l:[.5,-.2,.55],dz:0,dy:0},
       {u:.2,  p:[-.38,.5,.25],  b:[-.2,.85,-.1],  tw:-.42,bow:0,  l:[.5,-.15,.6],dz:0.02,dy:-0.01},
@@ -280,6 +394,7 @@ const CUTS=[
       {u:1,   p:[.52,-.5,.36],  b:[.8,-.52,.12],  tw:.5,bow:.2,   l:[.45,-.7,-.4],dz:0.08,dy:0.07}]
   },
   { // backhand, left to right at chest height
+    n:[0,1,0],
     keys:[
       {u:0,   p:[.56,-.2,.38],  b:[.8,-.1,-.3],   tw:.6,bow:.12,  l:[.3,-.8,-.3],dz:0.04,dy:0.05},
       {u:.2,  p:[.5,-.02,.5],   b:[.92,.08,.1],   tw:.5,bow:.1,   l:[.3,-.8,-.25],dz:0.05,dy:0.05},
@@ -288,7 +403,7 @@ const CUTS=[
       {u:1,   p:[-.8,.06,.22],  b:[-.85,.2,-.45], tw:-.55,bow:.04,l:[.65,-.3,.5],dz:0.05,dy:0.04}]
   },
   { // the finisher: both hands, overhead and down
-    two:1,
+    two:1,n:[-1,0,0],
     keys:[
       {u:0,   p:[.1,.62,.1],    b:[.1,.75,-.6],   tw:-.1,bow:-.2,dz:-0.03,dy:-0.01},
       {u:.24, p:[.12,.8,-.02],  b:[.05,.35,-.93], tw:-.12,bow:-.26,dz:-0.05,dy:-0.02},
@@ -297,6 +412,7 @@ const CUTS=[
       {u:1,   p:[.24,-.5,.62],  b:[.02,-.52,.85], tw:.1,bow:.46,dz:0.15,dy:0.15}]
   },
   { // Catch the line on the forte, extend the point, recover the guard.
+    n:[1,0,0],
     keys:[
       {u:0,   p:[-.38,.05,.46],b:[.12,.9,.36],tw:-.32,bow:.04,l:[.45,-.45,.2],dz:0,dy:0},
       {u:.19, p:[-.54,.08,.53],b:[-.65,.58,.5],tw:-.45,bow:.02,l:[.48,-.4,.22],dz:-.02,dy:.03},
@@ -309,25 +425,37 @@ const CUTS=[
    (x to the fighter's left, z ahead). */
 const cutWeight=[1,.85,1.6,1.15];
 const STEPS=[[.05,.3,-.07,-.1],[.07,.22,-.09,-.16],[.05,.44,-.1,-.18],[.06,.39,-.1,-.08]];
-const _k={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
-const _k2={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
+const _k={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),n:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
+const _k2={p:new T.Vector3(),b:new T.Vector3(),l:new T.Vector3(),n:new T.Vector3(),tw:0,bow:0,dz:0,dy:0,hasL:false};
 const ease=x=>x*x*(3-2*x);
 function sample(cut,u,out){
   const K=cut.keys;
   let i=1;
   while(i<K.length-1&&K[i].u<u)i++;
-  const a=K[i-1],b=K[i],f=ease(Math.max(0,Math.min(1,(u-a.u)/(b.u-a.u))));
+  const a=K[i-1],b=K[i],mix=Math.max(0,Math.min(1,(u-a.u)/(b.u-a.u)));
+  // Keep some speed through the downswing. Ease alone puts nearly all of
+  // the blade travel into a single frame on a 30 Hz display.
+  const f=i===2&&cut!==CUTS[3]?(mix+ease(mix))*.5:ease(mix);
   out.p.fromArray(a.p).lerp(_a.fromArray(b.p),f);
-  out.b.fromArray(a.b).normalize().lerp(_a.fromArray(b.b).normalize(),f).normalize();
+  out.b.fromArray(b.b).normalize();
+  arc(_a.fromArray(a.b).normalize(),out.b,f);
   out.tw=a.tw+(b.tw-a.tw)*f;out.bow=a.bow+(b.bow-a.bow)*f;
   out.dz=a.dz+(b.dz-a.dz)*f;out.dy=a.dy+(b.dy-a.dy)*f;
   out.hasL=!!a.l;
+  out.n.fromArray(cut.n).normalize();
   if(a.l)out.l.fromArray(a.l).lerp(_a.fromArray(b.l),f);
   return out;
 }
 
 const _root=new T.Quaternion(),_hq=new T.Quaternion(),_fq=new T.Quaternion();
-const _bw=new T.Vector3(),_pw=new T.Vector3(),_ew=new T.Vector3(),_tip=new T.Vector3();
+const _bw=new T.Vector3(),_pw=new T.Vector3(),_ew=new T.Vector3(),_nw=new T.Vector3(),_sq=new T.Quaternion();
+// Swing a direction (and its length) round the arc rather than through the shoulder.
+function arc(from,to,f){
+  const a=from.length(),b=to.length();
+  _v.copy(from).divideScalar(a||1);to.divideScalar(b||1);
+  _sq.identity().slerp(_d.setFromUnitVectors(_v,to),f);
+  return to.copy(_v).applyQuaternion(_sq).multiplyScalar(a+(b-a)*f);
+}
 // Straight wrist first, then the smallest turn that lays the blade on its line.
 function bladeLine(fo,line,out){
   fo.getWorldQuaternion(_fq);
@@ -350,9 +478,11 @@ export function carryPose(ch,dt,speed,calm){
     const arm=_s.distanceTo(_e)+_e.distanceTo(_h),beat=Math.sin(4*Math.PI*(ch.stridePhase||0));
     _pw.set(-.3,-.8+.025*beat,-.26+.03*beat).multiplyScalar(arm).applyQuaternion(_root).add(_s);
     _ew.set(-.5,-.1,-.85).applyQuaternion(_root);
-    reach(ch,'R',_pw,run*.92,_ew);
     _bw.set(-.3,-.36+.04*beat,-.88).normalize().applyQuaternion(_root);
-    turnHand(ch,'R',bladeLine(fo,_bw,_hq),run*.92);
+    // Anchor the trailing blade in the fighter's frame. The stride can
+    // cross the wrist's half turn as the running blend takes over.
+    _nw.set(-1,0,0).applyQuaternion(_root);
+    swordLimb(ch,'R',_pw,_ew,run*.92,cutGrip(_bw,_nw,_hq),1,'carry');
   }
   const dip=ease*(1-run);
   if(dip>.01)ha.quaternion.multiply(_q.setFromAxisAngle(X,-.4*dip));
@@ -538,6 +668,7 @@ function artFrame(art,k){
   const u=art.ph==='pre'?0:art.ph==='post'?1:art.u;
   if(art.id==='comet')return sample(CUTS[3],.19+.36*Math.min(1,u*4),k);
   if(art.id==='flare')return sample(CUTS[0],.6-.39*Math.min(1,u/.32),k);
+  k.n.set(0,1,0);
   if(art.id==='whirl'){
     // Turn the whole character around a lowered centre of gravity. Keep
     // the point out and let the second pass rise above the first.
@@ -569,10 +700,17 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
   const u=art?(art.ph==='pre'?art.u*.2:art.ph==='act'?.2+.44*art.u:.64+.36*art.u):
     1-Math.max(0,ch.swingT)/ch.swingD;
   // Straight in when chaining from the last cut; out over the final third.
-  const lead=ch.swingLead||0;
-  const w=Math.min(1,Math.max(lead,u/.1),(1-u)/.3);
-  const env=ease(Math.max(0,w));
-  const k=art?artFrame(art,_k):sample(cut,u,_k);
+  // A parry reverses the stroke phase. Return to guard, never back into
+  // the previous attack when this one was chained.
+  const recoiling=stroke?.result==='block';
+  const lead=recoiling?0:ch.swingLead||0;
+  const w=Math.max(0,Math.min(1,Math.max(lead,u/.41),(1-u)/.3));
+  const env=(w+ease(w))*.5;
+  // A blade that lands drags through the target before it runs on. The
+  // contact frame and the end of the swing stay where they were.
+  const landed=!art&&(stroke?.result==='hit'||stroke?.result==='break')&&u>stroke.target;
+  const at=landed?stroke.target+(1-stroke.target)*((u-stroke.target)/(1-stroke.target))**1.3:u;
+  const k=art?artFrame(art,_k):sample(cut,at,_k);
   if(stroke?.low){
     const dip=stroke.low*ease(Math.max(0,1-Math.abs(u-stroke.target)/.36));
     k.bow+=.19*dip;k.dy+=.10*dip;k.p.y-=.39*dip;
@@ -603,15 +741,18 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
     k.dz-=.022*coil;
   }
   // Carry the end of the last cut into this one so a chain never snaps.
-  const from=ch.swingFrom;
-  if(from&&u<.16){
-    const f=ease(u/.16);
-    k.p.lerpVectors(from.p,k.p,f);k.b.lerpVectors(from.b,k.b,f).normalize();
-    k.tw=from.tw+(k.tw-from.tw)*f;k.bow=from.bow+(k.bow-from.bow)*f;
-    k.dz=from.dz+(k.dz-from.dz)*f;k.dy=from.dy+(k.dy-from.dy)*f;
+  const from=recoiling?null:ch.swingFrom;
+  const carried=from?Math.min(1,u/.34):1;
+  // The off hand travels furthest, so it arrives a little later, before contact.
+  const joined=from?Math.min(1,u/Math.min(.46,cutContact[ch.swingCut||0])):1;
+  if(carried<1){
+    arc(from.p,k.p,carried);arc(from.b,k.b,carried);
+    arc(from.n,k.n,carried);
+    k.tw=from.tw+(k.tw-from.tw)*carried;k.bow=from.bow+(k.bow-from.bow)*carried;
+    k.dz=from.dz+(k.dz-from.dz)*carried;k.dy=from.dy+(k.dy-from.dy)*carried;
   }
-  (ch.swingAt||={p:new T.Vector3(),b:new T.Vector3(),tw:0,bow:0,dz:0,dy:0});
-  ch.swingAt.p.copy(k.p);ch.swingAt.b.copy(k.b);ch.swingAt.tw=k.tw;ch.swingAt.bow=k.bow;ch.swingAt.dz=k.dz;ch.swingAt.dy=k.dy;ch.swingAt.w=env;
+  const last=ch.swingAt||=swingFrame();
+  last.p.copy(k.p);last.b.copy(k.b);last.n.copy(k.n);last.tw=k.tw;last.bow=k.bow;last.dz=k.dz;last.dy=k.dy;last.w=env;
   ch.root.updateWorldMatrix(true,false);
   ch.root.getWorldQuaternion(_root);
   // Standing cuts sink into the hips and drive off planted feet. On the
@@ -661,71 +802,79 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
   const arm=_s.distanceTo(_e)+_e.distanceTo(_h);
   _pw.copy(k.p).multiplyScalar(arm).applyQuaternion(_root).add(_s);
   // Elbow down and out to the right, a little behind.
-  _ew.set(-.7,-.65,-.3).applyQuaternion(_root);
-  reach(ch,'R',_pw,env,_ew);
+  _ew.copy(RIGHT_POLE).applyQuaternion(_root);
   _bw.copy(k.b).applyQuaternion(_root);
-  bladeLine(fo,_bw,_hq);
-  // Roll about the blade so the edge leads the cut, as far as a wrist allows.
-  if(dt>0&&ch.swingTip){
-    _tip.copy(_pw).addScaledVector(_bw,.7).sub(ch.swingTip);
-    _tip.addScaledVector(_bw,-_tip.dot(_bw));
-    if(_tip.lengthSq()>1e-5){
-      _tip.normalize();
-      _b.set(0,Math.cos(LEAN),-Math.sin(LEAN)).applyQuaternion(_hq);
-      const roll=Math.atan2(_c.crossVectors(_b,_tip).dot(_bw),_b.dot(_tip));
-      ch.swingRoll=(ch.swingRoll||0)+(Math.max(-1.1,Math.min(1.1,roll))-(ch.swingRoll||0))*Math.min(1,dt*22);
-    }
-  }
-  if(ch.swingRoll)_hq.premultiply(_q.setFromAxisAngle(_bw,ch.swingRoll));
-  (ch.swingTip||=new T.Vector3()).copy(_pw).addScaledVector(_bw,.7);
-  turnHand(ch,'R',_hq,env);
+  _nw.copy(k.n).applyQuaternion(_root);
+  swordLimb(ch,'R',_pw,_ew,env,cutGrip(_bw,_nw,_hq));
   // Off hand: onto the pommel for the finisher, else out for balance.
+  const lu=B['DEF-upper_armL'],lh=B['DEF-handL'];
+  if(!lu||!lh)return env;
+  lu.updateWorldMatrix(true,false);
+  _s.setFromMatrixPosition(lu.matrixWorld);
+  // Wrist targets are kept from the shoulder, so a chain starts where the hand was.
+  const gripped=!!from?.held&&joined<1;
+  const offHand=(weight,pole,grip)=>{
+    const w=joined<1&&from.hasL?from.lw+(weight-from.lw)*joined:weight;
+    last.lw=w;
+    _inv.copy(_root).invert();
+    _t.sub(_s).applyQuaternion(_inv).divideScalar(arm);
+    if(joined<1&&from.hasL)arc(from.l,_t,joined);
+    last.l.copy(_t);last.hasL=true;
+    _t.multiplyScalar(arm).applyQuaternion(_root).add(_s);
+    // The elbow travels with the hand when a chain changes grip.
+    _ew.copy(pole);
+    if(joined<1&&from.hasL)arc(from.pole,_ew,joined);
+    last.pole.copy(_ew);
+    _ew.applyQuaternion(_root);
+    const hold=grip?(from&&!from.held?joined:1):gripped?1-joined:0;
+    last.held=!!grip;
+    _off.copy(_t);
+    rollShoulder(ch,lu,_off,w);
+    swordLimb(ch,'L',_off,_ew,w,grip,hold);
+  };
+  last.hasL=last.held=last.paired=false;
   if(ch.twin){
     /* Paired swords. The short sword in the left hand follows the long one through the mirrored cut a beat behind;
        on the finisher both come down together. */
-    const lu=B['DEF-upper_armL'],lf=B['DEF-forearmL'];
-    if(lu&&lf){
-      const k2=sample(cut,stroke?.leftU??Math.max(0,u-(cut.two?0:.17)),_k2);
-      if(stroke?.low){
-        const dip=stroke.low*ease(Math.max(0,1-Math.abs(stroke.leftU-stroke.target)/.36));
-        k2.p.y-=.39*dip;k2.b.y-=.48*dip;k2.b.normalize();
-      }
-      lu.updateWorldMatrix(true,true);
-      _s.setFromMatrixPosition(lu.matrixWorld);
-      _t.set(-k2.p.x,k2.p.y,k2.p.z).multiplyScalar(arm).applyQuaternion(_root).add(_s);
-      _ew.set(.7,-.65,-.3).applyQuaternion(_root);
-      reach(ch,'L',_t,env,_ew);
-      _bw.set(-k2.b.x,k2.b.y,k2.b.z).applyQuaternion(_root);
-      lf.updateWorldMatrix(true,false);
-      bladeLine(lf,_bw,_hq);
-      turnHand(ch,'L',_hq,env);
+    const k2=sample(cut,stroke?.leftU??Math.max(0,u-(cut.two?0:.17)),_k2);
+    if(stroke?.low){
+      const dip=stroke.low*ease(Math.max(0,1-Math.abs(stroke.leftU-stroke.target)/.36));
+      k2.p.y-=.39*dip;k2.b.y-=.48*dip;k2.b.normalize();
     }
+    _t.set(-k2.p.x,k2.p.y,k2.p.z).multiplyScalar(arm).applyQuaternion(_root).add(_s);
+    _bw.set(-k2.b.x,k2.b.y,k2.b.z).applyQuaternion(_root);
+    _nw.set(-k2.n.x,k2.n.y,k2.n.z).applyQuaternion(_root);
+    // HILT_L turns the short sword half round its blade from the right grip.
+    _nw.negate();
+    _inv.copy(_root).invert();
+    _bw.applyQuaternion(_inv);_nw.applyQuaternion(_inv);
+    if(joined<1&&from.paired){arc(from.lb,_bw,joined);arc(from.ln,_nw,joined)}
+    last.lb.copy(_bw);last.ln.copy(_nw);last.paired=true;
+    _bw.applyQuaternion(_root);_nw.applyQuaternion(_root);
+    offHand(env,LEFT_POLE_TWIN,cutGrip(_bw,_nw,_hq));
     fist(ch,'L',1);
   }else if(cut.two&&sw){
+    // The palm, not the wrist, closes on the grip just below the right fist.
     sw.updateWorldMatrix(true,false);
-    _t.set(.012,-.105,0).applyMatrix4(sw.matrixWorld);
-    _ew.set(.7,-.65,-.2).applyQuaternion(_root);
-    reach(ch,'L',_t,env,_ew);
-    // Palm to the grip: mirror the right hand about the actor's midline.
-    ha.getWorldQuaternion(_hq);
-    _m.makeRotationFromQuaternion(_hq);
-    _a.setFromMatrixColumn(_m,0).negate();_b.setFromMatrixColumn(_m,1);_c.setFromMatrixColumn(_m,2);
-    _m.makeBasis(_a,_b,_c.crossVectors(_a,_b));
-    turnHand(ch,'L',_q.setFromRotationMatrix(_m),env*.85);
+    _a.setFromMatrixColumn(sw.matrixWorld,1).normalize();
+    _b.setFromMatrixColumn(sw.matrixWorld,2).normalize();
+    _c.crossVectors(_a,_b);
+    _bw.copy(_a);
+    _hq.setFromRotationMatrix(_m.makeBasis(_c,_a,_b)).multiply(HILT_L_INV);
+    lh.getWorldScale(palmScale);
+    palmOffset.set(.026,.098,.004).multiply(palmScale).applyQuaternion(_hq);
+    _t.set(0,-.085,0).applyMatrix4(sw.matrixWorld).sub(palmOffset);
+    // The palm may sit anywhere round the hilt; take the roll its own elbow gives.
+    _nw.copy(k.n).applyQuaternion(_root).negate();
+    offHand(env,POMMEL_POLE,cutGrip(_bw,_nw,_hq));
     fist(ch,'L',.9*Math.round(env*4)/4);
   }else if(k.hasL){
-    const lu=B['DEF-upper_armL'];
-    if(lu){
-      lu.updateWorldMatrix(true,false);
-      _s.setFromMatrixPosition(lu.matrixWorld);
-      _t.copy(k.l).multiplyScalar(arm*.8).applyQuaternion(_root).add(_s);
-      _ew.set(.6,-.7,-.4).applyQuaternion(_root);
-      reach(ch,'L',_t,env*.8,_ew);
-    }
+    _t.copy(k.l).multiplyScalar(arm*.8).applyQuaternion(_root).add(_s);
+    offHand(env*.8,LEFT_POLE,null);
     fist(ch,'L',.55);
   }
   if(ch.swingT<=0){
-    ch.swingTip=null;ch.swingRoll=0;ch.swingLead=0;ch.swingFrom=null;
+    ch.swingLead=0;ch.swingFrom=null;
     if(ch.swingAt)ch.swingAt.w=0;
   }
   return env;
@@ -736,13 +885,26 @@ export function cutPose(ch,dt,speed=0,air=false,art=null,phase,stroke){
 export function startCut(ch,dur,cutIndex){
   const at=ch.swingAt;
   if(ch.swingT>0&&at&&at.w>.05){
-    const f=ch.swingFrom||={p:new T.Vector3(),b:new T.Vector3(),tw:0,bow:0,dz:0,dy:0};
-    f.p.copy(at.p);f.b.copy(at.b);f.tw=at.tw;f.bow=at.bow;f.dz=at.dz;f.dy=at.dy;
+    const f=ch.swingFrom||=swingFrame();
+    f.p.copy(at.p);f.b.copy(at.b);f.n.copy(at.n);f.l.copy(at.l);f.hasL=at.hasL;f.held=at.held;f.pole.copy(at.pole);
+    f.lw=at.lw;f.paired=at.paired;f.lb.copy(at.lb);f.ln.copy(at.ln);
+    f.tw=at.tw;f.bow=at.bow;f.dz=at.dz;f.dy=at.dy;
     ch.swingLead=at.w;
-  }else{ch.swingFrom=null;ch.swingLead=0;ch.swingRoll=0;ch.swingTip=null;if(ch.stepAt)ch.stepAt.fill(0)}
+  }else{
+    ch.swingFrom=null;ch.swingLead=0;if(ch.stepAt)ch.stepAt.fill(0);
+    if(ch.cutArms)for(const side of armSides){
+      const m=ch.cutArms[side];
+      if(m){m.turned=false;for(const j of m.at)j.live=false;m.ease.live=false}
+    }
+  }
   ch.swingT=ch.swingD=dur;
   ch.swingCut=((cutIndex%CUTS.length)+CUTS.length)%CUTS.length;
 }
+const swingFrame=()=>({held:false,paired:false,lw:0,lb:new T.Vector3(),ln:new T.Vector3(),pole:new T.Vector3(),p:new T.Vector3(),b:new T.Vector3(),n:new T.Vector3(),l:new T.Vector3(),hasL:false,tw:0,bow:0,dz:0,dy:0,w:0});
+// Elbows sit out to the side: never in line with a hand the cuts ask for.
+// Reaching across to the pommel, the left elbow hangs under the arm instead.
+export const RIGHT_POLE=new T.Vector3(-.73,-.68,0);
+const POMMEL_POLE=new T.Vector3(.42,-.76,.5),LEFT_POLE=new T.Vector3(.84,.17,-.51),LEFT_POLE_TWIN=new T.Vector3(.7,-.65,-.3);
 export const CUT_COUNT=CUTS.length;
 
 // Swimming. Under way it is a front crawl: each hand reaches past the head,
