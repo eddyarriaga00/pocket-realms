@@ -1,4 +1,4 @@
-{"version":1,"id":"e2732dc3b616","bytes":176981546,"files":[
+{"version":1,"id":"7a27e632be4b","bytes":176984062,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -173,7 +173,7 @@
 ["js/classic.js","c07ac54dab3b503f",897],
 ["js/containers.js","0cb4022ed5df0dce",7195],
 ["js/convo.js","fdb0c3ed9bf7b74e",52195],
-["js/cutscene.js","11bf26242e411d4d",14568],
+["js/cutscene.js","60034f5de737aaac",15131],
 ["js/daily.js","4812d8faf5d4cbd6",4517],
 ["js/dashboard.js","cd74a84540982b5b",3910],
 ["js/eats.js","91421882603b2e56",4809],
@@ -316,7 +316,7 @@
 ["js/forecast.js","719c9f493eeacf31",2742],
 ["js/furniture.js","87a140c842e2e72e",4842],
 ["js/game-viewport.js","ef51aae7dcd9801f",5028],
-["js/game.js","a69dc388c607d36b",1416252],
+["js/game.js","133bb6819c9d04b3",1416292],
 ["js/gliders.js","d7cd8c5684c82183",3070],
 ["js/golf.js","5c11a06380edbdb2",5687],
 ["js/ground-items.js","f6b396f71de6a013",4046],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","e3b3698a5d3a2bdb",4378],
+["js/launch.js","0da0c24b0d92026a",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","28125e6ce08ec3d2",812],
@@ -406,7 +406,7 @@
 ["js/r3d/harbor.js","b2aa9c221f803ad7",4946],
 ["js/r3d/hollow.js","57db5efacf9f6454",10657],
 ["js/r3d/home3d.js","f7904ac328af02e9",21711],
-["js/r3d/horrors.js","7519f1228bf24513",21881],
+["js/r3d/horrors.js","deda2160620f0aac",22243],
 ["js/r3d/horse.js","cc27e1f2e86eb9ae",11870],
 ["js/r3d/house-fall.js","889ec0356de214ff",21584],
 ["js/r3d/house-finishes.js","b861ae3c44990d7c",3057],
@@ -482,7 +482,7 @@
 ["js/r3d/ward-years.js","0dc0e51813a6f2be",6922],
 ["js/r3d/wayhouse.js","1d069953965e988a",11493],
 ["js/r3d/wayside-tea.js","80f481fcfe8bfede",5765],
-["js/r3d/west-gate.js","5bb721014121a317",6545],
+["js/r3d/west-gate.js","6fe05be986121224",7224],
 ["js/r3d/wild-coat.js","ab334522d22ecf15",1165],
 ["js/r3d/window-views.js","d3454e5718cc0887",24711],
 ["js/r3d/winter-breath.js","902136215bef7c59",1444],
@@ -490,7 +490,7 @@
 ["js/r3d/woodland-fauna.js","11bf18d83cfe455e",17233],
 ["js/r3d/woodland.js","d35ec44de1774e34",17737],
 ["js/r3d/worktables.js","0bd8e1f6cc46597b",4241],
-["js/r3d/world3d.js","90844da7b061c08b",815017],
+["js/r3d/world3d.js","c0d8954c188e3580",815651],
 ["js/race.js","3dc9524c51a10df0",12575],
 ["js/rampage.js","032fbcb8c39dcc67",4526],
 ["js/relay-sites.js","30fd4d88e65bf285",3994],
@@ -3131,5 +3131,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","92bbd6be24e53557",302866]
+["updates.json","6d1f8a86d702d707",303104]
 ]}

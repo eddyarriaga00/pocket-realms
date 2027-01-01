@@ -23,6 +23,14 @@ export function initCuts(api) {
   function gateLine(cam,who,text,ring=false){
     return {cam,a:'hero',b:'gate',dur:2.8,line:{who,text,col:'#f1c4ce'},on:ring?()=>sfx('bell'):null};
   }
+  // The Choir films keep the hero on stage, acting out their own lines.
+  // A null speaker is the hero. A chosen name can match one of the voices.
+  function choirLine(cam,who,text,ring=false){
+    const own=who===null,shot=gateLine(cam,own?heroName():who,text,ring);
+    shot.line.v=own?330:240;
+    // A hero flinches at someone else's bell, never in the middle of their own line.
+    return {...shot,cast:true,ring:ring&&!own,on(){P.cutTalk=own?1:0;shot.on?.()}};
+  }
   const SCENES = {
     firstAlarm:()=>[
       gateLine('gateWide',heroName(),'I’ve got the rope, Sable. Tell me when.'),
@@ -88,22 +96,22 @@ export function initCuts(api) {
       {...gateLine('vigilChoir','Ilsa','Five. I’ve got the sixth. Draw it south!'),b:'shrine',on:()=>sfx('bellFar')}
     ],
     rollCall:()=>[
-      gateLine('gateWide','A voice beyond the stones','Ilsa?'),
-      gateLine('gateBell',heroName(),'She sent me. Who’s taking the roll?'),
-      gateLine('gateWide','The Choir','One voice in her place. Step forward.',true)
+      choirLine('gateWide','A voice beyond the stones','Ilsa?'),
+      choirLine('gateHero',null,'She sent me. Who’s taking the roll?'),
+      choirLine('gateWide','The Choir','One voice in her place. Step forward.',true)
     ],
     splitPine:()=>[
-      gateLine('gateBell','One voice','Tell Ilsa I kept her shield.'),
-      gateLine('gatePine',heroName(),'The pine on the rubbing. Even the bend in that branch.'),
-      gateLine('gateWide',heroName(),'I’m taking this back to her.')
+      choirLine('gateBell','One voice','Tell Ilsa I kept her shield.'),
+      choirLine('gatePine',null,'The pine on the rubbing. Even the bend in that branch.'),
+      choirLine('gateHero',null,'I’m taking this back to her.')
     ],
     noonBell:()=>[
-      gateLine('gatePine',heroName(),'Pell, keep your eyes on that page.'),
-      gateLine('gateBell','The Choir','Strike out the living. Call back the dead.',true)
+      choirLine('gateHero',null,'Pell, keep your eyes on that page.'),
+      choirLine('gateBell','The Choir','Strike out the living. Call back the dead.',true)
     ],
     threeCrosses:()=>[
-      gateLine('gateWide','Three voices','Corin. Ansel. Rue.'),
-      gateLine('gateBell',heroName(),'Three names. Did you get them, Pell?',true)
+      choirLine('gateWide','Three voices','Corin. Ansel. Rue.'),
+      choirLine('gateHero',null,'Three names. Did you get them, Pell?',true)
     ],
     rook: c => [ // the first time you walk into a Fang boss
       { dur: 2.2, cam: 'wide', a: 'hero', b: 'foe', side: 1, line: { who: 'Rook', text: 'Well, well. Fresh meat on Fang turf.', col: '#ff6ad5', v: 150 }, on: () => { c.foe.cutTalk = 1; } },
@@ -158,7 +166,7 @@ export function initCuts(api) {
     $('#cutSkip').hidden = c.shots.slice(c.i).some(shot=>shot.line);
     $('#cutTap').disabled = !!s.line;
     if (s.on) s.on(); const A = actor(s.a), B = actor(s.b);
-    if (A && B && s.a === 'hero' && B !== P) P.angle = Math.atan2(B.y - P.y, B.x - P.x); // the hero squares up to whoever they face
+    if (A && B && s.a === 'hero' && B !== P) P.angle = Math.atan2(B.y - (s.cast ? 32 : 0) - P.y, B.x - P.x); // the hero squares up to whoever they face; the arch stands north of its mark
     sub.classList.toggle('on', !!s.line); if (s.line) { sub.querySelector('b').textContent = s.line.who || ''; sub.querySelector('b').style.color = s.line.col || '#b6f7ea'; sub.querySelector('span').textContent = ''; sub.classList.toggle('nar', !s.line.who); }
     if (s.title) { title.querySelector('small').textContent = s.title.s; title.querySelector('b').textContent = s.title.b; title.querySelector('span').textContent = s.title.sub || ''; title.classList.remove('on'); void title.offsetWidth; title.classList.add('on'); sfx(c.i ? 'rank' : 'quest'); }
     else if (c.i&&!c.c.gate) sfx('ui');
@@ -193,7 +201,7 @@ export function initCuts(api) {
     if(opening)return opening.view();
     const c = cut; if (!c) return null; const s = c.shots[c.i]; if (!s) return null; const A = actor(s.a), B = actor(s.b); if (!A || !B) return null;
     const big = o => o === P ? 1 : o.wb ? 3.2 : o.gang && o.ty === 'boss' ? 1.18 : o.big ? 2 : 1;
-    return { cam: s.cam, side: s.side || 1, u: Math.min(1, c.t / s.dur), id: c.id + c.i, A: { x: A.x, y: A.y, h: A.x === undefined ? 1 : big(A) }, B: { x: B.x, y: B.y, h: big(B) } };
+    return { cam: s.cam, side: s.side || 1, u: Math.min(1, c.t / s.dur), id: c.id + c.i, A: { x: A.x, y: A.y, h: A.x === undefined ? 1 : big(A) }, B: { x: B.x, y: B.y, h: big(B) }, cast: s.cast, ring: s.ring, talk: !!P.cutTalk, t: c.t };
   }
   return { play, tick, view, end, get on() { return !!(cut || opening); }, get id() { return opening?'opening':cut && cut.id; } };
 }

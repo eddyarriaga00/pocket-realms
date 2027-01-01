@@ -140,10 +140,28 @@ export function makeWestGate(){
   return gate;
 }
 
-export function gateShot(camera,look,cut,x,y,z){
-  const u=cut.u*cut.u*(3-2*cut.u);
+// The hero's three-quarter close view. Swing round until the arm clears the arch.
+function heroShot(camera,look,lens,u,hero,x,z){
+  const face=Math.atan2(x-hero.x,z-hero.z),d=.93*lens*(1-.07*u);
+  let px,pz;
+  for(const a of [.72,-.72,1.5,-1.5,2.3,-2.3]){
+    px=hero.x+d*Math.sin(face+a);pz=hero.z+d*Math.cos(face+a);
+    let clear=true;
+    for(let k=.25;k<=1;k+=.125){
+      if(Math.abs(hero.x+(px-hero.x)*k-x)<2.5&&Math.abs(hero.z+(pz-hero.z)*k-z)<.7)clear=false;
+    }
+    if(clear)break;
+  }
+  look.set(hero.x,hero.y+1,hero.z);
+  camera.position.set(px,hero.y+1.35,pz);
+}
+
+export function gateShot(camera,look,cut,x,y,z,hero,gentle){
+  const u=gentle?.5:cut.u*cut.u*(3-2*cut.u);
   const lens=Math.max(1,.87/camera.aspect)/Math.tan(camera.fov*Math.PI/360);
-  if(cut.cam==='gateBell'){
+  if(cut.cam==='gateHero'){
+    heroShot(camera,look,lens,u,hero,x,z);
+  }else if(cut.cam==='gateBell'){
     look.set(x,y+2.68,z);
     camera.position.set(x-.52+.39*u,y+2.28,z+.91*lens);
   }else if(cut.cam==='gatePine'){

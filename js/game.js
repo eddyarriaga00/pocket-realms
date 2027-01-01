@@ -6687,7 +6687,7 @@ function westWatchTick(dt){
       if(boss){
         e.fade=1;e.rare='Conductor Vey';e.warden=true;e.riftBoss=true;
         e.hp=e.max=240+P.lvl*8+(BLADE_DMG[P.blade]||0)*10;
-        rift.boss=e;
+        e.singAt=e.t;rift.boss=e;
       }
       enemies.push(e);
       burst(e.x,e.y-6,'#d6b5ff',8,30,.5,-20);
@@ -6736,7 +6736,7 @@ function riftMech(dt) { // each boss has its own pattern, read from the ground: 
   if(!e||e.dead||(rift.mt-=dt)>0)return;
   const E=RIFT.enc[rift.i],c=rift.site||riftAt(),hard=rift.d;
   const tgt = [P, ...partyBots()];
-  if (E.mech === 'choir') { rift.mt = 6.5 - hard * 0.8; for (const t of tgt) teles.push({ x: t.x, y: t.y, r: 26, t: 1.15, max: 1.15, rift: true }); float(e.x, e.y - 40, '♪ The Choir sings', '#c99bff', true); sfx('slamWarn'); }
+  if (E.mech === 'choir') { if(rift.west)e.singAt=e.t; rift.mt = 6.5 - hard * 0.8; for (const t of tgt) teles.push({ x: t.x, y: t.y, r: 26, t: 1.15, max: 1.15, rift: true }); float(e.x, e.y - 40, '♪ The Choir sings', '#c99bff', true); sfx('slamWarn'); }
   else if (E.mech === 'hound') { rift.mt = 7 - hard; for (let k = 0; k < 1 + hard; k++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 50, y = c.y + Math.sin(a) * 42, w = mkEnemy('wolf', x, y, true); w.rift = true; w.fromBoss = true; w.hp = w.max = Math.round(w.max * 0.6 * RDIFF[hard][2]); enemies.push(w); burst(x, y - 6, '#8fd3ff', 10, 40, 0.5, -20); }
     teles.push({ x: P.x, y: P.y, r: 30, t: 1.0, max: 1.0, rift: true }); float(e.x, e.y - 34, 'The pack answers', '#8fd3ff', true); sfx('slamWarn'); }
   else { rift.mt = 7.5 - hard; const n = 6 + hard * 2, R = 34 + Math.random() * 14; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rift.mt; teles.push({ x: e.x + Math.cos(a) * R, y: e.y + Math.sin(a) * R * 0.85, r: 20, t: 1.3, max: 1.3, rift: true }); }

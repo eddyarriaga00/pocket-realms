@@ -1,5 +1,6 @@
 // Isolated mobile save, local test hooks only. Fast-forward damage and
 // walking while exercising real controls, cutscenes, turn-ins and travel.
+const readTalk=require('./read-talk.cjs');
 const assert=require('node:assert/strict');
 const {webkit}=require('playwright');
 (async()=>{
@@ -79,14 +80,15 @@ const {webkit}=require('playwright');
       __game.openTalk(n);
     },actor);
     assert.deepEqual(await p.evaluate(()=>__game.cineS),{q:id,st});
-    await p.tap('#cineSkip');
+    await readTalk(p);
     const before=await state();
     await p.tap('#talkBtns [data-talk='+(decline?'bye':st==='offer'?'accept':'done')+']');
     if(st==='ready'&&!decline){
       const after=await state();
       assert.equal(after.done[id],1);
       if(['s15','s17','s18','s19','s20'].includes(id))assert.equal(after.inv.tonic-before.inv.tonic,id==='s20'?3:2);
-      await p.tap('#cineSkip');
+      await readTalk(p);
+      await p.locator('#talkBtns button').filter({hasText:'Continue'}).tap();
     }
    };
    try{
@@ -99,8 +101,8 @@ const {webkit}=require('playwright');
       await p.waitForFunction(c=>vTest.state().cam===c,cam);
       await p.waitForTimeout(1100);await snap((cams[0]==='gateWide'?'ash-':'')+cam);
      }
-     if(width===435)await p.tap('#cutSkip');
-     else await p.waitForSelector('body.westFilm',{state:'detached'});
+     assert.equal(await p.isVisible('#cutSkip'),false);
+     await p.waitForSelector('body.westFilm',{state:'detached',timeout:60000});
     };
     const open=async actor=>p.evaluate(actor=>{
       const n=__game.npcs().find(n=>n.id===actor);

@@ -72,7 +72,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
             },
             lineUp(){
               this.start();
-              this.front=Object.assign(mkEnemy('slime',P.x+22,P.y-6),{hp:200,max:200,stun:60});
+              this.front=Object.assign(mkEnemy('slime',P.x+22,P.y-6,true),{hp:200,max:200,stun:60});
               enemies.push(this.front);
               Object.assign(boss,{x:P.x+52,y:P.y+8,charge:{kind:'slam',t:90,max:90}});
             },

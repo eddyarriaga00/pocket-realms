@@ -320,19 +320,22 @@ function pilgrim(tint='#86c5ff'){
     rush+=((e.sd>0?1:0)-rush)*(1-Math.exp(-23*dt));
     open+=(Math.max(wind,rush)-open)*(1-Math.exp(-19*dt));
     const ph=e.t??t;
+    // The Conductor lifts its arms and parts the mask with the violet circles, then drops the note as they land.
+    const sung=e.singAt==null?2:(e.t-e.singAt)/1.15;
+    const chant=o?.gentle||sung>=1.35?0:sung<1?T.MathUtils.smoothstep(sung,0,.55):1-T.MathUtils.smoothstep(sung,1,1.35);
     torso.position.y=.138+.052*Math.sin(ph*2)+.1*wind;
     torso.rotation.x=.085-.32*wind+.58*rush-.16*hit;
     torso.rotation.z=.044*Math.sin(ph*1.6);
-    neck.rotation.x=.13-.65*rush;
+    neck.rotation.x=.13-.65*rush-.42*chant;
     head.rotation.z=(.23*Math.sin(ph*.81)+.27*wind)*(1-rush);
     hair.rotation.x=.062*Math.sin(ph*2)+.72*rush;
-    core.color.copy(base).multiplyScalar(1+open*4);
+    core.color.copy(base).multiplyScalar(1+Math.max(open,chant)*4);
     for(const i of [0,3]){
       const s=i?-1:1;
       const half=limbs[i],arm=limbs[i+1],hand=limbs[i+2];
-      half.rotation.y=s*open*1.18;
-      arm.rotation.x=-.18+.48*wind-1.76*rush;
-      arm.rotation.z=s*(.158+.91*wind+.22*rush+.06*Math.sin(ph*2+i));
+      half.rotation.y=s*Math.max(open,.8*chant)*1.18;
+      arm.rotation.x=-.18+.48*wind-1.76*rush-(i?.75:1.25)*chant;
+      arm.rotation.z=s*(.158+.91*wind+.22*rush+.65*chant+.06*Math.sin(ph*2+i));
       hand.rotation.x=-.25-.75*wind-.23*rush;
     }
   }};
