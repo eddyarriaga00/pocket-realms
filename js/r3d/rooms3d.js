@@ -3,6 +3,7 @@ import {touchFixtures} from './touches.js';
 import {windowView,windowPane} from './window-views.js';
 import {oakBoards,coverlet} from './house-finishes.js';
 import {furnishChapter} from './chapter-rooms.js';
+import {addCandle,flameShape,candleBurn,candlePools,lodgingCandles} from './candles.js';
 import {workshop,paintGrain,hearthRug,herbPot,CLOTH} from './joinery.js';
 // Building interiors, from a layout in rooms.js: a room shell (floor, three tall walls and a low cut-away front wall with
 // the door) and a kit of furniture pieces, all in room units (1 = a tile; x east, z south from the north-west corner, y up).
@@ -553,6 +554,27 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
     const grain=canvasTex(128,128,paintGrain);grain.wrapS=grain.wrapT=T.MirroredRepeatWrapping;
     const joinery=new T.Mesh(work.build(),new T.MeshLambertMaterial({map:grain,vertexColors:true}));
     joinery.name='Joinery';joinery.castShadow=joinery.receiveShadow=true;g.add(joinery);
+  }
+  if(L.kiln){
+    const round=[],lit=[],tapers=[],groups=lodgingCandles(L);
+    for(const set of groups)for(const [dx,dz,h,r] of set.candles)
+      tapers.push(addCandle(round,lit,set.x+dx,set.y,set.z+dz,h,r,true));
+    const batch=(items,geo,mat)=>{
+      const mesh=new T.InstancedMesh(geo,mat,items.length),o=new T.Object3D(),c=new T.Color();
+      items.forEach(([x,y,z,w,h,d,col,a=0],i)=>{
+        o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.z=a;o.updateMatrix();
+        mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,c.set(col));
+      });
+      g.add(mesh);return mesh;
+    };
+    if(groups.length){
+      const wax=batch(round,shapes.cylinder(1,1,1,12),new T.MeshLambertMaterial());
+      const fire=batch(lit,flameShape(),new T.MeshBasicMaterial());
+      wax.name='Candle wax';fire.name='Candle flames';
+      g.userData.candles={wax,fire,tapers};
+      g.userData.houseTime=candleBurn(tapers,round,wax,lit,fire);
+      candlePools(g,canvasTex,groups);
+    }
   }
   if (inst.length) { const im = new T.InstancedMesh(shapes.box(1, 1, 1), new T.MeshLambertMaterial(), inst.length), m4 = new T.Matrix4(), c = new T.Color(); inst.forEach(([x, y, z, w, h, d, col], i) => { m4.makeScale(w, h, d); m4.setPosition(x, y, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); }
   return { g, dispose, glows: glows.concat(K.glows), screens, spin, floorT, tick: K.tick, sky };

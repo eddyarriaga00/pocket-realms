@@ -1,4 +1,4 @@
-{"version":1,"id":"50ef5d8f49ec","bytes":176891903,"files":[
+{"version":1,"id":"8b6df0cce226","bytes":176899520,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","cadbc7f18f0e1cad",4378],
+["js/launch.js","6226ba389aca79a3",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","28125e6ce08ec3d2",812],
@@ -363,11 +363,12 @@
 ["js/r3d/bundle-layout.js","1fed7be911c6fd12",1685],
 ["js/r3d/bus3d.js","23f170a0ab9299e2",5253],
 ["js/r3d/camera-clearance.js","dbaebdada72a6805",10183],
+["js/r3d/candles.js","c04876698fb1fe2d",6790],
 ["js/r3d/carving.js","deacb819ff486c6b",3966],
 ["js/r3d/causeway.js","549386e8ccd69373",3600],
 ["js/r3d/cave-rock.js","50fd4846b412a9aa",15860],
 ["js/r3d/cave-view.js","e2fe9ef2b38c1b3d",5775],
-["js/r3d/chapter-rooms.js","eddb53c180b0412e",95106],
+["js/r3d/chapter-rooms.js","47649aab3b2d1feb",94664],
 ["js/r3d/character.js","a8181d62f69121e3",130846],
 ["js/r3d/choir-hollow.js","18c13a4795aab44f",6266],
 ["js/r3d/chronicle.js","91311fdf40a0d4df",17423],
@@ -446,7 +447,7 @@
 ["js/r3d/road-lamps.js","c70e3902fbacc263",16473],
 ["js/r3d/roadside.js","c2a9e5f571d8b3d2",2216],
 ["js/r3d/room-cache.js","9c99891f60f84fbc",1572],
-["js/r3d/rooms3d.js","e6013d856806f2d7",47492],
+["js/r3d/rooms3d.js","99d19e23273c0fed",48563],
 ["js/r3d/sakura.js","47fc878f331adc14",3267],
 ["js/r3d/school.js","e576df761c8599af",9693],
 ["js/r3d/sculpt.js","b1076d293118981a",1288],
@@ -3126,5 +3127,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","1cdaacfb092910f5",298882]
+["updates.json","2ce744920ee5eea4",299080]
 ]}

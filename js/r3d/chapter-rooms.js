@@ -1,4 +1,4 @@
-import {sunrise,sunset} from '../eclipse/calendar.js';
+import {addCandle,flameShape,candleBurn,candlePools,chapterCandles} from './candles.js';
 import {windowView} from './window-views.js';
 import {worktables} from './worktables.js';
 import {workshop,paintGrain,CLOTH} from './joinery.js';
@@ -177,18 +177,8 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       spoon.userData.held=mix===1;
     };
   }
-  const candleStarts=[],tapers=[];
-  function candle(x,y,z){
-    candleStarts.push(lit.length);tapers.push({wax:round.length,fire:lit.length,y});
-    rod(x,y+.024,z,.105,.048,brass);rod(x,y+.149,z,.056,.226,ivory);
-    // Rolled brass lip, wick and cooled wax running down one side.
-    rod(x,y+.047,z,.108,.014,bronze);
-    rod(x,y+.267,z,.008,.036,edge);
-    for(const [dx,dz,len] of [[.016,.052,.085],[-.021,.05,.049],[.052,-.014,.131]])
-      rod(x+dx,y+.259-len*.5,z+dz,.012,len,0xffedce);
-    glow(x,y+.313,z,.064,.101,.054,0xffb63b,.16);
-    glow(x,y+.294,z+.024,.039,.065,.043,0xfffbd7);
-  }
+  const tapers=[],flames=[];
+  const candle=(x,y,z,h,r,clustered)=>tapers.push(addCandle(round,flames,x,y,z,h,r,clustered));
   function bottle(x,y,z,c,h=.32){
     rod(x,y+h*.32,z,.11,h*.64,c);rod(x,y+h*.73,z,.063,h*.28,c);
     rod(x,y+h*.96,z,.057,h*.17,honey);rod(x,y+h*.33,z,.113,.067,ivory);
@@ -831,6 +821,21 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
       }
     }
   }
+  // Each original taper is one beat of the omen. Later groups join the
+  // nearest beat, so the room still goes dark on the same clock.
+  const beats=tapers.map(c=>({at:flames[c.fire],fires:[c.fire],pools:[]}));
+  const groups=chapterCandles(L);
+  groups.forEach((set,i)=>{
+    const far=b=>Math.hypot(b.at[0]-set.x,b.at[2]-set.z);
+    let beat=beats[0];
+    for(const b of beats)if(far(b)<far(beat))beat=b;
+    for(const [dx,dz,h,r] of set.candles){
+      candle(set.x+dx,set.y,set.z+dz,h,r,true);
+      beat?.fires.push(tapers.at(-1).fire);
+    }
+    beat?.pools.push(i);
+  });
+  const pools=candlePools(g,canvasTex,groups);
   if(tops.length)g.add(worktables(tops,canvasTex));
   if(beds.length){
     for(const [x] of beds){
@@ -1017,28 +1022,13 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     g.userData[L.firstMeal?'mealSpoon':'supperSpoons']=spoons;
     g.add(spoons);
   }
-  const lamps=batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
-  // Burn from the top down. Keep the bases planted, and lower wick, drips
-  // and both flame layers together. Never reset the omen's dimmed colours.
-  let spent=-1,wear=-1,kit;
+  batch(lit,shapes.box(1,1,1),new T.MeshBasicMaterial());
+  const lamps=batch(flames,flameShape(),new T.MeshBasicMaterial());
+  g.userData.candles={wax:turned,fire:lamps,tapers};
+  const burn=candleBurn(tapers,round,turned,flames,lamps);
+  let wear=-1,kit;
   g.userData.houseTime=(clock,f)=>{
-    const season=clock.lightSeason||clock.season,start=sunset(season),end=sunrise(season);
-    const afterDusk=clock.t>=start,night=afterDusk||clock.t<end;
-    const n=night?Math.floor(40*(clock.t+(afterDusk?0:1)-start)/(1+end-start)):clock.t<.25?40:0;
-    if(n!==spent&&tapers.length){
-      spent=n;
-      const factor=1-n*.015,drop=.226*(1-factor);
-      const m=turned.instanceMatrix.array,b=lamps.instanceMatrix.array;
-      for(const {wax,fire,y} of tapers){
-        for(const j of [1,3,4,5,6]){
-          const i=wax+j,k=i*16;
-          m[k+5]=round[i][4]*(j===3?1:factor);
-          m[k+13]=j===3?round[i][1]-drop:y+.036+(round[i][1]-y-.036)*factor;
-        }
-        for(let i=fire;i<fire+2;i++)b[i*16+13]=lit[i][1]-drop;
-      }
-      turned.instanceMatrix.needsUpdate=lamps.instanceMatrix.needsUpdate=true;
-    }
+    burn(clock);
     if(!cottage)return;
     const w=f?.step>=3?Math.min(1,.08+(f.winter?.index||0)*.049+Math.max(0,(f.age||12)-12)*.14):0;
     if(kit===g.userData.relics&&w===wear)return;
@@ -1090,10 +1080,13 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     const tint=new T.Color();
     let dimmed=0;
     g.userData.omenTick=(time,gentle)=>{
-      while(dimmed<candleStarts.length&&time>1.1+dimmed*.64){
-        const start=candleStarts[dimmed++];
-        for(let j=start;j<start+2;j++)lamps.setColorAt(j,tint.set(lit[j][6]).multiplyScalar(.085));
+      while(dimmed<beats.length&&time>1.1+dimmed*.64){
+        const beat=beats[dimmed++];
+        for(const start of beat.fires)for(let j=start;j<start+2;j++)
+          lamps.setColorAt(j,tint.set(flames[j][6]).multiplyScalar(.085));
         lamps.instanceColor.needsUpdate=true;
+        for(const i of beat.pools)pools.setColorAt(i,tint.setScalar(0));
+        if(beat.pools.length)pools.instanceColor.needsUpdate=true;
       }
       const water=g.userData.pail;
       if(water){
