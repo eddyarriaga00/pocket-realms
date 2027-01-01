@@ -64,6 +64,8 @@ export const CAST_CUES = {
   "reply-1-73": {"speaker": "You", "avatar": 1, "route": "hero-reply", "text": "What about you, Bram?"},
   "reply-1-74": {"speaker": "You", "avatar": 1, "route": "hero-reply", "text": "Any news from Hana?"},
   "reply-1-75": {"speaker": "You", "avatar": 1, "route": "hero-reply", "text": "How do you do that?"},
+  "reply-1-119": {"speaker": "You", "avatar": 1, "route": "hero-reply", "text": "Pip. For his song."},
+  "reply-1-120": {"speaker": "You", "avatar": 1, "route": "hero-reply", "text": "Thimble. For his size."},
   "reply-2-28": {"speaker": "You", "avatar": 2, "route": "hero-reply", "text": "How are you?"},
   "reply-2-29": {"speaker": "You", "avatar": 2, "route": "hero-reply", "text": "How are you, really?"},
   "reply-2-30": {"speaker": "You", "avatar": 2, "route": "hero-reply", "text": "What stands out?"},

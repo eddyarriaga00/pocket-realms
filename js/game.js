@@ -16004,7 +16004,7 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
   if(!resumeSteps)delete c.o;
   CH.listen=0;CH.notes=0;CH.hush=0;
   if(!b.eastBank||resuming)CH.hareReply=null;
-  CH.homeNotes=null;CH.waveHome=0;CH.roadPause=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
+  CH.homeNotes=null;CH.waveHome=0;CH.roadPause=0;CH.t=0;CH.cd=0;CH.rung=0;CH.count=0;CH.sayI=b.tracking&&c.i?b.say.length:0;CH.leg=null;CH.coaching=null;CH.soft=0;CH.fled=b.bugs&&resumeSteps?c.jumps||0:0;CH.alert=0;CH.look=null;CH.bugT=0;dropHunter();
   const start = b.hunter ? b.cps[marker] : b.at;
   if(resuming&&b.mid==='mark'&&(part||practice||c.cut7)){
     forestPlace((b.to[0]-.5)*T,b.to[1]*T);
@@ -16359,6 +16359,8 @@ function childUse(handsDone){
   if(b.kind==='walk'&&!b.hunter&&!b.repel&&!handsDone&&!CH.sat&&(CH.voice?.busy?.()||CH.par?.some(q=>q.run!=null))&&childReady())return;
   if(CH.routed!=null)return;
   if((b.hunter||b.key==='lamp'||(b.ride&&earlyTrail(f)))&&!childReady())return;
+  // The ferry page would cut off his coaching, so a tap over it is dropped too.
+  if(b.shore&&c.i===b.shore.at&&CH.voice?.busy?.())return;
   if(b.repel&&CH.wind>0&&CH.hunter){
     CH.wind=0;CH.counterRest=3;CH.counters++;CH.decoy=null;CH.lastSound=null;
     CH.testing=CH.counters<b.repel&&f.mode!=='hardcore';
@@ -17491,14 +17493,21 @@ function childTick(dt){
   }
   if(b.legs && P.riding && !CH.sat){
     const c=P.stats.lostForest.child, i=c.i||0, goal=childGoalPx();
-    if(CH.leg!==i){CH.leg=i;CH.legTime=0}
+    if(CH.leg!==i){CH.leg=i;CH.legTime=0;CH.coaching=null}
+    // A save taken mid-sentence can still hear this hint on the same stretch.
+    // Keep the live clip out of the save, and never restart it within a ride.
+    if(CH.coaching&&!CH.coaching.live){
+      (c.coached??={})[i]=true;
+      CH.coaching=null;
+    }
     CH.legTime+=dt;
     // Leave space for the previous stop’s dialogue. Skip a missed cue.
-    if(b.legs[i] && CH.legTime>4 && !c.coached?.[i] && goal && !CH.voice?.busy?.()){
+    if(b.legs[i] && CH.legTime>4 && !CH.coaching && !c.coached?.[i] && goal && !CH.voice?.busy?.()){
       const gap=dist(P,goal)/T;
       if(gap>2.4 && gap<(i===3?22:7)){
-        (c.coached??={})[i]=true;
-        chat('Elias',b.legs[i][1]);
+        const clip=chat('Elias',b.legs[i][1]);
+        if(clip?.live)CH.coaching=clip;
+        else (c.coached??={})[i]=true;
       }
     }
   }

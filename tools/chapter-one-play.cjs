@@ -71,6 +71,24 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
      await p.waitForFunction(()=>!sample.live);
      await p.waitForTimeout(450);
      assert.equal(await p.locator(next).count(),0,'the early tap should be forgotten');
+     if(test==='walk'){
+       // The warning and supper call can follow the first line with only
+       // half a second between them. Wait for the actual last line, then
+       // confirm that a second early tap cannot carry us through the door.
+       await p.waitForFunction(words=>{
+         const row=[...document.querySelectorAll('#subs .speaking')].find(r=>r.querySelector('span')?.textContent===words);
+         if(!row?.clip?.live||!(row.clip.time>0))return false;
+         window.supper=row.clip;
+         return true;
+       },CHILD[beat].say.at(-1)[1]);
+       assert(voice.includes('road-trail-49.mp3'));
+       await act();
+       assert(await p.evaluate(()=>supper.live));
+       await p.waitForFunction(()=>!supper.live);
+       assert(await p.evaluate(()=>supper.time>=supper.duration-.05));
+       await p.waitForTimeout(450);
+       assert.equal(await p.locator(next).count(),0,'supper still requires a new tap');
+     }
      await act();
      await p.waitForSelector(next);
     }

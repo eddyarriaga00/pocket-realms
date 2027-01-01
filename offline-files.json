@@ -1,4 +1,4 @@
-{"version":1,"id":"4235d60db8ed","bytes":169462422,"files":[
+{"version":1,"id":"02818b1b6500","bytes":169514431,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -186,7 +186,7 @@
 ["js/eclipse/breach-walk.js","e3862e17ca6bcedc",1821],
 ["js/eclipse/calendar.js","375983708c1d42e2",5460],
 ["js/eclipse/campus.js","a8ff351214cc5989",5944],
-["js/eclipse/cast-cues.js","b8bbc2dd5fa48135",272545],
+["js/eclipse/cast-cues.js","70541794cb9d56b1",272755],
 ["js/eclipse/cave-map.js","e584e60002a9893f",1351],
 ["js/eclipse/cellar.js","04b1fb3860b10c88",5019],
 ["js/eclipse/chapter-card.js","1b1237a90b3e0b8a",3486],
@@ -316,7 +316,7 @@
 ["js/forecast.js","719c9f493eeacf31",2742],
 ["js/furniture.js","87a140c842e2e72e",4842],
 ["js/game-viewport.js","a2e0e677bfe815c1",4340],
-["js/game.js","fde7d07f4bca8f9b",1403908],
+["js/game.js","b951d1958b925fcf",1404414],
 ["js/gliders.js","d7cd8c5684c82183",3070],
 ["js/golf.js","5c11a06380edbdb2",5687],
 ["js/ground-items.js","f6b396f71de6a013",4046],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","e7b82e8469a992be",4378],
+["js/launch.js","63c1d7386207e19b",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","c199f688c19f565b",645],
@@ -1887,6 +1887,8 @@
 ["sounds/voice/cast/register-5.mp3","ca5a1f1f88a84329",88704,"?speech=233"],
 ["sounds/voice/cast/register-6.mp3","a4c47b84c70ba88b",113184,"?speech=233"],
 ["sounds/voice/cast/register-7.mp3","dbc450f3b0c5b7de",83232,"?speech=233"],
+["sounds/voice/cast/reply-1-119.mp3","1c666b408878b9e2",24480,"?speech=233"],
+["sounds/voice/cast/reply-1-120.mp3","05a4e4080ac0de2a",26496,"?speech=233"],
 ["sounds/voice/cast/reply-1-28.mp3","f040d626ecc6abc6",23904,"?speech=233"],
 ["sounds/voice/cast/reply-1-29.mp3","5ee108b427580be6",23904,"?speech=233"],
 ["sounds/voice/cast/reply-1-30.mp3","a1546b09556e17c9",20160,"?speech=233"],
@@ -2894,5 +2896,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","7fde5776b6377124",295303]
+["updates.json","6c40599f7f287127",295620]
 ]}

@@ -124,8 +124,93 @@ async function fireside(p,width){
   assert.match(await p.innerText('#fireside p'),/A bit stiff/);
   return ['cast/meadow-2079.mp3','cast/reply-'+hero+'-28.mp3','cast/meadow-2081.mp3'];
 }
+async function cricket(p,width){
+  const avatar=Number(process.env.HERO||1),pip=width===435,name=pip?'Pip':'Thimble';
+  const {HEROES}=await import('../js/party.js');
+  const key='pocketrealms.save.v2';
+  await p.addInitScript(({avatar,key})=>{
+    if(localStorage.getItem(key))return;
+    const child={beat:1,v:6,intro:1,cut7:1,i:3,said:{}};
+    const lostForest={edition:1,campaign:true,mode:'standard',step:0,age:7,child};
+    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:437.5*16,y:247.5*16,hp:88,maxHp:100,
+      look:{avatar},name:'Aster',food:90,warm:100,inv:{wood:7},lvl:4,t:.31,day:1,stats:{lostForest}}));
+  },{avatar,key});
+  await p.route('**/cast/reply-*.mp3',async r=>{
+    await new Promise(resolve=>setTimeout(resolve,750));
+    await r.continue().catch(()=>{});
+  });
+  await p.goto(base+'/play.html?nodive');
+  await p.tap('#start.ready #tapGo');
+  const button=p.locator('#forestScene footer button').filter({hasText:name});
+  await button.waitFor();
+  await p.waitForFunction(()=>window.takes.length);
+  assert(await button.isDisabled());
+  for(let i=0;i<4;i++)await button.tap({force:true});
+  await p.waitForSelector('#forestScene footer button:enabled');
+  await button.tap();
+  await p.waitForFunction(()=>takes.length===2);
+  assert.match(await p.innerText('#forestScene p'),new RegExp(name));
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/choice-'+avatar+'-'+width+'.jpg'});
+  for(let i=0;i<5;i++)await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>takes[1]?.elapsed>0);
+  await p.waitForFunction(({name,key})=>JSON.parse(localStorage.getItem(key)).stats.lostForest.child.said?.cricket===name,{name,key},{timeout:6000});
+  return ['cast/jar-'+HEROES[avatar].name.toLowerCase()+'.mp3','cast/reply-'+avatar+'-'+(pip?119:120)+'.mp3'];
+}
+
+async function ferry(p,width){
+  const key='pocketrealms.save.v2';
+  await p.addInitScript(key=>{
+    if(localStorage.getItem(key))return;
+    const child={beat:4,v:6,intro:1,cut7:1,i:2,horse:1,said:{cricket:'Pip',mare:'mine'}};
+    const lostForest={edition:1,campaign:true,mode:'standard',step:0,age:7,child};
+    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:469*16,y:215*16,hp:88,maxHp:100,
+      look:{avatar:1},name:'Aster',food:90,warm:100,inv:{wood:7},lvl:4,t:.61,day:1,stats:{lostForest}}));
+  },key);
+  await p.route('**/js/game.js*',async r=>{
+    const response=await r.fetch();
+    await r.fulfill({response,body:await response.text()+`
+      window.rideQA={
+        state:()=>[P.x/T,P.y/T,P.riding,CH.legTime,CH.voice?.busy?.(),P.stats.lostForest.child.coached],
+        saveNow:()=>{save();return JSON.parse(localStorage.getItem('pocketrealms.save.v2')).stats.lostForest.child},
+        reach:()=>{const g=childGoalPx();forestPlace(g.x,g.y);renderUsePrompt()}
+      };`});
+  });
+  await p.goto(base+'/play.html?nodive');
+  const load=async()=>{
+    await p.tap('#start.ready #tapGo');
+    await p.waitForFunction(()=>window.takes.length>0,null,{timeout:24000});
+    assert.equal(await p.evaluate(()=>takes[0].path),'cast/road-trail-30.mp3');
+  };
+  try{
+    await load();
+    if(width===435){
+      const c=await p.evaluate(()=>rideQA.saveNow());
+      assert.equal(c.i,2);assert(!c.coached?.[2]);
+      await p.reload();
+      await load();
+    }
+    await p.evaluate(()=>rideQA.reach());
+    const action=p.locator('#bUse').filter({hasText:'Rein in'});
+    await action.waitFor({timeout:3000});
+    await action.tap();
+    assert.equal(await p.locator('#forestScene').count(),0);
+    await p.waitForFunction(()=>takes[0].elapsed>0&&rideQA.state()[5]?.[2]);
+    assert.equal(await p.locator('#forestScene').count(),0);
+    await action.tap();
+    await p.waitForFunction(()=>takes[1]?.elapsed>0);
+    assert.equal(await p.locator('#forestScene footer button').count(),2);
+    return ['cast/road-trail-30.mp3','cast/shore-timbers.mp3'];
+  }catch(e){
+    console.log(await p.evaluate(()=>[window.rideQA?.state(),document.querySelector('#bUse')?.innerText,document.querySelector('#subs')?.innerText]));
+    throw e;
+  }
+}
+
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
-  try{for(const width of [435,640])for(const scene of [rail,fireside])await check(browser,width,scene)}
+  // --chapter-one adds the interrupted ferry ride and both cricket choices.
+  // HERO=1..6 selects the portrait in the naming checkpoint.
+  const scenes=process.argv.includes('--chapter-one')?[cricket,ferry,rail,fireside]:[rail,fireside];
+  try{for(const width of [435,640])for(const scene of scenes)await check(browser,width,scene)}
   finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
