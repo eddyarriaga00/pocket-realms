@@ -209,6 +209,7 @@ export const CAST_CUES = {
   "trail-reed-next-23": {"speaker": "Reed cutter", "route": "talk", "text": "All right. Who will you tell?"},
   "trail-reed-next-24": {"speaker": "Reed cutter", "route": "talk", "text": "How will you remember it?"},
   "trail-reed-next-25": {"speaker": "Reed cutter", "route": "talk", "text": "Hear me out on something new first."},
+  "come-here": {"speaker":"Elias","route":"subtitle","text":"Come here."},
   "hearth-leave-0": {"speaker": "Elias", "route": "talk", "text": "Then we’ll put it up on the high shelf with the good cups."},
   "hearth-leave-1": {"speaker": "Elias", "route": "talk", "text": "Use my pencil. I’ve worn the end down chewing on sums."},
   "hearth-leave-2": {"speaker": "Elias", "route": "talk", "text": "Draw me from this side. You’ll get the good ear."},

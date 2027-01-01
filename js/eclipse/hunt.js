@@ -83,6 +83,11 @@ const LINES={
   trunk:[['','Your knee opens again on the bark. You do not make a sound.']],
 };
 
+// Only the quoted words are recorded. The captions carry where they come from.
+export const CALL='Come here.';
+const CALLS=[[2.3,'Behind you: “'+CALL+'”',{gain:.6,lowpass:2600}],
+  [3.86,'Ahead, too close: “'+CALL+'”',{gain:1.15}]];
+
 // Optional responses use simulation time. Pausing or hiding the tab never eats a cue.
 export function sceneCue(label,answer,enabled,kind){
   const button=document.createElement('button');
@@ -166,7 +171,7 @@ export function createHunt(g){
   function hide(){ui?.remove();ui=null}
   function phase(ph){S.ph=ph;S.t=0;document.body.classList.toggle('huntCine',['rise','roll','cut','sever','glance','down','bridge','flight','caught'].includes(ph))}
   function reset(){
-    flightCue?.close();flightCue=null;
+    flightCue?.close();flightCue=null;endCalls();
     bridgeCue?.close();bridgeCue=null;S.firstKnock=false;S.bridge=0;
     hide();drop();g.dread(null);S.arm=null;S.lock=null;queue=[];S.ph='';S.miss=0;
     S.glanceAt=0;S.climb=null;S.recoil=null;S.lift=S.vault=0;
@@ -251,7 +256,7 @@ export function createHunt(g){
   // logging road. The storm bookmark owns the whole shot, never a pose.
   const flightLength=6.9;
   function arrive(){
-    flightCue?.close();flightCue=null;queue=[];
+    flightCue?.close();flightCue=null;queue=[];endCalls();
     document.querySelector('#subs .huntLine')?.remove();
     const [x,y]=ROAD.wake;
     P.x=x*T;P.y=y*T;P.moving=false;P.vx=P.vy=0;
@@ -265,27 +270,67 @@ export function createHunt(g){
     g.release();g.lie(false);phase('flight');
     P.angle=Math.atan2(ROAD.wake[1]-ROAD.lantern[1],ROAD.wake[0]-ROAD.lantern[0]);
     P.face='down';P.dashT=P.rollT=P.jT=P.jz=P.vx=P.vy=0;
-    S.foot=0;S.buckled=false;S.landed=false;S.lying=0;
-    flightCue=sceneCue('Skip',()=>{arrive()},()=>S.ph==='flight'&&S.t>.65&&g.available(),'flightSkip');
-    queue=[
-      {at:S.clock+.72,who:'',text:'The next evening · South of the cottage'},
-      {at:S.clock+2.3,who:'',text:'Behind you, Elias calls. “Come home!”'},
-      {at:S.clock+3.86,who:'',text:'Ahead, the same voice. “Come home!”'},
-    ];
+    S.foot=S.held=0;S.buckled=false;S.landed=false;S.lying=0;
+    queue=[{at:S.clock+.72,who:'',text:'The next evening · South of the cottage'}];
+    S.calls=CALLS.map(([at,text,tone])=>({at,text,tone}));
+    g.warm(CALL);
+  }
+  function endCalls(){S.calls?.forEach(c=>c.clip?.stop());S.calls=null}
+  // Save the audible cursor separately from the pose. A pause during the fall
+  // must never put the runner back on their feet or repeat a landing.
+  function hush(){
+    const c=S.calls?.find(c=>c.clip?.live);
+    if(!c)return;
+    c.resume=c.clip.time||c.resume||0;
+    c.waitAt=S.t;
+    c.clip.stop();c.clip=null;c.given=false;
+    document.querySelector('#subs .huntLine')?.remove();
+  }
+  function watch(){
+    if(!S.calls?.some(c=>c.clip?.live))return;
+    if(g.available())requestAnimationFrame(watch);else hush();
+  }
+  globalThis.document?.addEventListener?.('visibilitychange',()=>{if(document.hidden)hush()});
+  // One voice at a time, in order. Each reaction starts when its line is heard.
+  function calls(){
+    const i=S.calls.findIndex(c=>!c.done),c=S.calls[i];
+    if(!c)return;
+    if(!c.given){
+      if(S.t<c.at||i&&S.clock<S.calls[i-1].end+.4||g.speaking())return;
+      c.given=true;c.clip=g.call(c.text,c.resume?{...c.tone,resume:c.resume}:c.tone);
+      if(c.clip)requestAnimationFrame(watch);
+    }
+    const clip=c.clip,started=clip?.time>(c.resume||0);
+    if(started||!clip?.live)c.waitAt=null;
+    if(c.heard==null&&(started||!clip?.live))c.heard=S.t-(started?clip.time:0);
+    if(!clip?.live){c.done=true;c.end=S.clock}
+  }
+  function heed(){
+    const [a,b]=S.calls.map(c=>c.heard==null?-1:S.t-c.heard);
+    return {glance:ease(0,.34,a)*(1-ease(.95,1.45,a)),flinch:ease(0,.14,b)*(1-ease(.34,.9,b))};
   }
   function flight(){
+    calls();
+    // The run waits on the path for a line that cannot be heard yet.
+    const waiting=S.calls.find(c=>c.waitAt!=null||c.heard==null&&S.t>c.at);
+    const hold=waiting?.waitAt??waiting?.at??S.t,over=Math.max(0,S.t-hold);
+    if(over)S.t=hold;
+    S.held=over?(S.held||0)+over:0;
+    // Skip is offered once both lines are over, so it never cuts one off.
+    if(!flightCue&&S.calls.every(c=>c.done))
+      flightCue=sceneCue('Skip',()=>{arrive()},()=>S.ph==='flight'&&g.available(),'flightSkip');
     const t=S.t,tail=Math.min(1,Math.max(0,(t-4.1)/.74));
     // Brake over one last stride. Plant the hands before the body settles.
     const u=(Math.min(t,4.1)+.74*tail*(1-.5*tail))/4.47;
     const [x,y]=ROAD.lantern;
     P.x=(x+(ROAD.wake[0]-x)*u)*T;
     P.y=(y+(ROAD.wake[1]-y)*u)*T;
-    P.moving=tail<1;
+    P.moving=tail<1&&S.held<.15; // a frame or two of audio start is no halt
     if(t<4.25&&t>=S.foot){S.foot=t+.34;g.sfx('step')}
     if(!S.buckled&&t>=3.98){S.buckled=true;g.buckle()}
     if(!S.lying&&t>=4.34){S.lying=1;g.lie(true)}
     if(!S.landed&&t>=4.56){S.landed=true;g.sfx('rustle');g.buzz(15)}
-    if(t>=flightLength)arrive();
+    if(t>=flightLength&&S.calls.every(c=>c.done&&t-c.heard>1))arrive();
   }
   function startRun(){
     phase('run');S.lock=null;S.arm=null;
@@ -625,7 +670,7 @@ export function createHunt(g){
     climbing:()=>!!S.climb,
     /* the knee: they limp until there is something to run from */
     pace:()=>S.on&&!S.ph?.7:1,
-    view(){const F=f();return onLongRoad(F)?{held:held(),seen:F.seen||{},arm:S.arm,cutNext:!!S.rolledOnce,miss:S.ph==='down'?missPose(S.t+S.lead,g.gentle()):S.ph==='caught'?missPose(S.t+MISS.strike,g.gentle()):null,lift:S.lift||0,vault:S.vault||0,ph:S.ph,t:S.ph==='down'?S.t+S.lead:S.t}:null}};
+    view(){const F=f();return onLongRoad(F)?{held:held(),seen:F.seen||{},arm:S.arm,cutNext:!!S.rolledOnce,miss:S.ph==='down'?missPose(S.t+S.lead,g.gentle()):S.ph==='caught'?missPose(S.t+MISS.strike,g.gentle()):null,heed:S.ph==='flight'&&!g.gentle()?heed():null,lift:S.lift||0,vault:S.vault||0,ph:S.ph,t:S.ph==='down'?S.t+S.lead:S.t}:null}};
 }
 
 /* The fallen cedar is solid for good. The gap past its crown is not. */

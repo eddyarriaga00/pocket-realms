@@ -171,5 +171,6 @@ body.largeText :is(#ecPause,#options,#phone,#bag) .dialoguePick button:is([data-
 body.dialogueMuted .dialoguePick .dialogueMuted,
 body.dialogueQuiet .dialoguePick .dialogueQuiet {display:block}
 /* Hide only the words being heard. Leave reading gates, choices and actions in place. */
+body.voicesOnly #subs .callWords.voiceSpoken {display:none}
 body.voicesOnly .voiceSpoken, body.voicesOnly .voiceSpoken * {color:transparent!important;text-shadow:none!important}
 body.voicesOnly :is(#subs .line,#hearthVoice):has(>span.voiceSpoken) {visibility:hidden}

@@ -14,6 +14,7 @@ const {lampLines}=await import('../js/eclipse/prologue.js');
 const {voices}=await import('../js/eclipse/voices.js');
 const {COURSES}=await import('../js/eclipse/college.js');
 const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+const {CALL}=await import('../js/eclipse/hunt.js');
 const {NARRATOR_CUES}=await import('../js/eclipse/narrator-cues.js');
 const {voiceName,pageReader}=await import('../js/eclipse/voice.js');
 const {HEROES}=await import('../js/party.js');
@@ -235,6 +236,8 @@ for(const detail of ['The rope was still tied to the post.','That chain you hear
 
 /* ---------- ages twelve to eighteen ---------- */
 const {awakeningThought}=await import('../js/eclipse/private-system.js');
+add({segment:'ages 12-18',chapter:null,scene:'step 0 The next evening',speaker:'Elias',text:CALL,
+  route:'subtitle',speech:true,files:['js/eclipse/hunt.js']});
 add({segment:'ages 12-18',chapter:6,scene:'Private System',speaker:'You',text:awakeningThought,
   route:'story-page',files:['js/eclipse/private-system.js']});
 trail.forEach((part,i)=>part.lines.forEach((r,n)=>add({segment:'ages 12-18',chapter:null,scene:'step '+i+' '+part.title,

@@ -255,7 +255,8 @@ export function createVoice(output, load = fetchVoice,
     return entry;
   }
 
-  function play(speaker, text, caption, elias, heading) {
+  // tone places a called line by level and muffling, so it reads on one speaker.
+  function play(speaker, text, caption, elias, heading, tone) {
     current?.stop();
     const line = find(speaker, text, elias), out = line && output();
     if (!out) return null;
@@ -272,13 +273,29 @@ export function createVoice(output, load = fetchVoice,
     // Keep the name for resuming, but don't gesture while loading or interrupted.
     const quiet = {speaker:null, level:0};
     function motion() {
-      if (!source || done || ctx.state !== 'running') return quiet;
+      // A call from out of sight moves nobody's mouth.
+      if (tone || !source || done || ctx.state !== 'running') return quiet;
       const elapsed = ctx.currentTime - started;
       while (next < (line.breaks?.length || 0) && elapsed * entry.tempo >= line.breaks[next][0]) {
         face.speaker = bodyName(line.breaks[next++][2]) || face.speaker;
       }
       face.level = voiceLevel(samples, entry.buffer.sampleRate, elapsed);
       return face;
+    }
+    let placed = [];
+    function connect() {
+      if (!tone) return source.connect(bus);
+      const level = ctx.createGain();
+      level.gain.value = tone.gain;
+      placed = [level];
+      if (tone.lowpass) {
+        const muffle = ctx.createBiquadFilter();
+        muffle.type = 'lowpass';
+        muffle.frequency.value = tone.lowpass;
+        placed.unshift(muffle);
+      }
+      placed.reduce((from, to) => (from.connect(to), to), source);
+      level.connect(bus);
     }
     let source = null, done = false, complete = false, waited = 0, stalled = 0, started = 0, clock, last = performance.now();
     // The stall grace is for visible time. A download that dies while the app
@@ -287,9 +304,9 @@ export function createVoice(output, load = fetchVoice,
     let heard = false, missed = false;
     // Follow the audio clock even when no page is polling held(), so a blocked
     // or interrupted recording gives its words back.
-    function cover(node) {
+    function cover(node, words = text) {
       if (!node?.classList || done) return;
-      const handle = veil(node, text);
+      const handle = veil(node, words);
       covered.push(handle);
       if (covered.length > 1) return;
       // Suppress a one-frame subtitle flash on cached clips. If the clock
@@ -333,6 +350,7 @@ export function createVoice(output, load = fetchVoice,
       source.onended = null;
       try { source.stop(); } catch { /* Already stopped. */ }
       source.disconnect();
+      for (const node of placed) node.disconnect();
     }
     // Polled by the dialogue's frame loop: true while the line is still being said.
     function held() {
@@ -347,11 +365,14 @@ export function createVoice(output, load = fetchVoice,
           try {
             source = ctx.createBufferSource();
             source.buffer = entry.buffer;
-            source.connect(bus);
+            connect();
             source.onended = () => stop(true);
             starting();
-            source.start();
-            started = clock = ctx.currentTime;
+            const offset = Math.min(tone?.resume || 0, entry.buffer.duration);
+            if (offset) source.start(0, offset);
+            else source.start();
+            clock = ctx.currentTime;
+            started = clock - offset;
             // start() may detach previously obtained channel arrays. Read after it.
             samples = entry.buffer.getChannelData?.(0);
             label?.follow(0);
@@ -471,16 +492,18 @@ export function createVoice(output, load = fetchVoice,
   // A story page has the floor. Lines still waiting stay as text.
   const unqueue = drop => [...queue].forEach(entry => entry.stop(drop));
 
-  function say(speaker, text, row, ambient, elias) {
+  function say(speaker, text, row, ambient, elias, tone) {
     // A walking exchange gets the same speaker-by-speaker captions as a page.
     const line = find(speaker, text, elias);
     const mixed = line.first === 'Narrator' || line.breaks?.some(cue => cue[2] === 'Narrator');
     const caption = (mixed || elias) && row.querySelector?.('span');
-    const clip = play(speaker, text, caption?.textContent === text ? caption : null, elias, row.querySelector?.('b'));
+    const clip = play(speaker, text, caption?.textContent === text ? caption : null, elias, row.querySelector?.('b'), tone);
     if (!clip) return;
     clip.row = row;
     clip.ambient = ambient;
-    clip.cover?.(row.querySelector?.('span'));
+    const words = tone && row.querySelector?.('.callWords');
+    if (words) clip.cover(words, words.textContent);
+    else clip.cover?.(row.querySelector?.('span'));
     // Compact layouts keep the row being spoken on screen.
     row.classList?.add('speaking');
     requestAnimationFrame(function frame() {
@@ -490,7 +513,14 @@ export function createVoice(output, load = fetchVoice,
     });
     return clip;
   }
-  const status = {subtitle, recall, speaking: () => !!current || !!queue.length,
+  // A caption may say more than the recording, so the line is named apart.
+  const call = (speaker, text, row, tone) =>
+    row?.isConnected && find(speaker, text) && output() ? say(speaker, text, row, false, false, tone) : undefined;
+  function warm(speaker, text) {
+    const line = find(speaker, text), out = line && output();
+    if (out) request(line.path, out.ctx);
+  }
+  const status = {subtitle, recall, call, warm, speaking: () => !!current || !!queue.length,
     busy: () => !!queue.length || !!current && !current.ambient};
   const page = elias => (speaker, text, caption, heading) => {
     unqueue();

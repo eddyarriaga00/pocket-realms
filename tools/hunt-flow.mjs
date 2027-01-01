@@ -123,7 +123,7 @@ console.log('6 sparse journal and bridge recovery cases passed');
   let cue;
   document.body.append=b=>{cue=b};
   const tap=()=>cue.onclick({preventDefault:noop,stopPropagation:noop});
-  for(const hz of [15,30,60,120])for(const route of ['supper','old','calm','reading',1.1,4.12,5.4]){
+  for(const hz of [15,30,60,120])for(const route of ['supper','old','calm','reading',4.12,5.4,6]){
     let saves=0;
     cue=null;
     const f={step:0,child:{done:true},dawn:{road:true},seen:{}};
@@ -133,11 +133,11 @@ console.log('6 sparse journal and bridge recovery cases passed');
     const poses=[],captions=[];
     const h=createHunt({P,T:1,save:()=>saves++,available:()=>true,release:noop,sfx:noop,buzz:noop,refresh:noop,
       gentle:()=>route==='calm',lie:on=>poses.push(on?'ground':'run'),
-      buckle:()=>poses.push('knee'),say:(_,line)=>captions.push(line)});
+      buckle:()=>poses.push('knee'),say:(_,line)=>captions.push(line),
+      call:line=>{captions.push(line)},speaking:()=>false,warm:noop});
     h.tick(1/hz);
     if(typeof route==='number'){
-      tap(); // The tap that closed supper cannot also dismiss the fall.
-      assert.ok(h.busy());
+      assert.equal(cue,null,'Skip offered before the lines');
       for(let i=0;i<Math.ceil(hz*route);i++)h.tick(1/hz);
       tap();tap();
       assert.equal(saves,1);
@@ -152,7 +152,7 @@ console.log('6 sparse journal and bridge recovery cases passed');
         assert.ok(P.y>=y-1e-6&&P.y-y<=2.1/hz,'cedar stride reversed or skipped');
       }
       assert.deepEqual(poses,['run','knee','ground']);
-      assert.equal(captions.length,3);
+      assert.deepEqual(captions.slice(1),['Behind you: “Come here.”','Ahead, too close: “Come here.”']);
       assert.equal(saves,1);
     }else{
       assert.equal(cue,null);
@@ -164,3 +164,56 @@ console.log('6 sparse journal and bridge recovery cases passed');
   }
 }
 console.log('28 supper runs, skip timings, older storm saves, paused pages and reduced motion cases passed');
+// A busy or slow voice holds the run, and an interrupted line resumes in place.
+{
+  const noop=()=>{},frames=[];
+  globalThis.requestAnimationFrame=fn=>frames.push(fn);
+  const flight=({prior=0,load=0}={})=>{
+    const f={step:0,child:{done:true},dawn:{road:true,flight:1},seen:{}};
+    const P={x:ROAD.wake[0],y:ROAD.wake[1],stats:{lostForest:f}};
+    const w={f,P,now:0,paused:false,prone:false,clips:[]};
+    w.h=createHunt({P,T:1,save:noop,available:()=>!w.paused,release:noop,sfx:noop,buzz:noop,refresh:noop,
+      gentle:()=>false,lie:on=>w.prone=on,buckle:()=>w.prone=true,say:noop,warm:noop,
+      speaking:()=>w.now<prior||w.clips.some(c=>c.live),
+      call:(text,tone)=>{const c={text,resume:tone.resume||0,from:w.now+load,at:w.h.state.t,prone:w.prone,stopped:false,
+        get time(){return this.resume+Math.max(0,w.now-this.from)},
+        get live(){return !this.stopped&&this.time<1.14},stop(){this.stopped=true}};w.clips.push(c);return c}});
+    w.tick=()=>{w.now+=1/60;w.h.tick(1/60)};
+    w.until=done=>{for(let i=0;!done();i++){assert.ok(i<1800,'flight stalled');w.tick()}};
+    w.pause=()=>{w.paused=true;frames.splice(0).forEach(fn=>fn());w.paused=false};
+    return w;
+  };
+  const together=clips=>{
+    for(const [c,at] of [[clips.at(-2),2.3],[clips.at(-1),3.86]]){
+      assert.ok(Math.abs(c.at-at)<.05,'line drifted from the run: '+c.at);
+      assert.ok(!c.prone,'line began after the fall');
+    }
+  };
+  for(const delay of [{prior:8},{load:2}]){
+    const w=flight(delay);
+    w.until(()=>w.now>3.5);
+    assert.equal(w.h.state.t,2.3);
+    assert.ok(!w.P.moving&&!w.prone);
+    w.until(()=>!w.h.state.ph);
+    assert.equal(w.clips.length,2);together(w.clips);
+    assert.ok(!w.f.dawn.flight);
+  }
+  // Early, middle and end of each of the two words, on both lines.
+  for(const line of [0,1])for(const at of [.02,.15,.45,.65,.8,1.1]){
+    const w=flight(),key=line?'flinch':'glance';
+    w.until(()=>w.clips[line]?.time>=at);
+    const pose=()=>[w.h.state.t,w.h.state.foot,w.P.x,w.P.y,w.prone,w.h.view().heed[key],w.h.state.landed];
+    const before=pose(),cursor=w.clips[line].time;
+    w.pause();
+    assert.ok(w.clips[line].stopped);
+    assert.deepEqual(pose(),before,'pause changed the pose');
+    w.until(()=>w.clips.length===line+2);
+    assert.equal(w.clips[line+1].resume,cursor);
+    assert.deepEqual(pose(),before,'restart moved the runner');
+    if(at<.15)w.until(()=>w.h.view().heed[key]>.9);
+    w.until(()=>!w.h.state.ph);
+    assert.equal(w.clips.length,3);together(w.clips.filter(c=>c!==w.clips[line+1]));
+    assert.ok(w.prone&&!w.f.dawn.flight);
+  }
+}
+console.log('held and resumed flight calls stay with the run');

@@ -88,7 +88,7 @@ import {termChapters,termCast,restoreTerm,prepareFieldRequests} from './eclipse/
 import {openHallPlan} from './eclipse/hall-plan.js';
 import {forestBounds,wardBounds,storyMini,compassOverlay,openSurvey} from './eclipse/atlas.js';
 import {remember,tombstone,recordedSave} from './eclipse/memorial.js';
-import {sceneCue,createHunt,cedarHit,mareEarned,ROAD} from './eclipse/hunt.js';
+import {sceneCue,createHunt,cedarHit,mareEarned,ROAD,CALL} from './eclipse/hunt.js';
 import {passage,awakening,restoreAwakening,memories,sealReady,SNARE,lampPaving} from './eclipse/passage.js';
 import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {restoreSwords,equippedSword,swordPerk,wieldSword,seekSword,swordRack} from './eclipse/swords.js';
@@ -1430,7 +1430,7 @@ function chat(name, msg, cls = '', voice = null, narration = false) {
       msg.startsWith(P.name+' ')&&/ (found |woke |rose to Rank |reached Floor )/.test(msg)))return;
   const row = document.createElement('div');
   row.className = 'line ' + cls; row.innerHTML = name ? `<b></b> <span></span>` : `<span></span>`;
-  if (name) row.querySelector('b').textContent = cls==='hunterEcho' ? name+'’s voice' : name;
+  if (name) row.querySelector('b').textContent = cls.includes('hunterEcho') ? name+'’s voice' : name;
   row.querySelector('span').textContent = msg;
   /* Both HUD layouts use the same speaker and line. */
   document.getElementById('siteBanner')?.remove();
@@ -18494,6 +18494,18 @@ HUNT=createHunt({P,T,sfx,prepareHunterAudio,shake,buzz,available:()=>!paused&&!d
     document.querySelector('#subs .huntLine')?.remove();
     chat(who,text,'sys huntLine');
   },
+  call(text,tone){
+    document.querySelector('#subs .huntLine')?.remove();
+    return chat('Elias',text,'sys huntLine hunterEcho',{subtitle:(_,__,row)=>{
+      // The direction is essential on a single speaker, even in Voices Only.
+      const words=document.createElement('span'),i=text.indexOf(':');
+      words.className='callWords';
+      words.textContent=text.slice(i);
+      row.querySelector('span').replaceChildren(text.slice(0,i),words);
+      return CH.voice.call('Elias',CALL,row,tone);
+    }});
+  },
+  speaking:()=>CH.voice.busy(),warm:text=>CH.voice.warm('Elias',text),
   save:()=>save(true),place:(x,y)=>forestPlace(x*T,y*T),
   refresh(){qtCache=forestGoal();qtT=0;useMoreT=0;renderUsePrompt();renderQuest()},
   camera(){camRecentre()},lie:on=>setStance(on?'crawl':''),buckle:()=>setStance('crouch'),pick(){P.pickAt=performance.now()},

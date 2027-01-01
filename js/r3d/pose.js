@@ -821,6 +821,15 @@ export function landingPose(ch,load,ground){
   turn('DEF-neck',X,-.13);turn('DEF-head',X,-.15);
   turn('DEF-upper_armL',Z,.36);turn('DEF-upper_armR',Z,-.21);
 }
+// A look back over one shoulder, then a recoil from a voice close ahead.
+export function heedPose(ch,glance,flinch){
+  const B=ch.bones,rot=(n,ax,a)=>{if(a)B[n]?.quaternion.multiply(_q.setFromAxisAngle(ax,a))};
+  rot('DEF-spine002',Y,.2*glance);rot('DEF-spine003',Y,.34*glance);
+  rot('DEF-neck',Y,.42*glance);rot('DEF-head',Y,.5*glance);
+  rot('DEF-spine001',X,-.14*flinch);rot('DEF-spine002',X,-.15*flinch);
+  rot('DEF-neck',X,.18*flinch);rot('DEF-head',X,.16*flinch);
+  rot('DEF-upper_armL',Z,.5*flinch);rot('DEF-upper_armR',Z,-.5*flinch);
+}
 export function bracePose(ch,kneel,jolt,ground){
   if(kneel<=0&&jolt<=0)return;
   const B=ch.bones,hips=B['DEF-hips'];

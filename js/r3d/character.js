@@ -1,7 +1,7 @@
 import {forms,sequence} from '../eclipse/boxing.js';
 import {replyGap} from '../eclipse/thread.js';
 import {palmLocal} from './grip.js';
-import {reach,plant,foldLeg,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,bracePose,landingPose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
+import {reach,plant,foldLeg,fist,cutPose,startCut,carryPose,support,shoulderGun,dashPose,hookPose,swimPose,downPose,stancePose,bracePose,heedPose,landingPose,twistHips,aerialPose,HILT,hiltLocal,bowPose,BOW_GRIP,HILT_L} from './pose.js';
 import {registrarHat,bramCap,pellFrames,nettleComb} from './registrar.js';
 import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
@@ -1961,6 +1961,7 @@ export function animate(ch, dt, st = {}) {
   if (st.aerial || ch.aerialW > .02) { if (st.aerial) ch.aerialKind = st.aerial; ch.aerialW = (ch.aerialW || 0) + ((st.aerial ? 1 : 0) - (ch.aerialW || 0)) * Math.min(1, dt * 9); aerialPose(ch, ch.aerialKind, dt, ch.aerialW); }
   if (st.brace?.absorb!=null) landingPose(ch,st.brace.absorb,st.brace.ground);
   else if (st.brace) bracePose(ch, st.brace.kneel, st.brace.jolt, st.brace.ground);
+  if (st.heed) heedPose(ch, st.heed.glance, st.heed.flinch);
   if (st.down > 0) downPose(ch, Math.min(1, +st.down));
   else if (st.stance || ch.stanceOn) { const k = Math.min(1, dt * 11), busy = ch.swingT > 0 || ch.hookT > 0;
     ch.guardW = (ch.guardW || 0) + ((st.stance === 'guard' && !busy ? 1 : 0) - (ch.guardW || 0)) * k;
