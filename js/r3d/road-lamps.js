@@ -289,8 +289,8 @@ function buildMarker(site,height,glow,texture){
   // Build only after a bell has been hung, and release it with the site.
   let clay;
   function hangBell(){
-    const pass=site.id==='bell';
-    const x=pass?-.59:0,y=pass?2.07:1.57,z=pass?.39:-.035;
+    const pass=site.id==='bell',shrine=site.id==='shrine';
+    const x=pass?-.59:shrine?.765:0,y=pass?2.07:shrine?1.959:1.57,z=pass?.39:shrine?-.77:-.035;
     k.add(k.cube,cut,x,y,z,.047,.043,.22);
     k.beam(rope,x,y,z+.084,x,y-.241,z+.084,.022);
     k.add(k.rock,0xde6737,x,y-.342,z+.084,.211,.263,.211);
@@ -298,6 +298,8 @@ function buildMarker(site,height,glow,texture){
     k.add(k.log,linen,x,y-.397,z+.084,.246,.019,.246);
     k.add(k.rock,brass,x,y-.479,z+.084,.078,.088,.078);
     clay=k.finish('The answering bell');
+    clay.geometry.translate(-x,-y,-z);
+    clay.position.set(x,y,z);
     if(texture)weatherSurface(clay,texture);
     root.add(clay);
   }
@@ -319,13 +321,19 @@ function buildMarker(site,height,glow,texture){
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));
   if(halo){halo.position.set(u,y,v+.107);root.add(halo)}
   const x=root.position.x+u,z=root.position.z+v,h=root.position.y+y;
-  let last,litAt=-10;
+  let last,litAt=-10,wasHung,rangAt=-10;
   return {
     root,
     tick(lit,t,lightAt,story){
-      const hung=site.id==='hearth'&&story==='home'||site.id==='bell'&&story==='pair';
+      const hung=site.id==='hearth'&&story==='home'||site.id==='bell'&&story==='pair'||site.id==='shrine'&&story==='fox';
       if(hung&&!clay)hangBell();
-      if(clay)clay.visible=hung;
+      if(hung&&wasHung===false&&t>0)rangAt=t;
+      wasHung=hung;
+      if(clay){
+        clay.visible=hung;
+        const swing=t-rangAt;
+        clay.rotation.z=hung&&swing>0&&swing<3?.36*Math.sin(swing*13)*Math.exp(-1.55*swing):0;
+      }
       if(last===false&&lit&&t>0)litAt=t;
       if(last!==lit){
         last=lit;

@@ -86,5 +86,18 @@ for(const site of outposts){
   assert.equal(released,created,site.id);
 }
 assert.equal(maps,6);
+// The little bell travels from the prayer to exactly one destination. Loading
+// a completed save or turning motion off must not replay the swing.
+for(const [id,key] of [['shrine','fox'],['hearth','home'],['bell','pair']]){
+  const site=outposts.find(s=>s.id===id);
+  const update=(bell,t)=>draw(true,site.x,site.z,{...original,errands:{bell}},t);
+  update(key,5);
+  const clay=scene.getObjectByName('The answering bell');
+  assert.ok(clay?.visible);assert.equal(clay.rotation.z,0);
+  update('house',6);assert.ok(!clay.visible);
+  update(key,7);update(key,7.1);assert.notEqual(clay.rotation.z,0);
+  update(key,0);assert.equal(clay.rotation.z,0);
+  draw(false,0,0,original,0);
+}
 console.log('Landmark peak',peak,'vertices.',released,'buffers released');
 assert.ok(peak<24000);

@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({response,body:await response.text() + `
         window.meadow={
+          canMeasure:()=>!CH.voice?.busy?.()&&!CH.par?.some(q=>q.run!=null)&&!CH.heel&&childReady(),
           spot(){
             const g=childGoalPx();
             forestPlace(g.x,g.y+T);
@@ -209,6 +210,20 @@ const assert = require('node:assert/strict');
     await shot('name');
     const name=process.env.PIP?'Pip':'Thimble';
     await page.locator('#forestScene footer button').filter({hasText:name}).tap();
+    // The chosen name is spoken before the walk starts. A reload mid-reply
+    // deliberately reopens the question with neither name committed.
+    if(!process.env.QUIET){
+      await page.waitForFunction(n=>document.querySelector('#forestScene p')?.textContent?.startsWith(n+'.'),name);
+      assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said?.cricket),undefined);
+      if(process.env.RELOAD_REPLY){
+        await reopen();
+        await page.waitForSelector('#forestScene.live');
+        assert.equal(await page.evaluate(()=>__game.P.stats.lostForest.child.said?.cricket),undefined);
+        await page.locator('#forestScene footer button').filter({hasText:name}).tap();
+      }
+    }
+    await page.waitForFunction(n=>__game.P.stats.lostForest.child.said?.cricket===n&&!document.querySelector('#forestScene[open]'),name);
+    if(!process.env.QUIET)assert(files.includes('reply-'+avatar+'-'+(name==='Pip'?119:120)+'.mp3'));
     await outside('naming');
     await shot('walk');
     await page.evaluate(()=>meadow.away());
@@ -223,6 +238,8 @@ const assert = require('node:assert/strict');
     await page.locator('#subs').filter({hasText:name}).waitFor();
     await shot('bridge');
     await page.evaluate(()=>meadow.spot());
+    // Taps during the bridge reading or Elias’s approach line are intentionally ignored.
+    await page.waitForFunction(()=>meadow.canMeasure());
     await action('Stand straight');
     assert.ok((await page.locator('#forestScene p').innerText()).includes(name));
     assert.deepEqual(errors,[]);

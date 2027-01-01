@@ -4279,6 +4279,7 @@ export async function createR3D(G) {
   // Build once on approach. All the timber, brass and glass share one draw.
   const roadProps=new Map();
   function roadProp(id){
+    const bottles=[];
     const bits=[],wood='#6c3d25',iron='#332535',gold='#c58941';
     function put(g,col,x,y,z){
       const c=new T.Color(col),a=new Float32Array(g.attributes.position.count*3);
@@ -4310,18 +4311,31 @@ export async function createR3D(G) {
       for(const y of [.08,.4])box(.68,.051,.46,iron,0,y,0);
       box(.75,.075,.52,'#945739',0,.49,0);
       box(.42,.019,.55,'#7a203d',0,.538,0);
+      box(.48,.007,.154,'#eedbb4',-.076,.552,.182);
       for(const x of [-.22,0,.22]){
-        const z=x ? .04 : -.06;
+        const start=bits.length,z=x ? .04 : -.06;
         round(.069,.086,.20,x?'#316866':'#9f4026',x,.645,z);
         round(.088,.088,.063,'#efd5a0',x,.64,z);
         round(.032,.07,.052,gold,x,.77,z);
         round(.032,.032,.06,wood,x,.82,z);
+        // Pivot at the foot of each vial for the comparison and the handover.
+        const shape=mergeGeo(bits.splice(start)).translate(-x,-.54,-z);
+        const vial=new T.Mesh(shape,new T.MeshLambertMaterial({vertexColors:true}));
+        vial.position.set(x,.54,z);bottles.push(vial);
       }
     }
     const prop=new T.Mesh(mergeGeo(bits),new T.MeshLambertMaterial({vertexColors:true}));
     if(id==='lantern'){
       const light=new T.Mesh(new T.CylinderGeometry(.124,.124,.29,8),new T.MeshBasicMaterial({color:'#ffdc88'}));
       light.position.set(-.31,1.205,0);prop.add(light);
+    }
+    for(const bottle of bottles)prop.add(bottle);
+    if(id==='quack'){
+      const spot=new T.CircleGeometry(.05,9);
+      for(const x of [-.22,0]){
+        const stain=new T.Mesh(spot,new T.MeshBasicMaterial({color:x?0xbca578:0x9c2933}));
+        stain.rotation.x=-Math.PI/2;stain.position.set(x,.557,.19);prop.add(stain);
+      }
     }
     scene.add(prop);roadProps.set(id,prop);
     return prop;
@@ -4330,13 +4344,36 @@ export async function createR3D(G) {
     for(const prop of roadProps.values())prop.visible=false;
     if(G.cut||G.cine||G.indoor)return;
     for(const v of G.villains){
-      const here=G.visitPanel?.dataset.villain===v.id;
-      if(!v.fighting)person(v.ref,v.costume??=look3(v.look,{sword:false,modern:1,...v.garb}),v.x,v.y,v.yaw,dt,
-        {listening:v.near,talk:here&&!G.gentle});
+      const panel=G.visitPanel,here=panel?.dataset.villain===v.id;
+      const testing=here&&panel.dataset.action==='reason'&&v.id==='quack';
+      if(!v.fighting)person(v.ref,v.costume??=look3(v.look,{sword:false,modern:1,...v.garb}),v.x,v.y,testing?1.79:v.yaw,dt,
+        {directed:here,listening:v.near,talk:here&&v.id!=='quack'&&panel.dataset.reader!=='Narrator'&&!G.gentle});
       if(v.mended&&v.id==='snare')continue;
       const prop=roadProps.get(v.id)||roadProp(v.id);
       const x=v.propX,z=v.propZ;
       prop.position.set(x,gy(x*TS,z*TS),z);prop.visible=true;
+      if(v.id==='quack'){
+        // Stay in the world. Paused scenes use their own clock, never game time.
+        const action=here&&panel.dataset.action;
+        const elapsed=action&&!G.gentle?(performance.now()-panel.actionStart)/1000:10;
+        // Water dries away. Only the real tonic leaves a mark.
+        for(let i=0;i<2;i++){
+          const stain=prop.children[3+i],age=elapsed-.4-i*.55;
+          stain.visible=testing&&age>0&&(i===1||age<1.18);
+          if(stain.visible)stain.scale.setScalar(clamp(age*4)*(i?1:clamp((1.18-age)*2)));
+        }
+        for(let i=0;i<3;i++){
+          const bottle=prop.children[i],side=i-1;
+          bottle.visible=!v.fighting;
+          const pour=action==='reason'&&i!==2?Math.sin(Math.PI*clamp((elapsed-.55*i)/1.04)):0;
+          const give=action==='thanks'&&side?clamp((elapsed-.13*i)/.83):0;
+          // Roll around the edge of the base, keeping the vial on the wood.
+          bottle.rotation.x=.86*pour;
+          bottle.position.y=.55+.086*Math.sin(bottle.rotation.x);
+          bottle.position.z=(side?.007:-.073)+.21*give;
+          bottle.scale.setScalar(1-give*give);
+        }
+      }
       if(v.id==='lantern')prop.children[0].material.color.setHex(v.mended?0xffdc88:0x8bdaea);
     }
   }

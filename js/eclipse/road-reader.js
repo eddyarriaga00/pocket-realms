@@ -85,6 +85,8 @@ export function readStory(offer,s,commit,pin,finish){
     if(!gate)return;
     const reader=pageReader(who,line.textContent);
     if(offer.villain&&reader==='Narrator')speaker.textContent='Your journal';
+    if(offer.signs&&reader!=='Narrator'&&reader!=='You')speaker.textContent=reader+' · memory';
+    d.dataset.reader=reader;
     clip=sceneVoice()?.play(reader,line.textContent,line,speaker);
     if(clip)gate.hold=clip.held;
     const waiting=!gate.check();
@@ -107,28 +109,39 @@ export function readStory(offer,s,commit,pin,finish){
     b.onclick=e=>{e.stopPropagation();if(!closed&&!replying&&d.open&&row.contains(b)&&ready())fn()};
     row.append(b);return b;
   };
-  title.textContent=q.title;
+  const prayer=offer.roadStory==='bell'&&s.at==='shrine';
+  const sign=offer.signs?.[s.part];
+  title.textContent=prayer?'In memory of my brother · The kiln porter':
+    sign||q.title;
   // These observations come from the journal, not the selected hero.
-  speaker.textContent=gate&&s.speaker==='You'?'Your journal':
+  speaker.textContent=gate&&s.speaker==='You'&&narrated('story-page',s.line)?'Your journal':
     gate&&s.speaker==='Nell'?'Nell’s letter':s.speaker;
   line.textContent=s.line;
   function respond(a){
     const answer=commit(a.next);
     if(!answer){end();return}
     d.dataset.answered='yes';
+    d.dataset.action=answer.short?'short':a.next;
+    d.actionStart=performance.now();
+    if(prayer)title.textContent=q.title;
+    let reward=answer.reward;
+    if(offer.signs){
+      title.textContent=answer.short?q.title:offer.signs[a.next==='thanks'?'after':a.next]||q.title;
+      if(a.next==='reason'&&!answer.short)reward='Willow bark tomorrow · '+reward;
+    }
     // Stop the old take before its caption is replaced.
     clip?.stop();clip=null;gate?.restart();
     speaker.textContent=answer.heading??(answer.next.done?'Story complete':sites[s.at].name);
     line.textContent=answer.reply;
     d.querySelector('.roadWords').scrollTop=0;
-    next.textContent=answer.next.done?answer.reward:answer.next.hint;
+    next.textContent=answer.next.done?reward:answer.next.hint;
     row.replaceChildren();
-    button('Continue',end);
+    button(offer.signs&&a.next==='fight'?'Break the bottles':'Continue',end);
     const answered=performance.now();
     // Place the destination action away from rapid taps on Continue.
     if(!answer.next.done&&!answer.following)button(answer.hasPin?'Replace map pin':'Mark trail',()=>{if(performance.now()-answered>350){pin();end()}});
     else if(answer.following)next.textContent+='  ·  Trail marked';
-    speak(offer.villain?s.speaker:'Narrator');
+    speak(offer.villain?(answer.heading??s.speaker):'Narrator');
     focusStory(d,row.children);
   }
   // Only a spoken action is said first. Closing during it commits nothing.
@@ -138,7 +151,7 @@ export function readStory(offer,s,commit,pin,finish){
     const said=replyLine(a.label);
     if(!said){respond(a);return}
     clip?.stop();clip=null;gate?.restart();
-    speaker.textContent='You';
+    d.dataset.reader=speaker.textContent='You';
     line.textContent=said;
     row.replaceChildren();
     replying=sayReply(said,{caption:line,heading:speaker,alive:()=>!closed&&d.open&&d.isConnected,

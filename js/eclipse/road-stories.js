@@ -74,13 +74,13 @@ const echo=tale('bell','A Bell for Two',{
   start:f=>step('bell','Listen','Second bell','Listen beneath the bronze bell at Snowbell in the northern pass.','You',
     'One long note behind me. Two quick ones from the east. A child has scratched a fox into the beam, with two little strokes beneath its paw.',
     act('Follow the sound','fox','I know the outline of those ears. There’s a stone fox under a red gate east of the pass.')),
-  fox:f=>step('shrine','Lift','Paper prayer','Lift the paper prayer at Hollow Shrine, east of Snowbell.','Kiln porter',
-    '“My brother made that answering bell out of river clay. I used to hear it on the road home. Now the wind rings it for an empty house. I can’t decide where it belongs.”',
-    act('Carry it back to his hearth','house','I wrap the bell in my scarf. Two cups are drawn beside a broken chimney on the back of the prayer. Ash Lodge.'),
+  fox:f=>step('shrine','Lift','Paper prayer','Lift the paper prayer at Hollow Shrine, east of Snowbell.','You',
+    brokenRoad(f)?'I know that feeling.':'Can I help?',
+    act('Carry it to the porter’s hearth','house','I wrap the bell in my scarf. Two cups are drawn beside a broken chimney on the back of the prayer. Ash Lodge.'),
     act('Keep it on the pass','pass','I take the bell down for a moment. It could hang beside the big one, where the porter takes his cart.')),
   house:f=>step('hearth','Hang','Clay bell','Hang the clay bell by the two cups at Ash Lodge.','You',
     brokenRoad(f)?'I know what it is to listen for a sound in an empty house. I find a nail beside the cups.':'One blue cup, one brown. The little bell will fit under the shelf.',
-    act('Hang it by the cups','home','The bell gives a soft knock. Inside the blue cup is a packet from the porter. “For carrying him home.”','medicine')),
+    act('Hang it by the cups','home','The clay bell rings below the two cups at Ash Lodge. The big bell in the pass rings alone.','medicine')),
   pass:()=>step('bell','Hang','Clay bell','Hang the little bell beside the bronze one at Snowbell.','You',
     'I find a second hook under the eaves. There’s a dark ring in the wood. The little bell hung here once before.',
     act('Let the two bells answer','pair','I pull the rope once. Two notes, just a breath apart. The porter left a wrapped supper behind the post.','food')),
@@ -184,9 +184,9 @@ export function roadTalk(f,name,day){
     if(ledger==='public'||ledger==='private')return ['The seal','The bend west of the north bank. Put it where someone on foot can read it.'];
   }
   if(name==='Kiln porter'){
-    if(bell==='pair')return ['The brothers’ bells','I stop the cart under them now. Even with my eyes closed I know which one he made. His always comes in a little late.'];
-    if(bell==='home')return ['The brothers’ bells','I took the long way home. Made tea for one. When I put my cup back, I heard him. Just once.'];
-    if(bell==='house'||bell==='pass')return ['The clay bell','Hold it by the string. If you carry it in your palm it can’t sing.'];
+    if(bell==='pair')return ['Stop the cart and listen to the brothers’ bells','That wheel can wait.'];
+    if(bell==='home')return ['How’s the tea under the bell at Ash Lodge?','Dusty. I can taste brick in my tea.'];
+    if(bell==='house'||bell==='pass')return ['Where did the big bell come from?','After the war the foundry cast its last shields into bells. The first one still hangs above the logging road.'];
     if(ledger==='shielded')return ['The seal','Even with the kiln hot, I could still read the names for a second. Then they were gone.'];
     if(ledger==='exposed')return ['The seal','The first man off the road today brought me his receipt. He thought I was the one paying out.'];
   }

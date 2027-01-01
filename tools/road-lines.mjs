@@ -6,6 +6,7 @@ import {stories,roadTalk,sites,roadOffers,chooseStep} from '../js/eclipse/road-s
 import {storyPages} from '../js/eclipse/road-reader.js';
 import {nellReply} from '../js/eclipse/woodland.js';
 import {roadTraders,roadFavors,roadMemory} from '../js/eclipse/road-trade.js';
+import {pageReader} from '../js/eclipse/voice.js';
 import {voices} from '../js/eclipse/voices.js';
 
 import {villains,scene,choose,win} from '../js/eclipse/villains.js';
@@ -29,7 +30,7 @@ export function encounterInventory(){
       repaid:choose(deal,id,'repay',6,{coin:v.cut.coin}).reply,
     };
     for(const [branch,text] of Object.entries(branches)){
-      const speaker=branch==='taunt'||text.includes('“')?v.name:'Narrator';
+      const speaker=v.voices?.[branch]||(branch==='taunt'||text.includes('“')?v.name:'Narrator');
       const route=branch==='taunt'||branch==='won'?'subtitle':'story-page';
       const key=JSON.stringify([route,speaker,text]);
       if(!rows.has(key))rows.set(key,{story:id,speaker,branch,text,route});
@@ -98,7 +99,7 @@ export function roadInventory(watch=f=>f){
           }
           continue;
         }
-        add(q.id,reader(s.speaker),s.line,'story-page');
+        add(q.id,pageReader(s.speaker,s.line)==='You'?'You':reader(s.speaker),s.line,'story-page');
         unplayed.add(s.hint).add(s.subject);
         const {x,z}=sites[s.at];
         for(const a of s.actions){

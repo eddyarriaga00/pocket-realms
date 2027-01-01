@@ -1,8 +1,12 @@
 // node tools/chapter-one-voice.mjs — overlapping Chapter One subtitles take turns.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {createVoice,pageReader} from '../js/eclipse/voice.js';
-import {CHILD} from '../js/eclipse/childhood.js';
+import {readFileSync,statSync} from 'node:fs';
+import {CAST_CUES} from '../js/eclipse/cast-cues.js';
+import {NARRATOR_CUES} from '../js/eclipse/narrator-cues.js';
+import {createVoice,pageReader,narrated,VOICE_LINES} from '../js/eclipse/voice.js';
+import {CHILD,supperPages,lastEvening,bannerReply,heelLine,cricketGreeting,postCall} from '../js/eclipse/childhood.js';
+import {jarLine} from '../js/eclipse/cricket-jar.js';
+import {supperMemory} from '../js/eclipse/trail-life.js';
 import {WORK} from '../js/eclipse/handwork.js';
 import {fakeFrames,pass} from './read-time.mjs';
 
@@ -115,5 +119,59 @@ for(const b of chapter){
 for(const work of [WORK.kasumi,WORK.banner])for(const step of work)for(const say of [step.say,step.early])if(say)lines.push(say);
 assert.deepEqual([...new Set(lines.map(line=>line[0]))].sort(),['Elias','Narrator','You']);
 for(const [speaker,text] of lines){const clip=full.play(speaker,text);assert(clip,speaker+': '+text);clip.stop()}
+
+// Lines put together during play, and the hero's own pages, for all six portraits.
+const built=[];
+// The expected reader comes from the authored page, not from pageReader.
+const page=row=>{
+  // A quoted supper page is one take: narrator first, then Elias, indexed under Elias.
+  // In this chapter only Elias and the hero are quoted. A quoted page under a place name is
+  // Elias's take (narrator included). Unquoted pages are narration.
+  const quoted=row[2].includes('“');
+  const speaker=row[1]==='Elias'||quoted&&row[1]!=='You'?'Elias':quoted?'You':'Narrator';
+  assert.equal(pageReader(row[1],row[2]),speaker,row[2]);
+  built.push([speaker,row[2]]);
+};
+const tea=chapter.find(b=>b.mid==='tea');
+for(const said of [{turnedCup:true},{sharedDaikon:true},{turnedCup:true,sharedDaikon:true}])page(supperPages(tea.lines,7,said)[0]);
+for(const tin of ['tin','mother',undefined]){
+  const evening=lastEvening({said:{tin}});
+  for(const row of [...evening.lines,...Object.values(evening.reply),evening.last])page(row);
+}
+for(const name of ['Pip','Thimble']){page(cricketGreeting({said:{cricket:name}}));built.push(['Narrator',heelLine(name)])}
+for(const answer of ['tuck','loose'])built.push(['Narrator',bannerReply(answer)]);
+for(const k of [{},{rel:true,injured:true},{rel:true}])built.push(['Narrator',jarLine(k)]);
+for(const [x,z] of [[442.5,204],[442.5,207]])built.push(['Elias',postCall({},x,z)]);
+const bonds=[{dog:{adopted:true,order:'follow'}},{cat:{adopted:true,order:'follow'}},{dog:{metAt:7,signal:'tap'}},
+  {dog:{metAt:7,signal:'hand'}},{cat:{metAt:7,signal:'blink'}},{cat:{metAt:7,signal:'palm'}}].map(b=>supperMemory({},b));
+for(const text of [...bonds,supperMemory({waved:true}),...['why','tall'].map(mark=>supperMemory({said:{mark}}))])built.push(['Elias',text]);
+for(const b of chapter){
+  if(b.bugs)b.pts.forEach((p,i)=>built.push([i?'Narrator':'You',p[2]]));
+  for(const row of [...(b.lines||[]),...(b.pre||[]),...Object.values(b.reply||{}),
+    ...(b.shore?.lines||[]),...Object.values(b.shore?.reply||{})])page(row);
+  for(const look of b.look||[]){
+    if(look[5]==='banner')page(['','You',look[3]]);
+    else if(look[4])page(['',look[2],look[3]]);
+    // A caption, not a page: same rule as the game's trailReading().
+    else built.push([narrated('subtitle',look[3])?'Narrator':'You',look[3]]);
+  }
+}
+// Pages the walk into the house and the mark add from saved finds.
+const added=[...cut('function childConversation','const HANDS=').matchAll(/\['(kitchen|measure)','(Elias)','((?:[^'\\]|\\.)*)'\]/g)];
+assert.equal(added.length,3);
+for(const [,...row] of added)page(row);
+// Each request must be a real file indexed to these words, this speaker and this portrait.
+for(let hero=1;hero<=6;hero++)for(const [speaker,text] of built){
+  let url;
+  const clip=createVoice(()=>({ctx:{state:'running',currentTime:0},bus:{}}),
+    asked=>{url=asked;return new Promise(()=>{})},{hero:()=>hero}).play(speaker,text);
+  assert(clip,hero+' '+speaker+': '+text);clip.stop();
+  assert(statSync(url).size>1000,url.pathname);
+  const [bank,stem]=url.pathname.split('/sounds/voice/')[1].replace('.mp3','').split('/');
+  assert((speaker==='Narrator'?['narrator']:speaker==='Elias'?['cast','elias']:['cast']).includes(bank),bank+' '+text);
+  const cue=bank==='elias'?{text:VOICE_LINES[stem]}:(bank==='cast'?CAST_CUES:NARRATOR_CUES)[stem];
+  assert.equal(cue.text,text,stem);
+  if(bank==='cast')assert.deepEqual([cue.speaker,cue.avatar],[speaker,speaker==='You'?hero:undefined],stem);
+}
 
 console.log('chapter-one-voice ok');

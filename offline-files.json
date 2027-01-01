@@ -1,4 +1,4 @@
-{"version":1,"id":"9fe01ad7996e","bytes":169573484,"files":[
+{"version":1,"id":"ed60a00a7f6a","bytes":169577407,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -260,8 +260,8 @@
 ["js/eclipse/ridge.js","810b8bdb9da0ca9a",2769],
 ["js/eclipse/rivalries.js","2fd55cd47af8c18e",15304],
 ["js/eclipse/road-lamps.js","ab2882722974479d",3655],
-["js/eclipse/road-reader.js","c911d424110f51f3",7212],
-["js/eclipse/road-stories.js","0868be1ecdb2a044",14840],
+["js/eclipse/road-reader.js","ae13bb3557f2b0a4",7974],
+["js/eclipse/road-stories.js","7e11c1b06c06cb97",14656],
 ["js/eclipse/road-trade.js","4fd65c62a9a23e36",10368],
 ["js/eclipse/road-watch.js","1cfb49c27b71c73b",7533],
 ["js/eclipse/school-ring.js","1ae3062d114de5e5",7448],
@@ -290,7 +290,7 @@
 ["js/eclipse/trails.js","2e40940ba4297f31",2676],
 ["js/eclipse/tutorials.js","fed4e5587854e218",4030],
 ["js/eclipse/valley-chart.js","5c4f7a8d225a32f4",3034],
-["js/eclipse/villains.js","a1dab494fd5ee0d2",12111],
+["js/eclipse/villains.js","019ce24b5182e412",12462],
 ["js/eclipse/voice.js","0a81b4a4463c0a28",21035],
 ["js/eclipse/voices.js","ba53d90a165a0397",23857],
 ["js/eclipse/walk-in.js","da52992a9c7fb994",4696],
@@ -316,7 +316,7 @@
 ["js/forecast.js","719c9f493eeacf31",2742],
 ["js/furniture.js","87a140c842e2e72e",4842],
 ["js/game-viewport.js","a2e0e677bfe815c1",4340],
-["js/game.js","2ba0364724a8d90c",1406448],
+["js/game.js","bcdf3ebd3abff622",1406615],
 ["js/gliders.js","d7cd8c5684c82183",3070],
 ["js/golf.js","5c11a06380edbdb2",5687],
 ["js/ground-items.js","f6b396f71de6a013",4046],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","851a604a7178fc9f",4378],
+["js/launch.js","ac60692d66451992",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","c199f688c19f565b",645],
@@ -443,7 +443,7 @@
 ["js/r3d/registrar.js","9ab917bfed34ba89",9047],
 ["js/r3d/rest.js","4ba18a6c15b5cb47",8474],
 ["js/r3d/river.js","112a377976f2cb9d",7888],
-["js/r3d/road-lamps.js","9bf32828b4fcaf2f",16078],
+["js/r3d/road-lamps.js","c70e3902fbacc263",16473],
 ["js/r3d/roadside.js","c2a9e5f571d8b3d2",2216],
 ["js/r3d/room-cache.js","9c99891f60f84fbc",1572],
 ["js/r3d/rooms3d.js","7e88b1f4e1de415b",47366],
@@ -486,7 +486,7 @@
 ["js/r3d/woodland-fauna.js","11bf18d83cfe455e",17233],
 ["js/r3d/woodland.js","d35ec44de1774e34",17737],
 ["js/r3d/worktables.js","0bd8e1f6cc46597b",4241],
-["js/r3d/world3d.js","6d98936c6fcf6562",809302],
+["js/r3d/world3d.js","eabbc9fa9e7dcd3b",811339],
 ["js/race.js","3dc9524c51a10df0",12575],
 ["js/rampage.js","032fbcb8c39dcc67",4526],
 ["js/relay-sites.js","30fd4d88e65bf285",3994],
@@ -2897,5 +2897,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","91edca484457164c",296329]
+["updates.json","202d439b09125d99",296724]
 ]}

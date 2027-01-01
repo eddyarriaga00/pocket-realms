@@ -4434,14 +4434,15 @@ function confront(id){
     challenge=!!result.fight;
     const reward=result.short?'Needs '+(result.short[0]==='coin'?tradeMoney(result.short[1]):result.short[1]+' '+ITEM_NAMES[result.short[0]]):rogueReward(result);
     if(!result.short&&!result.fight){sfx('cord');save(true)}
-    return {next:{done:true},reply:result.reply,reward:result.fight?'Leave the area to retreat':reward,heading:v.name};
+    return {next:{done:true},reply:result.reply,reward:result.fight?'Leave the area to retreat':reward,
+      heading:result.short?v.name:v.voices?.[key==='thanks'?'after':key]||v.name,short:!!result.short};
   };
   try{
-    readStory({title:v.title,villain:id},s,commit,()=>{},()=>{
+    readStory({title:v.title,villain:id,signs:v.signs},s,commit,()=>{},()=>{
       keeperOpen=false;releaseControls();paused=overlayOpen();resetTiming();
       useMoreT=0;
       if(challenge&&f===P.stats.lostForest&&!P.dead&&!saveSuspended&&BRAWL.villain(v.x*T,v.z*T,v))
-        chat(v.name,v.taunt,'bark');
+        chat(v.voices?.taunt||v.name,v.taunt,'bark');
       renderUsePrompt();renderJournal();
     });
   }catch(e){keeperOpen=false;paused=overlayOpen();throw e}
@@ -18838,7 +18839,8 @@ const G3 = {
       const v=rogues.byId(visit.dataset.villain);
       if(!v)return null;
       const yaw=rogues.encounterYaw(P.x/T-v.x,P.y/T-v.z);
-      return {id:'road-'+v.id,at:{x:v.x,y:v.z},yaw,
+      const stall=v.id==='quack';
+      return {id:'road-'+v.id,at:{x:v.x+(stall?.35:0),y:v.z},yaw,
         pitch:.12,y:1.04,dist:innerWidth>gameHeight?3.22:2.77,gnd:true,snap:true};
     }
     if(visit?.id==='roadReader')return errands.roadShot(visit,(performance.now()-visit.pageStart)/1000,innerWidth>gameHeight,this.gentle);

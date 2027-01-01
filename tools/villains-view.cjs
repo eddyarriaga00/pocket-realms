@@ -46,7 +46,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
         await page.waitForTimeout(580);
         assert.deepEqual(errors,[]);
         assert.equal(await page.locator('#recovery[open]').count(),0);
-        assert.equal(await page.locator('#roadReader strong').innerText().then(t=>t.toLowerCase()),name.toLowerCase());
+        assert.equal(await page.locator('#roadReader strong').innerText().then(t=>t.toLowerCase()),(name==='Ansel Reave'?(wide?'Reed cutter':'Net mender')+' · memory':name).toLowerCase());
         if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+layout+'-'+name.split(' ')[0]+'.jpg'});
       };
       try{

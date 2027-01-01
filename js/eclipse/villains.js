@@ -4,6 +4,12 @@ import {heroAge} from './growth.js';
 
 export const reach=1.9;
 export const fightAge=15;
+// The voices at Ansel’s stall recall actual traveler reports.
+const water={
+  rumor:'A man in a plum coat sells fever water north of the stream. Ansel Reave. It smells like the stream, too.',
+  mended:'Ansel Reave sells willow bark now. Real stuff. Somebody shamed him into it.',
+  bargain:'I bought Reave’s water because you nodded. My boy’s fever never shifted.'
+};
 export const villains=[
   {id:'snare',name:'Hob Tallis',x:444,z:240,yaw:-1.6,ty:'snare',role:'Trapper',title:'Wire under the leaves',
     look:{hair:'ember',style:'short'},
@@ -50,24 +56,31 @@ export const villains=[
   {id:'quack',name:'Ansel Reave',x:437,z:213.5,yaw:1.6,ty:'quack',role:'Hawker',title:'Fever water',
     look:{hair:'ink',style:'short'},
     garb:{shirt:'#6b2440',coat:'#6b2440',trim:'#f0d27a',legs:'#2b2430',boots:'#1c151a',scarf:'#e6c25a',cap:'#44172a',face:6,avatar:5},
-    meet:'“Twelve mon a bottle. Yes, it’s stream water. When your little one’s burning up, you’ll pay twice that. Ask the last father who came through.”',
-    child:'“You saw me fill these at the stream? Keep quiet. Those families think it’ll cure a fever.”',
-    rumor:'A man in a plum coat sells fever water north of the stream. Ansel Reave. It smells like the stream, too.',
-    reason:{label:'Test his cure · 1 tonic',cost:['tonic',1],
-      reply:'I pour both on white cloth. Mine leaves a red stain. His leaves none. “Fine. Fine! I did learn one real remedy. Come tomorrow.”'},
+    // A warning remembered at the stall. Ansel shows his wares, the player
+    // tests his claim, and the buyer gets the last word on an endorsement.
+    meet:water.rumor,
+    child:water.rumor,
+    rumor:water.rumor,
+    reason:{label:'Test his cure · 1 tonic',cost:['tonic',1],reply:'There is more to you than that.'},
     report:'I copy his label so I can show it to someone at the infirmary. He packs his bottles before the ink is dry.',
     cut:{label:'Vouch for him · 35 mon',coin:35,reply:'I nod along while he sells. He slides my cut under a bottle.'},
-    fight:{label:'Smash his stock',reply:'Ansel snatches up his walking cane. “That is a month of bottles!”',
+    fight:{label:'Smash his stock',reply:'I have doubts.',
       won:'He flees without the strongbox. He’d saved the good gel for himself.',gift:['gel',5]},
-    taunt:'Philistine!',
-    mended:'“Proper willow bark. Don’t look so surprised.” He hands over two corked bottles. “No charge. Don’t tell anyone.”',
+    taunt:'I should have listened.',
+    tomorrow:'Remember our talk?',
+    mended:water.mended,
     thanks:['tonic',2],
-    after:'“Three mon a cup, and it works. My old teacher would faint.”',
-    bargain:'“My endorser! Stand there and look recovered.”',
-    news:{mended:'Ansel Reave sells willow bark now. Real stuff. Somebody shamed him into it.',
+    after:'I’m glad I listened.',
+    bargain:water.bargain,
+    signs:{meet:'Fever cure · 12 mon',child:'Fever cure · 12 mon',reason:'Your tonic stains red · His dries clear',
+      tomorrow:'Willow bark due tomorrow',mended:'Two tonics set aside for you',after:'Willow bark · 3 mon',
+      bargain:'Your endorsement · 35 mon',fight:'Fever cure · 12 mon'},
+    voices:{meet:'Reed cutter',child:'Net mender',mended:'Reed cutter',bargain:'Pass courier',
+      tomorrow:'You',after:'You',fight:'You',taunt:'You',reason:'You'},
+    news:{mended:water.mended,
       beaten:'No more fever water up the road. Someone broke the lot.',
       reported:'The infirmary put Ansel Reave’s label on their door. He hasn’t been back.',
-      bargain:'I bought Reave’s water because you nodded. My boy’s fever never shifted.'}}
+      bargain:water.bargain}}
 ];
 export const byId=id=>villains.find(v=>v.id===id)||null;
 const ends=['mended','beaten','reported','bargain'],gone=['beaten','reported'];
@@ -133,21 +146,24 @@ export function scene(f,id,day){
   const v=byId(id);
   if(!v||!eligible(f))return null;
   const r=record(f,id),grown=heroAge(f)>=fightAge;
-  const view=(line,actions=[],back='Walk away')=>({at:'villain',speaker:v.name,line,actions,back,close:'Move on'});
+  const view=(part,actions=[],back='Walk away')=>({
+    at:'villain',part,speaker:v.voices?.[part]||v.name,
+    line:part==='tomorrow'&&!v.tomorrow?'“Give me until tomorrow. I owe you something.”':v[part],actions,back,close:'Move on'
+  });
   const fight={label:v.fight.label,next:'fight'};
   const warning=id==='lantern'?'Threaten to report her':'Threaten to report him';
-  if(!r)return view(grown?v.meet:v.child,[
+  if(!r)return view(grown?'meet':'child',[
     ...grown?[fight]:[],
     {label:v.reason.label,next:'reason'},
     {label:grown?warning:'Say you’ll tell a grown-up',next:'report'},
     ...grown?[{label:v.cut.label,next:'cut'}]:[]
   ]);
   if(r.end==='mended'){
-    if(r.thanked)return view(v.after);
-    if(day<=r.day)return view('“Give me until tomorrow. I owe you something.”');
-    return view(v.mended,[{label:'Accept it',next:'thanks'}],'Not now');
+    if(r.thanked)return view('after');
+    if(day<=r.day)return view('tomorrow');
+    return view('mended',[{label:id==='quack'?'Accept both tonics':'Accept it',next:'thanks'}],'Not now');
   }
-  if(r.end==='bargain')return view(v.bargain,[
+  if(r.end==='bargain')return view('bargain',[
     ...grown?[fight]:[],
     {label:'Return the money · '+v.cut.coin+' mon',next:'repay'}
   ]);

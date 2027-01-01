@@ -1,5 +1,5 @@
 // node tools/road-voice.mjs [--require-all] — Road Story line inventory, readers and playback.
-// Every new line requires a recording. --require-all also rejects known gaps.
+// Always strict, including every selectable hero.
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {roadInventory,tradeInventory,encounterInventory} from './road-lines.mjs';
@@ -7,6 +7,7 @@ import {readStory,listenToStory,stopRoadReading} from '../js/eclipse/road-reader
 import {createVoice,setSceneVoice,pageReader} from '../js/eclipse/voice.js';
 import {CAST_CUES} from '../js/eclipse/cast-cues.js';
 import {NARRATOR_CUES} from '../js/eclipse/narrator-cues.js';
+import {byId,choose,scene} from '../js/eclipse/villains.js';
 import {fakeFrames,pass} from './read-time.mjs';
 
 /* ---------- inventory ---------- */
@@ -38,7 +39,7 @@ const notes=[...nell.matchAll(/return '([^']+)'/g)].map(m=>m[1]);
 assert.equal(notes.length,2);
 for(const note of notes)assert.ok(lines.some(l=>l.text===note&&l.speaker==='Narrator'),note);
 
-const people=new Set(['Narrator','Pass courier','Reed cutter','Kiln porter','Net mender','Elias']);
+const people=new Set(['You','Narrator','Pass courier','Reed cutter','Kiln porter','Net mender','Elias']);
 for(const l of lines){
   assert.ok(people.has(l.speaker),l.speaker);
   assert.ok(l.route==='story-page'||l.route==='talk'&&l.speaker!=='Narrator');
@@ -46,48 +47,36 @@ for(const l of lines){
 assert.deepEqual([...new Set(lines.map(l=>l.story))].sort(),['bell','ledger','mile','thread']);
 
 /* ---------- recordings ---------- */
-// Only these exact lines remain text-only. Fail on stale exceptions too.
-const missing=new Set(),recordings=[];
-const knownGaps=new Set([
-  "“My brother made that answering bell out of river clay. I used to hear it on the road home. Now the wind rings it for an empty house. I can’t decide where it belongs.”",
-  "The bell gives a soft knock. Inside the blue cup is a packet from the porter. “For carrying him home.”",
-  "Hold it by the string. If you carry it in your palm it can’t sing.",
-  "I took the long way home. Made tea for one. When I put my cup back, I heard him. Just once.",
-  "I stop the cart under them now. Even with my eyes closed I know which one he made. His always comes in a little late.",
-]);
-assert.equal(pages.length,27,'journal hints and endings outside the scene list');
+const recordings=[];
+assert.equal(pages.length,26,'journal readings outside the scenes (the home ending also plays at the cups)');
 const orders=tradeInventory();
 assert.equal(orders.length,42);
 const encounters=encounterInventory();
 assert.equal(encounters.length,39);
-const silent=new Set(['meet','child','reason','fight','taunt','mended','after','bargain','tomorrow']);
-for(const key of silent)knownGaps.add('quack/'+key);
 for(const l of lines.concat(pages,orders,encounters)){
   const narrator=l.speaker==='Narrator';
-  const found=Object.entries(narrator?NARRATOR_CUES:CAST_CUES).find(([,c])=>
-    c.text===l.text&&(narrator?c.route===l.route:c.speaker===l.speaker));
-  if(!found){
-    if(l.story==='quack'&&silent.has(l.branch)){
-      missing.add('quack/'+l.branch);continue;
+  // These are complete, verbatim performances reprised in a new setting.
+  const recalled=
+    l.story==='quack'&&['meet','child','mended','bargain'].includes(l.branch)||
+    l.story==='bell'&&l.speaker==='Kiln porter'&&l.text.includes('foundry');
+  const reprise=l.speaker==='You'?'hero-reply':recalled?'subtitle':l.route;
+  for(const avatar of l.speaker==='You'?[1,2,3,4,5,6]:[undefined]){
+    const found=Object.entries(narrator?NARRATOR_CUES:CAST_CUES).find(([,c])=>
+      c.text===l.text&&(narrator?c.route===l.route:c.speaker===l.speaker&&c.avatar===avatar));
+    assert.ok(found,'no cue: '+l.speaker+' '+(avatar||'')+' | '+l.text);
+    const cue=found[1];
+    assert.equal(cue.route,reprise);
+    if(l.branch==='done'){
+      assert.equal(cue.first,'Narrator');
+      if(l.text.includes('“'))assert.equal(cue.breaks[0][2],l.speaker);
     }
-    assert.ok(l.story==='bell'&&knownGaps.has(l.text),'no cue: '+l.speaker+' | '+l.text);
-    missing.add(l.text);continue;
+    if(cue.heading)assert.equal(pageReader(cue.heading,l.text),l.speaker);
+    if(narrator&&l.route==='story-page')assert.equal(pageReader('You',l.text),'Narrator');
+    const file=new URL('../sounds/voice/'+(narrator?'narrator/':'cast/')+found[0]+'.mp3',import.meta.url);
+    assert.ok(statSync(file).size>1024,found[0]);
+    recordings.push([{...l,avatar},file.pathname.split('/sounds/voice/')[1]]);
   }
-  const cue=found[1];
-  assert.equal(cue.route,l.route);
-  if(l.branch==='done'){
-    assert.equal(cue.first,'Narrator');
-    if(l.text.includes('“'))assert.equal(cue.breaks[0][2],l.speaker);
-  }
-  if(cue.heading)assert.equal(pageReader(cue.heading,l.text),l.speaker);
-  if(narrator&&l.route==='story-page')assert.equal(pageReader('You',l.text),'Narrator');
-  const file=new URL('../sounds/voice/'+(narrator?'narrator/':'cast/')+found[0]+'.mp3',import.meta.url);
-  assert.ok(statSync(file).size>1024,found[0]);
-  recordings.push([l,file.pathname.split('/sounds/voice/')[1]]);
 }
-
-assert.deepEqual(missing,knownGaps);
-if(process.argv.includes('--require-all'))assert.equal(missing.size,0,'text-only lines remain');
 
 /* ---------- the reader ---------- */
 fakeFrames();
@@ -165,6 +154,45 @@ muted=true;r=open(hob);assert.ok(allHeld(r));pass(30);
 click(r.buttons()[0]);pass(30);click(r.buttons()[0]);assert.equal(finished,1);
 muted=false;
 
+// Check the actual page and commit path. A journal caption must never borrow
+// the warning voice, and a traveler must never speak for Ansel or the hero.
+const v=byId('quack'),offer={title:v.title,villain:v.id,signs:v.signs};
+const start=()=>({campaign:true,age:18,done:true,step:20});
+function encounter(save,day,who,key,reply,inv={}){
+  said=[];
+  const s=scene(save,v.id,day);
+  let done=0;
+  readStory(offer,s,k=>{
+    const answer=choose(save,v.id,k,day,inv);
+    done++;
+    return {...answer,next:{done:true},reward:'',heading:answer.short?v.name:v.voices[k==='thanks'?'after':k]||v.name};
+  },()=>{},()=>{});
+  const buttons=dialog.parts.section.children;
+  assert.equal(said[0].speaker,who);
+  assert.equal(said[0].text,s.line);
+  if(key){
+    const b=buttons[s.actions.findIndex(a=>a.next===key)];
+    click(b);assert.equal(done,0);
+    said[0].live=false;pass(30);click(b);click(b);
+    assert.equal(done,1);
+    assert.equal(said[1].speaker,reply);
+    assert.equal(said[1].text,dialog.parts['#roadLine'].textContent);
+    assert.ok(dialog.parts.section.children.every(b=>b.disabled));
+  }
+  dialog.onclose();assert.ok(said.at(-1).stopped);
+}
+const tested=start(),endorsed=start();
+encounter({campaign:true,away:true,age:12,step:5},5,'Net mender','report','Narrator');
+encounter(start(),5,'Reed cutter','reason','Narrator');
+encounter(start(),5,'Reed cutter','fight','You');
+encounter(tested,5,'Reed cutter','reason','You',{tonic:1});
+encounter(structuredClone(tested),5,'You');
+encounter(tested,6,'Reed cutter','thanks','You');
+encounter(structuredClone(tested),7,'You');
+assert.equal(choose(tested,v.id,'thanks',7),null);
+encounter(endorsed,5,'Reed cutter','cut','Narrator');
+encounter(structuredClone(endorsed),6,'Pass courier','repay','Narrator',{coin:35});
+
 // Unrelated callers can still use the immediate reader.
 for(const roadStory of [undefined,null,false,'']){
   r=open({title:'Villain',roadStory});
@@ -195,11 +223,13 @@ assert.ok(r.buttons().every(b=>!b.disabled),'a missing file never traps the play
 // Test the same cast and narrator indexes that the reader and talk panels
 // actually call. A valid file is not sufficient if another cue shadows it.
 const paths=[];
+let hero;
 const player=createVoice(()=>({ctx,bus:{}}),async url=>{
   paths.push(url.pathname.split('/sounds/voice/')[1]);
   return {ok:true,arrayBuffer:async()=>null};
-});
+},{hero:()=>hero});
 for(const [l,path] of recordings){
+  hero=l.avatar;
   const before=sources.length;
   const clip=player.play(l.speaker,l.text);
   assert.ok(clip,path);
@@ -226,4 +256,4 @@ listenToStory(card);card.isConnected=false;pass(.1);stopRoadReading();
 assert.equal(stopped,2);
 
 console.log('road-voice ok:',lines.length,'scene and follow-up lines,',pages.length,
-  'additional journal readings,',orders.length,'shop lines,',encounters.length,'encounter lines,',missing.size,'text-only gaps');
+  'additional journal readings,',orders.length,'shop lines,',encounters.length,'encounter lines,',recordings.length,'playback checks, no gaps');
