@@ -1449,6 +1449,8 @@ function chat(name, msg, cls = '', voice = null, narration = false) {
     afterTrailDelay(function dismiss() {
       if(!row.isConnected)return;
       if(clip?.held())return afterTrailDelay(dismiss,100);
+      // A line shown late, without its turn, still gets its reading time.
+      if(row.unread){row.unread=false;return afterTrailDelay(dismiss,hold)}
       row.classList.remove('in');
       setTimeout(() => row.remove(), 450);
     }, hold);
@@ -11903,7 +11905,7 @@ function renderHearthVoice(house){
   if(!hearthVoice.parentNode)hudRoot.appendChild(hearthVoice);
   hudText(hearthName,hearthSpeaker=voice.speaker);
   hudText(hearthLine,voice.text);
-  hearthClip=CH.voice?.subtitle(voice.speaker,voice.text,hearthVoice);
+  hearthClip=CH.voice?.subtitle(voice.speaker,voice.text,hearthVoice,false,false,true);
 }
 function dimHud(active){
   hudDimmed=active;
@@ -16153,15 +16155,15 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
     if(!CH.counters)delete c.echo;
     if(b.repel&&CH.counters)chat('Elias',CH.counters===b.repel?
       (b.repel===1?'The echo is broken. Back to the lamp.':'Both hands are open. To the red post.'):
-      'One hand left. Wait for it to open.');
+      'One hand left. Wait for it to open.','chaseCall');
     else if(b.repel)chat('Elias',marker?'The bridge. I know where to stand.':
-      b.repel===2&&c.said?.drewHunter?'Yesterday it caught a fistful of leaves. Tonight I can choose which bank it hears.':b.call);
-    else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) Back at the mile stone. Listen for the water.');
+      b.repel===2&&c.said?.drewHunter?'Yesterday it caught a fistful of leaves. Tonight I can choose which bank it hears.':b.call,'chaseCall');
+    else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) Back at the mile stone. Listen for the water.','chaseCall');
     else {
       // His father's shouting is seen going east while Elias quiets the baby.
       const father=CH.par?.find(q=>q.who==='father');
       if(father)for(let k=0;k<3;k++)rings.push({x:father.x*T,y:father.y*T,life:.8+k*.35,max:.8+k*.35,r:18+k*14,col:'#ffd27a'});
-      chat('Elias','(low) Hush. Hush, little one. Not yet. Cry when we are home.');
+      chat('Elias','(low) Hush. Hush, little one. Not yet. Cry when we are home.','chaseCall');
       afterTrailDelay(()=>{
         if(CH.hunter!==e||CH.caught||paused||CH.cpI!==0)return;
         if(earlyTrail(P.stats.lostForest)&&(CH.hush>0||CH.cry||CH.warned||CH.glance>0))return;
@@ -16400,7 +16402,7 @@ function childUse(handsDone){
     h.counterTime=0;
     h.returnOffset=2.2*T;
     h.y+=h.returnOffset;CH.grace=1;h.seize=0;CH.glance=.7;CH.glanceH=1;hunterCut(true);
-    sfx('hunterRetreat');sfx('bellFar');buzz(16);chat('Elias',CH.counters<b.repel?'One hand left. Wait for it to open.':b.repel===1?'The echo is broken. Back to the lamp.':'Both hands are open. To the red post.');renderUsePrompt();return;
+    sfx('hunterRetreat');sfx('bellFar');buzz(16);chat('Elias',CH.counters<b.repel?'One hand left. Wait for it to open.':b.repel===1?'The echo is broken. Back to the lamp.':'Both hands are open. To the red post.','chaseCall');renderUsePrompt();return;
   }
   if(b.hunter&&!b.noBaby&&(CH.cry||CH.warned)){ /* one arm is full: stop, and quiet him before the bell brings it */
     if(CH.hush>0)return;
@@ -17352,7 +17354,8 @@ function lostAtNight(){
     'It followed the last footfall. Throw the bell’s voice before it gets close.';
   const marker=(childBeat()?.markers||['The handover','The meadow','The mile stone'])[CH.cpI];
   dropHunter();
-  CH.voice.unqueue(); // chase calls still waiting are stale once he is caught
+  // Chase calls still waiting are stale once he is caught. Other lines stay as text.
+  CH.voice.unqueue(row=>row.classList.contains('chaseCall')||row.classList.contains('hunterEcho'));
   releaseControls();
   const cause=childBeat()?.repel?'The Hunter · the echo on the road':'The Hunter · carrying the child';
   if(f.mode==='hardcore'){die(cause);return}
@@ -17696,7 +17699,7 @@ function childTick(dt){
     if(cover && !CH.byWater){
       sfx('brook');
       // On the return nights Elias is alone and has a separate bridge line.
-      if(!crying&&(!b.noBaby||!earlyTrail(P.stats.lostForest)))chat('Elias','(low) Let the water cover our steps. Softly now.');
+      if(!crying&&(!b.noBaby||!earlyTrail(P.stats.lostForest)))chat('Elias','(low) Let the water cover our steps. Softly now.','chaseCall');
     }
     CH.byWater=cover;
     if(CH.replyT>0){
@@ -17712,8 +17715,8 @@ function childTick(dt){
     const answer=listenAgain(CH,h,loud);
     if(answer==='quiet'){
       (P.stats.lostForest.child.said??={}).stillHand=true;
-      chat('Elias','It reached for the last step. I never took it.');
-    }else if(answer==='heard')chat('Elias','It heard my boot. Here it comes.');
+      chat('Elias','It reached for the last step. I never took it.','chaseCall');
+    }else if(answer==='heard')chat('Elias','It heard my boot. Here it comes.','chaseCall');
     if(!CH.decoy&&loud){
       const mark=CH.lastSound??={};
       mark.x=P.x;mark.y=P.y;mark.t=.8;
@@ -17726,21 +17729,21 @@ function childTick(dt){
       if(!CH.cry)trailReading('','Something behind you breathes in when you do.','sys');
     }else if(hd>7*T)CH.closeCall=false;
     h.listen=CH.decoy||hv===0?1:0;
-    if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.')}
+    if(!CH.soft&&!crying&&!CH.decoy&&nz>.05&&nz<=.5&&hd<9*T){CH.soft=1;chat('Elias','(low) Softly. Softly, and it loses the thread.','chaseCall')}
     CH.hv=hv;const to=CH.decoy||trail||P,dx=to.x-h.x,dy=to.y-h.y,d=Math.hypot(dx,dy)||1,sp=hv*T*dt;
     if(CH.decoy&&d>4)h.echoYaw=Math.atan2(dx,dy);
     h.gathering=b.repel===1&&!!CH.decoy&&d<=4;
     if(h.gathering&&!CH.decoy.found){
       CH.decoy.found=true;
       (P.stats.lostForest.child.said??={}).drewHunter=true;
-      if(!CH.wind)chat('Elias','Look at its fingers. It’s trying to pick my voice out of the leaves.');
+      if(!CH.wind)chat('Elias','Look at its fingers. It’s trying to pick my voice out of the leaves.','chaseCall');
     }
     if(hv>0&&d>4&&hd<10*T&&(CH.strideT-=dt)<=0){
       CH.strideT=clamp(2.2/hv,.36,1.5);
       sfx('hunterStride');
     }
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
-    if(!CH.seenIt&&!CH.warned&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterStalk');chat('Elias',CH.soft?'Slow down. The dark is not going anywhere.':'(low) Softly. Softly, and it loses the thread.');CH.soft=1}
+    if(!CH.seenIt&&!CH.warned&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterStalk');chat('Elias',CH.soft?'Slow down. The dark is not going anywhere.':'(low) Softly. Softly, and it loses the thread.','chaseCall');CH.soft=1}
     if(dist(h,P)<1.25*T){
       h.seize=.01;CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterLunge');buzz(60);releaseControls();return;
     }
@@ -17753,7 +17756,7 @@ function childTick(dt){
       if(b.repel){
         sfx('brook');
         // A restored victory can reach the marker during the lamp cue.
-        if(CH.counters<b.repel)chat('Elias','The bridge. I know where to stand.');
+        if(CH.counters<b.repel)chat('Elias','The bridge. I know where to stand.','chaseCall');
       }else if(CH.cpI===1){
         sfx('bellFar');
         trailReading('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');
@@ -17785,7 +17788,7 @@ function childTick(dt){
         CH.decoy=null;
         if(!CH.gateWarned){
           CH.gateWarned=true;
-          chat('Elias',b.repel>1?'It heard my boot. Here it comes.':'One hand left. Wait for it to open.');
+          chat('Elias',b.repel>1?'It heard my boot. Here it comes.':'One hand left. Wait for it to open.','chaseCall');
         }
       }
     }

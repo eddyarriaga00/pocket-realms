@@ -253,4 +253,22 @@ await r.end();assert.equal(r.sources.length,2);refused('next line playing');
 await r.end();skip();assert.equal(finished,1);
 r.on=false;r.say(coach);skip();assert.equal(finished,2,'muted text never blocks Skip');
 
+// A line that loses its turn to a page, mute or Subtitles only must not stay hidden.
+for(const lose of [r=>r.voice.scope().play('Elias','An unrecorded page.'),r=>{r.on=false}]){
+  r=rig();r.say(coach);await r.run();const held=r.say(arrive),row=r.rows.at(-1);
+  assert(row.classList.contains('waiting'));
+  lose(r);await r.run();
+  assert(!held.live&&row.isConnected&&!row.classList.contains('waiting'),'dropped turn shows its words');
+  // Its reading time starts when it appears, then it leaves as usual.
+  const dismiss=r.timers.at(-1),count=r.timers.length;
+  dismiss();assert.equal(r.timers.length,count+1);assert(!row.unread);
+}
+// A resident's answer waits for the line in progress, even after Chapter Two.
+r=rig(false);r.say(coach);await r.run();
+const hearth={isConnected:true,querySelector:()=>null,classList:{add(){},remove(){}}};
+const answer=r.voice.scope().subtitle('Elias',arrive,hearth,false,false,true);
+assert(answer?.live);await r.run();assert.equal(r.sources.length,1,'no overlap');
+await r.end();assert.deepEqual(r.urls,['coach.mp3','arrive.mp3']);
+assert.match(game,/subtitle\(voice\.speaker,voice\.text,hearthVoice,false,false,true\)/);
+
 console.log('chapter-one-voice ok');

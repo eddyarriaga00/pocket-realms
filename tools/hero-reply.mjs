@@ -65,6 +65,13 @@ assert.equal(replyMotion()?.speaker,'You');
 assert.equal(replyMotion()?.level,undefined,'a caption uses the unrecorded talking rhythm');
 next.cancel();
 assert.equal(replyMotion(),null);
+// A recording that never arrives still leaves the hero the speaking turn.
+const take={time:0,live:true,held:()=>take.live,stop(){}};
+const failing=say({manual:true,voice:{play:()=>take}});
+assert.equal(replyMotion(),null,'the recording drives the body');
+take.time=null;take.live=false;
+assert.equal(replyMotion()?.speaker,'You','caption fallback keeps talking');
+failing.cancel();assert.equal(replyMotion(),null);
 
 // Audio stops after reading time while the app is away: still nothing commits.
 say();pass(3);document.hidden=true;hero().live=false;pass(30);assert.equal(count,4);

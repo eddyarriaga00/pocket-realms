@@ -1,4 +1,5 @@
 [
+  {"id":"2027-01-01-wait-for-an-answer","v":"3.8.282","date":"2027-01-01","name":"Wait for an Answer","lines":["Residents wait their turn to speak. If you switch to subtitles, you can still read a line that was waiting. Three quiet replies from the Pass courier are easier to hear."]},
   {"id":"2027-01-01-candlelight","v":"3.8.281","date":"2027-01-01","name":"Candlelight","lines":["New clusters of candles light the rooms along your journey. Watch the wax melt as night passes."]},
   {"id":"2027-01-01-voices-and-subtitles","v":"3.8.280","date":"2027-01-01","name":"Voices and subtitles","lines":["Choose voices, subtitles or both in Settings or from the pause menu. Your choice applies to every save on this device.","When a voice can’t play, the words stay on screen."]},
   {"id":"2027-01-01-in-the-saddle","v":"3.8.279","date":"2027-01-01","name":"In the saddle","lines":["Elias stays seated on Kumo when you ride together and stop at the old ferry.","The saddle now fits your hero as they grow up."]},

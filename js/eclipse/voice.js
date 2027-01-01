@@ -418,24 +418,30 @@ export function createVoice(output, load = fetchVoice,
   const queue = [];
   const taken = ambient => !!current && !(current.row && !current.row.isConnected) &&
     !(current.ambient && !ambient);
-  function subtitle(speaker, text, row, ambient = false, elias = false) {
+  // turn asks an answer the player requested to wait rather than stay silent.
+  function subtitle(speaker, text, row, ambient = false, elias = false, turn = false) {
     // A reused row starts readable, whether or not this line gets a voice.
     const words = row?.querySelector?.('span');
     if (words) veils.get(words)?.release();
     if (!row?.isConnected || !find(speaker, text, elias) || !output()) return;
     if (!queue.length && !taken(ambient)) return say(speaker, text, row, ambient, elias);
-    if (!ambient && waits()) return wait(speaker, text, row, elias);
+    if (!ambient && (turn || waits())) return wait(speaker, text, row, elias);
   }
   // A remembered childhood line, spoken from a subtitle outside its own page.
   const recall = (speaker, text, row) => subtitle(speaker, text, row, false, true);
 
   function wait(speaker, text, row, elias) {
     let clip = null, done = false;
-    function stop() {
+    function stop(drop) {
       done = true;
       const at = queue.indexOf(entry);
       if (at >= 0) queue.splice(at, 1);
-      clip?.stop();
+      if (clip) return clip.stop();
+      // CSS hides a waiting row. One that loses its turn shows as text.
+      if (at < 0) return;
+      row.classList?.remove('waiting');
+      if (drop?.(row)) row.remove();
+      else row.unread = true;
     }
     function held() {
       if (clip) return clip.held();
@@ -463,7 +469,7 @@ export function createVoice(output, load = fetchVoice,
   }
 
   // A story page has the floor. Lines still waiting stay as text.
-  const unqueue = () => [...queue].forEach(entry => entry.stop());
+  const unqueue = drop => [...queue].forEach(entry => entry.stop(drop));
 
   function say(speaker, text, row, ambient, elias) {
     // A walking exchange gets the same speaker-by-speaker captions as a page.

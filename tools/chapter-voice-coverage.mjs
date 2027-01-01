@@ -193,14 +193,26 @@ const ctx={state:'running',get currentTime(){return performance.now()/1000},
   createBufferSource(){const s={connect(){},disconnect(){},start(){},stop(){s.stopped=true}};sources.push(s);return s}};
 const live=createVoice(()=>({ctx,bus:{}}),async url=>{loaded.push(url.pathname.split('/').pop());return {ok:true,arrayBuffer:async()=>null}},
   {waits:()=>true,cues:{a:{speaker:'Elias',text:'First.'},b:{speaker:'Elias',text:'Second.'}}});
-const row=()=>({isConnected:true,querySelector:()=>null,classList:{add(){},remove(){}}});
-const first=live.subtitle('Elias','First.',row()),second=live.subtitle('Elias','Second.',row());
+// Only chase calls are dropped. Other waiting lines, and the reused hearth row, survive.
+const row=(...names)=>{const set=new Set(names);return {isConnected:true,querySelector:()=>null,
+  classList:{add:n=>set.add(n),remove:n=>set.delete(n),contains:n=>set.has(n)},remove(){this.isConnected=false}}};
+const chaseRow=row('chaseCall'),echoRow=row('hunterEcho'),other=row(),hearth=row();
+const first=live.subtitle('Elias','First.',row('chaseCall'));
+const waiting=[chaseRow,echoRow,other].map(r=>live.subtitle('Elias','Second.',r));
+waiting.push(live.subtitle('Elias','Second.',hearth,false,false,true));
 await settle();assert.equal(sources.length,1);
 const caught=new Function('P','childBeat','CH','dropHunter','releaseControls','die',
   between('function lostAtNight','function childTick')+'return lostAtNight');
 caught({stats:{lostForest:{mode:'hardcore',child:{}}}},()=>({}),{voice:live,cpI:0},()=>{},()=>{},()=>{})();
-assert(first.live&&!second.live&&!sources[0].stopped);
+assert(first.live&&waiting.every(clip=>!clip.live)&&!sources[0].stopped);
+assert(!chaseRow.isConnected&&!echoRow.isConnected,'stale calls are not revealed after capture');
+for(const kept of [other,hearth])assert(kept.isConnected&&!kept.classList.contains('waiting'));
 sources[0].onended();await settle();
 assert.equal(sources.length,1);assert.deepEqual(loaded,['a.mp3']);assert(!live.speaking());
+const again=live.subtitle('Elias','Second.',hearth,false,false,true);await settle();
+assert(again.live&&sources.length===2,'the hearth speaks again after capture');
+// Every Elias call made during a chase carries the mark that capture looks for.
+const hunting=between('if(CH.grace>0){CH.grace=','if(n>CH.count&&n<=b.drill)');
+for(const [call] of hunting.matchAll(/chat\('Elias',[^\n]*/g))assert.match(call,/'chaseCall'/,call);
 
 console.log('chapter-voice-coverage ok: '+recordings.size+' files, '+fireside.length+' fireside pages, no gaps');

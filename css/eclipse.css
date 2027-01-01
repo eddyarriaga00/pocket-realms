@@ -2481,7 +2481,9 @@ body.r3d.forestPath #hud #quest:has(.fieldSignal) {
   body.r3d:not(.largeText) #hud > #hearthVoice {font-size:16px}
 }
 /* A current reply takes precedence over a passing greeting. */
-:root body:has(#hearthVoice,#fireside[open],#talk.open,#betweenBells[open],#keeperBook[open],#roadRing[open],#childGame) #subs,
+/* A resident waiting their turn must leave the current speaker visible. */
+#hud > #hearthVoice.waiting {visibility:hidden}
+:root body:has(#hearthVoice:not(.waiting),#fireside[open],#talk.open,#betweenBells[open],#keeperBook[open],#roadRing[open],#childGame) #subs,
 :root body:has(#talk.open,#betweenBells[open],#keeperBook[open]) #hearthVoice {visibility:hidden}
 
 /* Personal conversations. Let the landscape show between the speaker
