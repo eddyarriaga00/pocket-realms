@@ -985,16 +985,17 @@ function dressHearth(scene,glowTex){
     if(fire){
       // After the breach the fire stays out until the child comes home.
       const cold=f.step>=2&&f.step<5;
-      if(fall!=null){
+      // Reduced motion keeps the glass lit until the cut to the broken house.
+      if(fall!=null&&!(calm&&fall<2)){
         const flash=calm?.42:fallEase(fall,0,.85);
         const power=1-fallEase(fall,.93,calm?2.86:1.75);
         fire.color.setHex(0x19304b).lerp(amber,power*flash);
         fire.emissiveIntensity=.035+power*flash*1.56;
         return;
       }
-      if(cold)fire.color.setHex(0x19304b);
+      if(cold&&fall==null)fire.color.setHex(0x19304b);
       else fire.color.copy(amber);
-      fire.emissiveIntensity=cold ? .035 : calm ? .85 : .85+.044*Math.sin(t*3.2)+.027*Math.sin(t*7);
+      fire.emissiveIntensity=cold&&fall==null ? .035 : calm ? .85 : .85+.044*Math.sin(t*3.2)+.027*Math.sin(t*7);
     }
   };
 }

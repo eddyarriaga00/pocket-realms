@@ -241,11 +241,14 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
   for(let i=0,n=Math.round(rw/.078);i<n;i++)box(7-rw/2+.04+i*.078,.021,rz+rl/2+.04,.038,.009,.098,cottage?0x9c8a74:ivory);
   if(cottage)cottageShell(g,canvasTex);
 
-  // Tall timber gable behind the conversation camera's horizon.
-  box(7,4.21,-.12,14,3.52,.2,0x392329);
-  for(let i=0;i<7;i++){
-    box(1+i*2,3.57,.025,1.91,2.04,.12,0x674235);
-    for(const s of [-1,1])box(1+i*2+s*.47,3.21,.11,.105,1.66,.14,oak,s*.65);
+  // The placed cottage already has a pitched ceiling down to the back wall.
+  // Isolated interiors still need the backdrop above the conversation camera.
+  if(!cottage){
+    box(7,4.21,-.12,14,3.52,.2,0x392329);
+    for(let i=0;i<7;i++){
+      box(1+i*2,3.57,.025,1.91,2.04,.12,0x674235);
+      for(const s of [-1,1])box(1+i*2+s*.47,3.21,.11,.105,1.66,.14,oak,s*.65);
+    }
   }
   for(let i=0;i<=7;i++){
     if(i===2||i===5)continue;
@@ -1528,13 +1531,17 @@ function cottageShell(g,canvasTex){
     const geo=new T.BufferGeometry(),p=[],u=[];
     for(const [a,b,c] of [[0,1,2],[0,2,3]])for(const k of [a,b,c]){p.push(...pts[k]);u.push(...uv[k])}
     geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(u,2));geo.computeVertexNormals();
-    const m=new T.Mesh(geo,new T.MeshLambertMaterial({map:tex,color:col||0xffffff}));m.receiveShadow=true;g.add(m);return m;
+    const m=new T.Mesh(geo,new T.MeshLambertMaterial({map:tex,color:col||0xffffff}));m.receiveShadow=true;(tex===ceil?ceiling:g).add(m);return m;
   };
+  // Outside, the cottage's own roof (including the broken slope) is the ceiling.
+  const ceiling=new T.Group();
+  g.userData.innerRoof=ceiling;
+  g.add(ceiling);
   const sq=[[0,0],[1,0],[1,1],[0,1]];
   add([[0,E,0],[W,E,0],[W,R,H/2],[0,R,H/2]],sq,ceil);
   add([[0,R,H/2],[W,R,H/2],[W,E,H],[0,E,H]],[[0,1],[1,1],[1,0],[0,0]],ceil);
   const tri=(pts,tex)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts.flat(),3));
-    geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,.5,1,1,0],2));geo.computeVertexNormals();const m=new T.Mesh(geo,new T.MeshLambertMaterial({map:tex}));g.add(m)};
+    geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,.5,1,1,0],2));geo.computeVertexNormals();const m=new T.Mesh(geo,new T.MeshLambertMaterial({map:tex}));ceiling.add(m)};
   tri([[0,E,0],[0,R,H/2],[0,E,H]],plaster);tri([[W,E,0],[W,E,H],[W,R,H/2]],plaster);
   /* the wall above the cutaway front, facing in, around the hinged exterior door */
   const front=(x0,x1,y0,y1)=>add([[x0,y0,H],[x0,y1,H],[x1,y1,H],[x1,y0,H]],[[0,0],[0,1],[1,1],[1,0]],plaster);

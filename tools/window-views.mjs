@@ -122,11 +122,20 @@ for(const x of [3.6,4.4,9.6,10.4]){
   const hit=through(keeper,[x,2.3,3],[x,1.3,0]);
   assert.equal(hit?.object.name,'Birch yard',`north window ${x}: ${hit?.object.name}`);
 }
+// The breach opens the west half of the actual roof. The painted ceiling
+// inside the room must not stick up through that opening from the yard.
+const ceiling=keeper.g.userData.innerRoof;
+const highSight=y=>through(keeper,[3,y,18],[3,y,-1]);
+assert(through(keeper,[3,2,4],[3,6,4])?.object.parent===ceiling);
 // Walk behind the same cached room, then re-enter it. Every layer of the
 // painted yard must disappear outside, including its floor and side panels.
 const backdrop=keeper.g.userData.birchBackdrop;
 assert.equal(backdrop.children.length,4);
 backdrop.visible=false;
+ceiling.visible=false;
+for(const y of [3.7,5.4])assert(!highSight(y),'a second roof crosses the broken ridge at '+y);
+ceiling.visible=true;
+assert(through(keeper,[3,2,4],[3,6,4])?.object.parent===ceiling);
 keeper.g.traverseVisible(m=>assert.notEqual(m.name,'Birch yard'));
 assert(!through(keeper,[9.6,2.3,3],[9.6,1.3,0]),'no false wall through the open sash');
 backdrop.visible=true;

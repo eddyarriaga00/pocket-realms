@@ -19,6 +19,7 @@ import {bindTouchLook,makeStickFollow} from './touch-look.js';
 import {sillFall,sillWeight} from '../eclipse/director.js';
 import {cricketSettle,cricketHop,cricketView} from '../eclipse/cricket-jar.js';
 import {roseCourt} from './cinderfall.js';
+import {lanternPose} from '../eclipse/house-fall.js';
 import {meridian,lensRoom} from './meridian.js';
 import {firingRoom,kilnPaving,tideLanding,chartHouse} from './cinderfall.js';
 import {bladeTrail} from './blade-trails.js';
@@ -2161,12 +2162,14 @@ export async function createR3D(G) {
       aheadView=null;
       roomFx=rooms.show(roomKeyOf(home),home);
       roomFx.g.visible=true;roomFx.g.position.set(home.x,cottageY(),home.y);
+      if(roomFx.g.userData.innerRoof)roomFx.g.userData.innerRoof.visible=false;
       if(roomFx.g.userData.birchBackdrop)roomFx.g.userData.birchBackdrop.visible=false;
       roomFx.g.userData.houseTime?.(G.clock,G.P.stats.lostForest);
       return;
     }
     aheadView=null;
     roomFx=rooms.show(roomKeyOf(v),v);
+    if(roomFx.g.userData.innerRoof)roomFx.g.userData.innerRoof.visible=true;
     if(roomFx.g.userData.birchBackdrop)roomFx.g.userData.birchBackdrop.visible=true;
     if(roomFx.footstool)roomFx.footstool.visible=false;
     if(roomFx.careProp)roomFx.careProp.visible=false;
@@ -9280,6 +9283,7 @@ export async function createR3D(G) {
     if (G.tuning && !show) { tuneYaw += dt * 0.28; yaw = (P.car ? P.car.a : 0) + tuneYaw; pitch = 0.3; dist = 7 * PS; tgt.y = hRaw(tgt.x, tgt.z) + 0.6; } else tuneYaw = 0.7;
     { const tv = G.tuning && !show && G.viewportHeight > innerWidth ? 1 : 0; if (tv !== tuneView) { tuneView = tv; if (tv) camera.setViewOffset(innerWidth, G.viewportHeight, 0, G.viewportHeight * 0.2, innerWidth, G.viewportHeight); else if (!showing) camera.clearViewOffset(); } } // lift the car clear of the shop's sheet
     const storyCamera=!show&&G.storyCam;
+    G.roofAge=storyCamera?.roofAge;
     if(storyCamera?.action==='moth'){
       const {lamp,mothTime}=storyCamera;
       storyCamera.y=(lamp.h+.16-gy(P.x,P.y))/PS;
@@ -10461,8 +10465,16 @@ export async function createR3D(G) {
           obj.visible=true;
           const age=storyCamera.roofAge;
           const fade=G.gentle?.35:T.MathUtils.smoothstep(age,1.18,2.66);
-          lightAt(obj.position.x-.73,obj.position.y+2.62,obj.position.z+3.37,'#ffb566',13.8-12.1*fade,6.2);
-          lightAt(obj.position.x-2.5,obj.position.y+4.9,obj.position.z+1.4,'#a0bcff',7.8+5.72*fade,8.3);
+          // The same two lights. The warm one rides the torn lamp and gutters
+          // with it; the cool one moves out to edge the broken gable.
+          const lamp=lanternPose(age,G.gentle),out=G.gentle?+(age>=2):T.MathUtils.smoothstep(age,.4,1.6);
+          const arm=.5+lamp.drop,at=(a,b)=>a+(b-a)*out;
+          lightAt(obj.position.x+at(-.73,Math.sin(lamp.angle)*arm*2.1),
+            obj.position.y+at(2.62,(2.8-Math.cos(lamp.angle)*arm)*1.45),
+            obj.position.z+at(3.37,9.25),'#ffb566',
+            at(G.gentle?9.57:13.8,.8+6.2*lamp.glow),6.2);
+          lightAt(obj.position.x+at(-2.5,-5.4),obj.position.y+at(4.9,5.8),obj.position.z+at(1.4,10.2),
+            '#a0bcff',7.8+5.72*fade,8.3);
         }
         if(obj.userData.animateWork)obj.userData.animateWork(dt,G.gentle);
         if(obj.userData.firelight){

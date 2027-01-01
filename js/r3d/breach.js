@@ -1,6 +1,7 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
 import {awakening,passage,sealReady,SNARE} from '../eclipse/passage.js';
+import {collapsedHome} from '../eclipse/house-fall.js';
 
 // The same strip of thread links the post, the house and the shade.
 // Change vertices in place while the player runs. No new curves per frame.
@@ -304,6 +305,9 @@ export function breach(scene,ground,center){
     }
     silk.mesh.visible=cord.visible=flecks.visible=false;
     crack.visible=f.step===2&&!f.seen?.farewell||f.step===1&&!!f.seen?.measure;
+    // The seal takes the light out of the break as the house comes down.
+    const closed=G.roofAge!=null?T.MathUtils.smoothstep(G.roofAge,1.3,3.4):collapsedHome(f)?1:0;
+    lip.material.color.setHex(0xffc899).lerp(tint.setHex(0x7c4430),closed);
     if(crack.visible){
       for(let i=0;i<ash.count;i++){
         const a=(t*.45+i*.618)%1;

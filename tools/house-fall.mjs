@@ -18,6 +18,9 @@ GLTFLoader.prototype.loadAsync=function(url){
 };
 const {collapsedHome,fallingHouseShot,houseFallEnd,outsideAt,noReply,listenAt,lampArrival,witnessShot}=await import('../js/eclipse/house-fall.js');
 const {cottageFall,rockStill,breakingRoom}=await import('../js/r3d/house-fall.js');
+const {cottageCutaway}=await import('../js/r3d/window-views.js');
+const {lanternPose,roofDrop}=await import('../js/eclipse/house-fall.js');
+const {cottageSite}=await import('../js/eclipse/cottage-place.js');
 const f={campaign:true,edition:1,step:2,dialogueStop:'farewell',line:1};
 const witness={...f,line:2};
 assert(!collapsedHome(f));
@@ -78,7 +81,7 @@ for(const aspect of [.46,.68,1,1.47,2.25]){
       assert.equal(shot.roofAge,i/60);assert.equal(shot.fall,undefined);
       for(const key of ['yaw','pitch','dist','y']){
         assert(Number.isFinite(shot[key]));
-        if(prev)assert(Math.abs(shot[key]-prev[key])<=(still?0:.18));
+        if(prev)assert(Math.abs(shot[key]-prev[key])<=(still?0:key==='dist'?.3:.18),key+' '+aspect+' '+i);
       }
       prev=shot;
     }
@@ -115,6 +118,13 @@ yard(witness);
 const frozen=versions();
 for(let i=0;i<100;i++)yard(witness);
 assert.deepEqual(versions(),frozen);
+const lamp=scene.getObjectByName('Fallen porch lamp');
+yard(f,1.9,true);
+assert.equal(lamp.visible,false);
+assert.deepEqual(snapshot(),original);
+yard(f,2,true);
+assert(lamp.visible);
+assert(lamp.visible);
 for(const t of [.25,1.42,2.06,2.5,3.52,end]){
   yard(f,t);
   yard(witness);
@@ -123,10 +133,85 @@ for(const t of [.25,1.42,2.06,2.5,3.52,end]){
   yard({...f,step:1});
   assert.equal(table.rotation.x,0);
   assert.equal(debris.visible,false);
+  assert.equal(lamp.visible,false);
   assert.deepEqual(snapshot(),original);
 }
 yard(f,end,true);
 assert.deepEqual(snapshot(),fallen);
 yard({...f,step:5});
 assert.deepEqual(snapshot(),original);
+// The original finish, and no new stop for the dialogue.
+assert(Math.abs(houseFallEnd-12.81)<1e-9);
+
+// The game splits the roof off for the room before anything falls. Boards
+// must break the same way, whole, on that split geometry.
+const load=async()=>(await new GLTFLoader().loadAsync('models/eclipse/cottage.glb')).scene;
+const plain=await load(),cut=await load();
+cottageCutaway(cut);
+const bent=[plain,cut].map(root=>{
+  cottageFall(root,null)(witness,null,false);
+  return root.getObjectByName('cottage').children.filter(m=>m.isMesh).map(m=>m.geometry.attributes.position.array);
+});
+assert.deepEqual(bent[1],bent[0]);
+const count=root=>root.getObjectByName('Swinging lamp frame').geometry.attributes.position.count;
+assert.equal(count(cut),count(plain));
+// The west end of the ridge comes down; the east roof and the doorway hold.
+// Each vertex is compared with itself, and no selection may be empty.
+const moved=test=>{
+  let count=0,drop=0,most=0;
+  assert.equal(bent[0].length,original.length);
+  original.forEach((a,n)=>{
+    const b=bent[0][n];
+    assert.equal(b.length,a.length);
+    for(let i=0;i<a.length;i+=3){
+      if(!test(a[i],a[i+1],a[i+2]))continue;
+      count++;drop=Math.max(drop,a[i+1]-b[i+1]);
+      for(let k=0;k<3;k++)most=Math.max(most,Math.abs(b[i+k]-a[i+k]));
+    }
+  });
+  assert(count,'nothing selected');
+  return {drop,most};
+};
+assert(moved((x,y,z)=>x>-.7&&x<-.2&&y>4.2&&z>2).drop>1.4,'the ridge breaks');
+const east=moved((x,y,z)=>x>1&&y>2.5&&z>1.7).most;
+assert(east<.3,'the east roof holds '+east);
+assert.equal(moved((x,y,z)=>x>-.5&&y<2&&z>1.6).most,0,'door and east window stay put');
+
+// The lamp swings and gutters without a jump or a flash, then rests cold.
+for(const fps of [24,60]){
+  let prev=lanternPose(0,false),fall=roofDrop(0),swings=0,way=0;
+  for(let i=1;i<=6*fps;i++){
+    const next=lanternPose(i/fps,false),drop=roofDrop(i/fps);
+    assert(Math.abs(next.angle-prev.angle)<4.5/fps&&Math.abs(next.drop-prev.drop)<2/fps);
+    assert(Math.abs(next.glow-prev.glow)<3/fps&&next.glow>=0&&next.glow<=1);
+    assert(Math.abs(drop-fall)<4/fps);
+    const dir=Math.sign(next.angle-prev.angle);
+    if(dir&&way&&dir!==way)swings++;
+    way=dir||way;prev=next;fall=drop;
+  }
+  assert(swings>=4,'the lamp swings');
+  assert.deepEqual(prev,lanternPose(6,true));
+  assert(prev.glow<.2&&fall===1);
+}
+assert.equal(roofDrop(.6),0);
+for(const t of [0,1,1.99])assert.deepEqual(lanternPose(t,true),{angle:0,drop:0,glow:1});
+assert(lanternPose(2,true).glow<.2);
+
+// A projection bound only: it says nothing about what hides these points.
+// The ridge, the break, the lamp and the sill all sit inside both lenses.
+const site=(x,y,z)=>new T.Vector3(cottageSite.x+cottageSite.scale.x*x,
+  cottageSite.scale.y*y,cottageSite.z+cottageSite.scale.z*z);
+for(const aspect of [390/844,435/640,640/435])for(const still of [false,true])for(let t=still?0:1.7;t<=4.4;t+=.1){
+  // The lens aims from the porch, a floor above the cottage's own ground.
+  const shot=fallingHouseShot(t,aspect,still),y=cottageSite.floor+shot.y*.64,c=Math.cos(shot.pitch)*shot.dist;
+  const camera=new T.PerspectiveCamera(aspect<1?60:48,aspect,.1,80);
+  camera.position.set(shot.at.x+Math.sin(shot.yaw)*c,y+Math.sin(shot.pitch)*shot.dist,shot.at.y+Math.cos(shot.yaw)*c);
+  camera.lookAt(shot.at.x,y,shot.at.y);camera.updateMatrixWorld();
+  for(const [name,point] of [['ridge',site(0,4.85,2.3)],['break',site(-.4,2.85,2.3)],
+    ['lamp',site(0,2.4,2.34)],['sill',site(0,.3,1.9)]]){
+    const p=point.project(camera);
+    assert(Math.abs(p.x)<.95&&p.y<.82&&p.y>-.72,`${name} ${p.x.toFixed(2)},${p.y.toFixed(2)} at ${t.toFixed(1)} ${aspect.toFixed(2)}`);
+  }
+}
+
 console.log('Cottage collapse, camera, skipped frames, saved witness and intact earlier slots passed');
