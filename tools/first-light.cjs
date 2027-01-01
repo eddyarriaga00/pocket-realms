@@ -411,7 +411,13 @@ const watch=require('./insert-helper.cjs');
           try{await scene.waitFor()}finally{await p.keyboard.up('s')}
         }
         await resume('Try a whistle');
-        await p.waitForTimeout(550);
+        // This opens on the child and Kasumi, then pulls back on Elias's
+        // answer. Wait on the actual lens, including after a slow audio load.
+        await p.waitForFunction(()=>{
+          const shot=__game.G3.directedView;
+          return shot?.action==='rideEnd'&&shot.dist>=4.3;
+        });
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-answer.jpg'});
         const marks=await p.evaluate(()=>{
           const {scene,camera,T,chars}=__r3,{P}=__game;
           const cast=[P,[...chars.keys()].find(a=>a.name==='Elias')];

@@ -5,6 +5,11 @@ import {readFileSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import * as T from '../js/vendor/three.module.min.js';
 
+// Bare imports resolve to the vendored three, as the page's import map does.
+registerHooks({resolve:(spec,context,next)=>spec==='three'
+  ?{url:new URL('../js/vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
+  :next(spec,context)});
+const {troddenBed,troddenDetail}=await import('../js/r3d/trodden.js');
 const src=readFileSync(new URL('../js/r3d/forest.js',import.meta.url),'utf8');
 const cut=(from,to)=>{
   const a=src.indexOf(from),b=src.indexOf(to,a);
@@ -13,12 +18,12 @@ const cut=(from,to)=>{
 };
 const trailX=z=>440.54+.19*Math.sin((z-202)*.81);
 const snowcap=new Function(cut('function snowcap','export function dressFirs')+';return snowcap')();
-const verge=new Function('T','trailX','stations','approach','deerPath','swatch','snowcap','gravelShader',
+const verge=new Function('T','trailX','stations','approach','deerPath','swatch','snowcap','gravelShader','troddenBed','troddenDetail',
   cut('// Pack the five worn approaches','// All visible repairs')+';return verge')(
-  T,trailX,{a:[436,204],b:[445,212]},(x,z,t)=>[440.5+(x-440.5)*t,z],x=>205,()=>new T.Texture(),snowcap,gravelShader);
+  T,trailX,{a:[436,204],b:[445,212]},(x,z,t)=>[440.5+(x-440.5)*t,z],x=>205,()=>new T.Texture(),snowcap,gravelShader,troddenBed,troddenDetail);
 
 const group=verge(()=>0,false,{value:0});
-assert.equal(group.children.length,2,'still one soil draw and one litter draw');
+assert.equal(group.children.length,3,'one soil draw, one scatter draw and one litter draw');
 const bed=group.getObjectByName('Keeper paths'),{position,lane,uv,color}=bed.geometry.attributes;
 for(const a of [lane,uv,color])assert.equal(a.count,position.count);
 assert.ok(lane.array.every(v=>Number.isFinite(v)&&Math.abs(v)<=1.0001));
@@ -34,9 +39,6 @@ assert.match(shader.fragmentShader,/diffuseColor\.rgb=mix\(diffuseColor\.rgb,dus
 assert.match(shader.fragmentShader,/mix\(diffuseColor\.rgb,ground,open\)/,'full snow leaves the old surface');
 
 // Build the real bridge batches. Only textures need a DOM, and only as blanks.
-registerHooks({resolve:(spec,context,next)=>spec==='three'
-  ?{url:new URL('../js/vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
-  :next(spec,context)});
 const blank=()=>({style:{},addEventListener(){},removeEventListener(){},getContext:()=>new Proxy({},{
   get:(_,key)=>key==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4)}):()=>({addColorStop(){}})})});
 globalThis.document={createElement:blank,createElementNS:blank};

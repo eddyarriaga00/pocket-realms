@@ -1,4 +1,4 @@
-{"version":1,"id":"f2240a047c2b","bytes":176913469,"files":[
+{"version":1,"id":"18ba9dd80e06","bytes":176923522,"files":[
 ["404.html","d35a665e0672c0b1",723],
 ["css/city.css","6e3bed53dbb60090",1599],
 ["css/coast-home.css","30a58f32d0f2f8d1",6608],
@@ -331,7 +331,7 @@
 ["js/indoor-map.js","2558e230c13f5c60",2450],
 ["js/kitbag.js","13f1f81a5f370a13",3715],
 ["js/konbini.js","39365be58f5bd5eb",20603],
-["js/launch.js","8a4fe18049a08c8a",4378],
+["js/launch.js","a139d0b38b083e96",4378],
 ["js/life.js","a276036d358a6aae",21876],
 ["js/line-time.js","2ad5f501f2d8402f",435],
 ["js/locomotion.js","28125e6ce08ec3d2",812],
@@ -391,7 +391,7 @@
 ["js/r3d/flint.js","bac597f9a16ddcac",5364],
 ["js/r3d/floe.js","0ea9fdde9657e782",2909],
 ["js/r3d/flour-map.js","3991a7963bf9bcda",16494],
-["js/r3d/forest.js","0f460e276059c56e",101816],
+["js/r3d/forest.js","c5bde662fa605bec",102199],
 ["js/r3d/frame-budget.js","1c3a9b04744e3a5e",1020],
 ["js/r3d/furnishings.js","632d395831b4fdc5",11909],
 ["js/r3d/glassback.js","40906b8543f81fe9",9927],
@@ -474,6 +474,7 @@
 ["js/r3d/touch-look.js","3000577f16b0f7cb",4455],
 ["js/r3d/touches.js","0167c81f5bbd1542",17273],
 ["js/r3d/travel-motion.js","0420efb8faf28aed",1756],
+["js/r3d/trodden.js","ba0b5c39e224a754",8334],
 ["js/r3d/vigil.js","0b5683f9c333ccfc",4082],
 ["js/r3d/village.js","654bff4c11a33043",7993],
 ["js/r3d/ward-arrival.js","dccd4072e826b8c3",10962],
@@ -488,7 +489,7 @@
 ["js/r3d/woodland-fauna.js","11bf18d83cfe455e",17233],
 ["js/r3d/woodland.js","d35ec44de1774e34",17737],
 ["js/r3d/worktables.js","0bd8e1f6cc46597b",4241],
-["js/r3d/world3d.js","032f0132c518dca4",813806],
+["js/r3d/world3d.js","b30a52a894ab96ba",814886],
 ["js/race.js","3dc9524c51a10df0",12575],
 ["js/rampage.js","032fbcb8c39dcc67",4526],
 ["js/relay-sites.js","30fd4d88e65bf285",3994],
@@ -3128,5 +3129,5 @@
 ["textures/eclipse/shibu.jpg","b1f2ad7226f50117",150010,""],
 ["textures/eclipse/slate.webp","eea248bba1631281",11308,""],
 ["textures/eclipse/tailoring.webp","14300655e9407857",457476,""],
-["updates.json","73543ab1651122b9",299958]
+["updates.json","40d4b28d24733a03",300214]
 ]}

@@ -61,6 +61,7 @@ import {roadside as buildRoadside} from './roadside.js';
 import {woodBounds,woodClutter,woodPath,roadStumps} from '../eclipse/woodland-layout.js';
 import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
 import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
+import {troddenEdge} from './trodden.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
 import {lodgeRise} from '../eclipse/sunwheel.js';
 import {Meadow,GrassWindow,forestBed,bedAt,clearingCache,plantMatrix,grassFade} from './meadow.js';
@@ -3380,7 +3381,7 @@ export async function createR3D(G) {
       const b = bio ? bio[j * N + i] : 0, dens = outcrop ? 4 : b === 11 ? 4 : t === GRASS ? (lean ? 8 : 12) : t === FOREST ? (lean ? 4 : 6) : 1, gc = outcrop ? bcol(j * N + i, FOREST) : bcol(j * N + i, t);
       { // undergrowth by biome
         const hq = h2(i * 7.3, j * 3.1), x = i + 0.5 + (h2(i, j * 9) - 0.5) * 0.6, z = j + 0.5 + (h2(i * 9, j) - 0.5) * 0.6, d = Math.hypot(x - pcx, z - pcz), fade = clamp(((outcrop ? 12 : RG) - d) / 4), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z);
-        if (fade > 0 && y > 0.02 && FL !== 2 && !(street&&wornGround(street,x,z)) && !(wood&&storySite&&woodPath(x,z)) && !(wood&&hollowPath(x,z)) && !(storySite&&nearSite(x,z,.61)) && !(dressed&&keepOpen(x,z,townRoad,.36)) && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
+        if (fade > 0 && y > 0.02 && FL !== 2 && !(street&&wornGround(street,x,z)) && !(wood&&storySite&&woodPath(x,z)) && !(wood&&hollowPath(x,z)) && !(storySite&&nearSite(x,z,.61)) && !(dressed&&keepOpen(x,z,townRoad,.36)) && !(forestRoad?.dawn?.road && Math.hypot(x-441,z-236)<6) && !(forestRoad&&!townRoad&&z>201.8&&z<219.3&&Math.abs(x-440.57)<1.17) && !(forestRoad&&!townRoad&&troddenEdge(x,z)<.16)) { const putD = (m, k, sc) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, hq * 6.283, 0); D.scale.setScalar(sc * fade); D.updateMatrix(); m.setMatrixAt(k, D.matrix); m.setColorAt(k, WHITE); };
           if(outcrop){
             const dx=hRaw(x+.25,z)-hRaw(x-.25,z),dz=hRaw(x,z+.25)-hRaw(x,z-.25);
             const grade=dx*dx+dz*dz;
@@ -3432,7 +3433,15 @@ export async function createR3D(G) {
           const offset=ridge?Math.abs(z-deerPath(x)):99;
           if(offset<.61+.14*h2(x,z))continue;
           const field=offset<6?clamp((offset-.6)*1.5)*clamp((6-offset)*.45)*clamp((x-447)/7)*clamp((472-x)/5):0;
-          const hs = h2(x * 9.1, z * 5.7), y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z); if (y < 0.02) continue;
+          // The footpath is bare, its fringe crushed short and ragged.
+          const trod=forestRoad&&!townRoad?troddenEdge(x,z):9;
+          if(trod<.04+.36*(h2(x*3.1,z*2.7)-.5))continue;
+          let hs = h2(x * 9.1, z * 5.7); const y = outcrop ? stoneSurface(H,N+1,x,z) : hRaw(x,z); if (y < 0.02) continue;
+          // Between the meadow and the lane, grass grows in drifts: tall dry
+          // stands, low mossy mats and thin places where the soil shows.
+          const verge=forestRoad&&!townRoad&&!outcrop&&i>=428&&i<=452&&j>=219&&j<=262;
+          const clump=verge?vn(x*.47+5,z*.47):.5, thin=verge?vn(x*.31,z*.31+9):.5;
+          if(verge&&trod>.04&&thin<.34&&h2(x*7.3,z*1.9)<.65)continue;
           CC.copy(gc).multiplyScalar(0.98 + hs * 0.16); if (t !== SNOW) CC.lerp(YEL, Math.max(.01,.055 + hs * .1 + patch)); if(field)CC.lerp(SILVER,field*(.48+hs*.43));
           if(bedShade&&t!==SNOW){
             const shade=bedAt(bedShade,N+1,i,j,x-i,z-j);
@@ -3441,7 +3450,18 @@ export async function createR3D(G) {
             CC.g*=.94+.34*light-.48*shade;
             CC.b*=1.03-.25*light-.29*shade;
           }
-          seeds[at+2]=y; seeds[at+3]=hs; seeds[at+4]=field;
+          let lift=field;
+          if(trod<.75){
+            lift=-.4; hs=hs*.45-.4*(1-Math.max(0,trod));
+            if(t!==SNOW)CC.lerp(YEL,.22);
+          }else if(verge&&clump>.6){
+            lift=.52; hs=hs*.6+.4;
+            if(t!==SNOW)CC.lerp(SILVER,.2).lerp(YEL,.2);
+          }else if(verge&&clump<.4){
+            lift=-.28; hs*=.55;
+            CC.r*=.7;CC.g*=.84;CC.b*=.86;
+          }
+          seeds[at+2]=y; seeds[at+3]=hs; seeds[at+4]=lift;
           CC.toArray(seeds,at+5);
         }
         const y=seeds[at+2],hs=seeds[at+3],field=seeds[at+4];

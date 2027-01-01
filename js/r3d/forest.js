@@ -19,6 +19,7 @@ import {swatch,hearthGlass,arlenCloth,finishSurface,landmarkSurfaces} from './ma
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {bellWarning} from '../eclipse/prologue.js';
+import {troddenBed,troddenDetail} from './trodden.js';
 import {stations,basketPending} from '../eclipse/winter.js';
 import {landmarks,borough,trailX,approach,workLane,forestHit,underCart} from '../eclipse/forest.js';
 
@@ -483,6 +484,7 @@ function workPaths(bed,terrain){
       }
     }
   }
+  troddenBed(terrain,positions,uv,colors,lane,indices);
   bed.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   bed.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   bed.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -596,7 +598,9 @@ function verge(terrain,city,frost){
       // Sink the ragged outer edge under the turf. Shade the damp hollows
       // between slabs and leave a warmer ribbon of earth at the shoulder.
       const wear=.086*Math.sin(z*4.7+side)+.068*Math.cos(z*11.3+side*2);
-      const x=city?416.58+u:trailX(z)+u*(.84+.095*Math.sin(z*1.63)+edge*wear);
+      // Draw the south end in to meet the footpath to the ford.
+      const taper=city?1:1-.38*T.MathUtils.smoothstep(z,216.6,219.02);
+      const x=city?416.58+u:trailX(z)+u*(.84+.095*Math.sin(z*1.63)+edge*wear)*taper;
       p.setXYZ(i,x,terrain(x*16,z*16)+(city ? .012:.009),z);
       if(!city){
         p.setY(i,p.getY(i)+.008*(1-edge)-.041*edge**12);
@@ -625,6 +629,11 @@ function verge(terrain,city,frost){
     }
     joints.receiveShadow=true;
     group.add(joints);
+    if(!city){
+      const detail=troddenDetail(terrain);
+      snowcap(detail.material,frost,.6);
+      group.add(detail);
+    }
   }
   const leaf=new T.BufferGeometry();
   leaf.setAttribute('position',new T.Float32BufferAttribute([0,.04,-1,-.55,0,.11,0,.09,.28,.55,0,.11,0,.23,1],3));
