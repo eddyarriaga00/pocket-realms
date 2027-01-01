@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {gripFrame,holdAt} from './pose.js';
+import {gripFrame,holdAt,followArms} from './pose.js';
 import {palmWorld} from './grip.js';
 import {workshop} from './handcraft.js';
 import {schoolProp} from './school.js';
@@ -116,6 +116,7 @@ export function makeAutumn(parent,person,{Amelia,Leo,Lily},ground,TS){
     const friend=person(peer,peer.look,(x+offset)*TS,(z+front)*TS,-1.57,dt,{
       always:true,still:true,snap:40,height:peer.height,talk:s.talk,pitch:.116-.107*meet,
       look:aim.set(x-.4*meet,y+.72+.38*meet,z+front)});
+    const follow=()=>{followArms(me.ch,dt,s.still);followArms(friend.ch,dt,s.still)};
     if(s.field){
       if(!row){
         row=stakes();thread=ribbon();
@@ -134,6 +135,7 @@ export function makeAutumn(parent,person,{Amelia,Leo,Lily},ground,TS){
       const pull=beat==='rope'||beat==='exact'?draw:beat==='long'?.71*(1-reach):0;
       hand(me.ch,true,-.125-.14*pull,.747+.043*reach,.353,1,.66);
       hand(friend.ch,false,.131+.126*pull,leo?.635+.052*reach:.802+.03*reach,.352,1,.66);
+      follow();
       // Solve the ends from the palms, including Leo's shorter reach.
       palmWorld(me.ch.bones['DEF-handR'],a).sub(group.position);
       palmWorld(friend.ch.bones['DEF-handL'],b).sub(group.position);
@@ -156,6 +158,7 @@ export function makeAutumn(parent,person,{Amelia,Leo,Lily},ground,TS){
         const point=beat==='register'&&s.answer==='exact'?draw:0;
         hand(friend.ch,false,.179-.018*draw,beat==='report'?.751:.789,v+.096-.08*point,reach,.17);
       }
+      follow();
     }
     return me;
   };

@@ -93,6 +93,24 @@ export function holdAt(ch,side,contact,frame,pole,weight,curl){
   if(weight<1)blendLimb(up,fo,hand,weight);
   fist(ch,side,.24+(curl-.24)*weight,.5+(curl-.5)*weight);
 }
+// Staged arms turn at a bounded rate, so a page change or a stalled frame
+// is followed through instead of landing at once.
+const followed=new WeakMap(),armSides=['L','R'],armJoints=['upper_arm','forearm','hand'];
+export function followArms(ch,dt,still){
+  const now=performance.now(),max=7*Math.min(dt,1/30);
+  for(const side of armSides){
+    for(const name of armJoints){
+      const bone=ch.bones['DEF-'+name+side];
+      if(!bone)continue;
+      let last=followed.get(bone);
+      if(!last)followed.set(bone,last={q:new T.Quaternion(),at:-Infinity});
+      if(!still&&now-last.at<1000)bone.quaternion.copy(last.q.rotateTowards(bone.quaternion,max));
+      else last.q.copy(bone.quaternion);
+      last.at=now;
+    }
+    ch.bones['DEF-upper_arm'+side]?.updateWorldMatrix(false,true);
+  }
+}
 const upperRest=new T.Quaternion(),lowerRest=new T.Quaternion(),tipRest=new T.Quaternion();
 function saveLimb(up,fo,tip){
   upperRest.copy(up.quaternion);lowerRest.copy(fo.quaternion);tipRest.copy(tip.quaternion);

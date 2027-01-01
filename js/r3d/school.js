@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {palmWorld} from './grip.js';
-import {gripFrame,holdAt} from './pose.js';
+import {gripFrame,holdAt,followArms} from './pose.js';
 import {workshop,yearProp} from './handcraft.js';
 
 // The bindings live on the same moving target as the practice cuts. A
@@ -116,7 +116,9 @@ export function makeSchool(parent,person,Amelia,ground,TS){
   // wrong side of the cord sends the elbow across its twist limit.
   const rollGrip=(q,deg)=>q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),deg*Math.PI/180));
   const pencilAxis=new T.Vector3(.025,.16,0).normalize();
-  const chalk=rollGrip(right.clone(),105);
+  // A low elbow folds the wrist back on itself here, where a slight lean
+  // spins the forearm. Keep the elbow out behind her through the stroke.
+  const chalk=rollGrip(right.clone(),30),chalkElbow=new T.Vector3(1,.2,0);
   const knot=rollGrip(gripFrame(-.87,.34,-.37,0,-.32,1),45);
   const pin=rollGrip(gripFrame(-.93,.06,-.23,0,-1,-.16),-150);
   const edge=gripFrame(.79,-.34,-.52,0,1,0);
@@ -130,10 +132,10 @@ export function makeSchool(parent,person,Amelia,ground,TS){
     m.visible=true;m.position.set(u,h,v);
     return m;
   }
-  function hand(ch,side,u,h,v,frame,w,curl=.3){
+  function hand(ch,side,u,h,v,frame,w,curl=.3,elbow){
     const hero=ch.root.position.x<group.position.x;
     const front=hero?side==='R':side==='L';
-    pole.set(hero?-.46:.46,-1,front?.84:-.5);
+    if(elbow)pole.copy(elbow);else pole.set(hero?-.46:.46,-1,front?.84:-.5);
     holdAt(ch,side,target.set(u,h,v).add(group.position),frame,pole,w,curl);
   }
   group.play=(s,P,pl,dt)=>{
@@ -150,11 +152,13 @@ export function makeSchool(parent,person,Amelia,ground,TS){
     const friend=person(Amelia,Amelia.look,(x+a)*TS,(z+b)*TS,yard?-1.98:-1.57,dt,{
       always:true,still:true,snap:40,height:Amelia.height,alt:rinse||roll?.093:0,talk:s.talk,
       pitch:.139-.094*lift,look:aim.set(x-.38*lift,y+h+.323*lift,z+(yard?.32:0))});
+    const follow=()=>{followArms(me.ch,dt,s.still);followArms(friend.ch,dt,s.still)};
     if(yard){
       const pull=beat==='tie'?draw:1;
       hand(friend.ch,'L',.091+.136*pull,.949+.036*pull,.342,knot,1-.82*lift,.56);
       hand(friend.ch,'R',.088,.841,.337,tie,1-.72*lift,.44);
       hand(me.ch,'R',-.12-.154*pull,.72-.037*pull,.338,edge,1-.69*lift,.53);
+      follow();
       return me;
     }
     prop('stand',0,0,0);
@@ -183,14 +187,15 @@ export function makeSchool(parent,person,Amelia,ground,TS){
         const u=.18-width,v=-.016;
         const rise=.044*(1-reach+lift);
         const pencil=prop('chalk',u,.75+rise,v);
-        hand(friend.ch,'L',u+.064,.876+rise,v+.069,chalk,1,.67);
+        hand(friend.ch,'L',u+.064,.876+rise,v+.069,chalk,1,.67,chalkElbow);
+        hand(me.ch,'R',-.185,.77,.106,left,reach,.2);
+        follow();
         // The tip owns the stroke on the slate. Once it lifts, the solved
         // palm carries the tool even at the shorter rig’s reach limit.
         palmWorld(friend.ch.bones['DEF-handL'],target).sub(group.position);
         pole.subVectors(target,pencil.position).normalize();
         pencil.quaternion.setFromUnitVectors(pencilAxis,pole);
         pencil.position.lerp(target.addScaledVector(pole,-.162),1-reach+lift);
-        hand(me.ch,'R',-.185,.77,.106,left,reach,.2);
       }else{
         // Six pegs leave the learner's end bare. For seven they finish
         // the far end together. The lift and placement replay from any frame.
@@ -206,8 +211,10 @@ export function makeSchool(parent,person,Amelia,ground,TS){
           hand(friend.ch,'L',u+.017,height+.065+.08*lift,v,pin,1-lift,.48);
           hand(me.ch,'R',-.15,.773,.103,left,1,.17);
         }
+        follow();
       }
     }
+    if(beat==='rinse'||beat==='roll')follow();
     return me;
   };
   return group;

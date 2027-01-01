@@ -2,18 +2,25 @@
 // resume rules, and two of the prompts have the same label ("Study").
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
+const watchMotion=require('./motion-watch.cjs');
 const watch=require('./insert-helper.cjs');
 const base=process.env.BASE||'http://127.0.0.1:8203';
+// raw-N runs avatar N with the arm turn cap off, so a flip cannot hide in it.
 const wide={width:640,height:435},tall={width:435,height:640};
+const avatars={'six-focus':1,seven:2,'seven-calm':5,'six-skip':4};
+const pages={rinse:/rinse off|saw the bench/,roll:/school roll/,measure:/How many posts/,six:/Six is the number/,
+  seven:/Seven! One to start/,tie:/Remember|Watch my hands/,lesson:/Cut both red/};
 async function run(browser,id){
+  const avatar=avatars[id]||+id.match(/\d/)?.[0]||3,raw=id.startsWith('raw');
   const focus=id.includes('focus'),six=id.startsWith('six'),skip=id.includes('skip'),calm=id.includes('calm');
   const p=await browser.newPage({viewport:six?tall:wide,isMobile:true,hasTouch:true,serviceWorkers:'block'});
-  p.setDefaultTimeout(20000);
+  p.setDefaultTimeout(60000);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(/frame failed|checkpoint failed|shader error/i.test(m.text()))errors.push(m.text())});
   await p.route('https://**',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
-  await p.addInitScript(({focus,calm,six})=>{
+  if(raw)await watchMotion.uncap(p);
+  await p.addInitScript(({focus,calm,six,avatar})=>{
     const key='pocketrealms.save.v2';if(localStorage.getItem(key))return;
     if(focus)localStorage.setItem('pocketrealms.focusHud','1');
     if(calm)localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
@@ -21,14 +28,15 @@ async function run(browser,id){
       dialogueStop:'thaw',line:0,interlude:true,awakened:true,defeated:true,
       dawn:{intro:1,road:1,trust:{Amelia:2},lessons:{shaving:six?2:1}},
       seen:{place:true,shaving:true,safeRoad:true,shadowMark:six?'chalk':'leo',shelter:'raise'}};
-    localStorage.setItem(key,JSON.stringify({v:3,wv:3,floor:1,x:415*16,y:205.5*16,hp:100,maxHp:100,
+    localStorage.setItem(key,JSON.stringify({v:3,look:{avatar},wv:3,floor:1,x:415*16,y:205.5*16,hp:100,maxHp:100,
       food:90,warm:100,lvl:5,inv:{wood:7},t:.31,day:1,name:'Aster',stats:{lostForest}}));
-  },{focus,calm,six});
+  },{focus,calm,six,avatar});
   const tap=(i=0)=>p.locator('#forestScene footer button').nth(i).tap();
   const read=()=>p.evaluate(()=>__game.P.stats.lostForest);
   const start=async()=>{
     await p.tap('#start.ready #tapGo');
     await p.waitForFunction(()=>window.__r3?.heroReady()&&!document.querySelector('#boot:not(.out)'),null,{timeout:60000});
+    await watchMotion(p,'Arlen school',calm);
   };
   async function study(x,z){
     await p.evaluate(([x,z])=>Object.assign(__game.P,{x:x*16,y:z*16}),[x,z]);
@@ -38,25 +46,16 @@ async function run(browser,id){
     await p.waitForSelector('#forestScene[open]');
     if(skip)return;
     await p.waitForFunction(()=>__r3.scene.getObjectByName('Arlen school')?.visible);
+    // The intended page, past its last movement, on the real clock.
+    const at=beat==='rinse'?1320:beat==='measure'?1690:2150;
+    await p.waitForFunction(({words,at})=>{
+      const d=document.querySelector('#forestScene[open]');
+      return d&&!d.answering&&words.test(d.querySelector('p').textContent)&&
+        d.querySelector('footer button')?.getClientRects().length&&performance.now()-d.pageStart>at;
+    },{words:pages[beat],at},{timeout:60000});
     const snap=await p.evaluate(async({beat,calm})=>{
-      let t=0,peak=0,joint='';
-      const previous=new Map(),d=document.querySelector('#forestScene');
-      Object.defineProperty(d,'pageStart',{configurable:true,get:()=>performance.now()-t,
-        set(value){Object.defineProperty(this,'pageStart',{configurable:true,writable:true,value})}});
+      const d=document.querySelector('#forestScene');
       const {scene,chars,T}=__r3,root=scene.getObjectByName('Arlen school');
-      for(let i=-5;i<=(calm?6:168);i++){
-        t=Math.max(0,i*20);await new Promise(requestAnimationFrame);
-        for(const [a,{ch}] of chars)if(ch.root.visible){
-          for(const name of ['head','upper_armL','forearmL','handL','upper_armR','forearmR','handR']){
-            const bone=ch.bones['DEF-'+name],q=bone.quaternion.clone().normalize();
-            const delta=previous.get(bone)?.angleTo(q)||0;
-            if(i>0&&delta>peak){peak=delta;joint=a.name+' '+name+' '+t}
-            previous.set(bone,q);
-          }
-        }
-      }
-      t=beat==='rinse'?1320:beat==='measure'?1690:2150;
-      for(let n=0;n<5;n++)await new Promise(requestAnimationFrame);
       const palm=(hero,h)=>{
         const ch=[...chars].find(([a,r])=>r.ch.root.visible&&(hero?a===__game.P:a.name==='Amelia'))[1].ch;
         return ch.bones['DEF-hand'+h].localToWorld(new T.Vector3(0,.09,.02)).sub(root.position);
@@ -86,13 +85,19 @@ async function run(browser,id){
       const line=d.querySelector('p').getBoundingClientRect(),f=d.querySelector('footer').getBoundingClientRect();
       if(line.top<0||line.bottom>f.top+1||f.bottom>innerHeight+1||!line.height||line.left<0||line.right>innerWidth+1)
         throw Error('subtitle overflow');
-      return {peak:peak*180/Math.PI,joint,gap,top:line.top/innerHeight};
+      const seen={...window.__motion};
+      Object.assign(window.__motion,{peak:0,joint:'',world:0,move:0,raw:0,held:0});
+      return {...seen,gap,top:line.top/innerHeight};
     },{beat,calm});
     if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+beat+'.jpg'});
-    console.log(id,beat,snap.peak.toFixed(2),snap.gap.toFixed(3),snap.joint);
+    console.log(id,beat,snap.peak.toFixed(2),snap.world.toFixed(1),snap.move.toFixed(3),snap.raw.toFixed(1),snap.held.toFixed(3),snap.gap.toFixed(3),snap.joint);
     // Both full and dimmed HUD use the same top-aligned subtitles.
     assert.ok(snap.top<.36,JSON.stringify(snap));
-    assert.ok(snap.gap<.04&&snap.peak<16,JSON.stringify(snap));
+    assert.ok(snap.gap<.04&&snap.held<.04&&snap.frames>0,JSON.stringify(snap));
+    // Uncapped, a roll flip is about 137 degrees. Short solver blips of up to
+    // about 40 on the chalk page are left to the cap.
+    if(raw)assert.ok(await p.evaluate(()=>window.__uncapped)&&snap.raw<60,'uncapped '+JSON.stringify(snap));
+    else assert.ok(snap.peak<16&&snap.world<32&&snap.move<.1,JSON.stringify(snap));
   }
   async function ribbons(count){
     await p.waitForFunction(n=>{
@@ -105,7 +110,8 @@ async function run(browser,id){
     },count,{timeout:6000});
   }
   try{
-    await p.goto(base+'/play.html');await start();await check('rinse');await tap();
+    await p.goto(base+'/play.html');await start();
+    await check('rinse');await tap();
     if(focus){await p.reload();await start()}
     await check('roll');await tap();
     assert.equal((await read()).age,16);
@@ -135,6 +141,6 @@ async function run(browser,id){
 (async()=>{
   const b=await webkit.launch({executablePath:process.env.WEBKIT});
   try{
-    for(const id of process.argv.length>2?process.argv.slice(2):['six-focus','seven','seven-calm','six-skip'])await run(b,id);
+    for(const id of process.argv.length>2?process.argv.slice(2):['six-focus','seven','seven-calm','six-skip','raw-1','raw-2','raw-3','raw-4','raw-5','raw-6'])await run(b,id);
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
