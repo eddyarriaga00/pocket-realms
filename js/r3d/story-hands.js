@@ -1,12 +1,41 @@
 // The shore lesson and the welcome at the door use the actors' own gloves.
 // Local +Y runs down the glove, and -X is the inside of the right hand.
 import * as T from 'three';
-import {holdAt,gripFrame,reach} from './pose.js';
-import {deedPose,palmKneel} from '../eclipse/deeds.js';
+import {holdAt,gripFrame,reach,plantFlat} from './pose.js';
+import {deedPose,palmKneel,asideSteps,footfalls} from '../eclipse/deeds.js';
 
 const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const up=new T.Vector3(0,1,0),X=new T.Vector3(1,0,0);
 const road=(s,out=new T.Vector3())=>out.set(-.052,.049+.048*s,.023*Math.sin(s*5-.6));
+
+const SIDES=['L','R'];
+const ankle=new T.Vector3(),knee=new T.Vector3(),yawed=new T.Quaternion(),held=new T.Quaternion(),parent=new T.Quaternion();
+const footAt=(f,surface)=>{
+  const a=surface(f.x0,f.y0),b=surface(f.x1,f.y1);
+  // Climb before crossing a nose, and cross it before stepping down.
+  return a+(b-a)*(b>a?ease(f.s,0,.4):ease(f.s,.6,1))+.07*Math.sin(Math.PI*f.s);
+};
+// Put both boots on their footfalls and let the hips ride between them.
+export function plantSteps(ch,steps,surface){
+  const L=ch.bones['DEF-footL'],R=ch.bones['DEF-footR'];
+  if(!L||!R)return;
+  ch.root.updateWorldMatrix(true,true);
+  const sole=T.MathUtils.clamp(Math.min(L.matrixWorld.elements[13],R.matrixWorld.elements[13])-ch.root.position.y,0,.12);
+  const left=footAt(steps.L,surface),right=footAt(steps.R,surface);
+  // Bend the knees for a long or high stride, so the trailing boot stays down.
+  const spread=Math.max(0,Math.hypot(steps.L.x-steps.R.x,steps.L.y-steps.R.y)-.2);
+  ch.root.position.set(steps.x,Math.min(left,right)-spread*.12,steps.y);
+  ch.root.updateWorldMatrix(true,true);
+  for(const side of SIDES){
+    const f=steps[side],bone=side==='L'?L:R;
+    plantFlat(ch,side,ankle.set(f.x,(side==='L'?left:right)+sole,f.y),knee.set(Math.sin(f.yaw),0,Math.cos(f.yaw)),1);
+    // A planted boot keeps its own heading while the body turns over it.
+    bone.updateWorldMatrix(true,false);
+    bone.getWorldQuaternion(held).premultiply(yawed.setFromAxisAngle(up,f.yaw-steps.yaw));
+    bone.quaternion.copy(bone.parent.getWorldQuaternion(parent).invert().multiply(held)).normalize();
+    bone.updateWorldMatrix(false,true);
+  }
+}
 
 export function makeStoryHands(root){
   const curve=new T.CatmullRomCurve3(Array.from({length:15},(_,i)=>road(i/14)));
@@ -63,22 +92,22 @@ export function makeStoryHands(root){
     holdAt(elias,'R',goal,gripFrame(aim.x,aim.y,aim.z,axis.x,0,axis.z),pole,
       ease(u,.11,.285)*(1-ease(u,.9,1)),.18);
   }
-  function invite(deed,{hero,elias,at,aside},gentle){
-    if(deed.pending||!hero||!at||!aside)return;
-    const u=deedPose(deed,gentle),step=ease(u,0,.3);
-    hero.root.position.lerp(aside,step);
-    const toward=elias?elias.root.position:at;
-    hero.root.rotation.set(0,Math.atan2(toward.x-hero.root.position.x,toward.z-hero.root.position.z),0);
-    const stride=gentle?0:Math.sin(Math.PI*ease(u,0,.3));
-    for(const [joint,angle] of [['thighR',-.4],['shinR',.65]])
-      hero.bones['DEF-'+joint]?.quaternion.multiply(spin.setFromAxisAngle(X,angle*stride));
+  const steps=footfalls(),from={x:0,y:0};
+  function invite(deed,{hero,elias,at,aside,surface},gentle){
+    if(!hero||!at||!aside)return;
+    const u=deedPose(deed,gentle);
+    from.x=hero.root.position.x;from.y=hero.root.position.z;
+    asideSteps(from,hero.root.rotation.y,u,steps);
+    hero.root.rotation.set(0,steps.yaw,0);
+    if(surface)plantSteps(hero,steps,surface);
+    else hero.root.position.set(steps.x,aside.y,steps.y);
     hero.root.updateWorldMatrix(true,true);
     // Sweep the hand on the door's side out toward the threshold, palm up.
     hero.root.getWorldDirection(f);f.y=0;f.normalize();
     side.set(at.x-hero.root.position.x,0,at.z-hero.root.position.z).normalize();
     const s=f.z*side.x-f.x*side.z>0?'L':'R';
     hero.bones['DEF-upper_arm'+s].getWorldPosition(goal);
-    goal.addScaledVector(side,.205);goal.y-=.075;
+    goal.addScaledVector(side,.24);goal.y-=.075;
     pole.set(f.z,-1,-f.x);
     if(s==='R')pole.set(-f.z,-1,f.x);
     holdAt(hero,s,goal,gripFrame(side.x,.2,side.z,pole.x,0,pole.z),pole,ease(u,.04,.34),.1);

@@ -2,6 +2,35 @@
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const lineWait=require('./line-wait.cjs');
+// Every drawn frame of the homecoming: both faces under the words, hands above the footer, no jumps.
+const watchHome=page=>page.evaluate(()=>{
+  const V=__r3.camera.position.constructor,seen=window.homecoming={frames:0,bad:[],camera:0,elias:0,ids:[]};
+  let last=null;
+  const tick=now=>{
+    requestAnimationFrame(tick);
+    const shot=__game.G3.storyCam,words=document.querySelector('#forestScene p'),bar=document.querySelector('#forestScene footer');
+    if(shot?.action!=='welcomeHome'||!words||!bar){last=null;return}
+    const hero=__r3.chars.get(__game.P).ch;
+    const elias=[...__r3.chars.values()].map(c=>c.ch).filter(c=>c!==hero&&c.root.visible&&c.root.parent)
+      .sort((a,b)=>a.root.position.distanceTo(hero.root.position)-b.root.position.distanceTo(hero.root.position))[0];
+    const low=words.getBoundingClientRect().bottom,high=bar.getBoundingClientRect().top;
+    for(const ch of [hero,elias])for(const name of ['head','handL','handR']){
+      const p=ch.bones['DEF-'+name].getWorldPosition(new V());
+      if(name==='head')p.y+=.22;
+      p.project(__r3.camera);
+      const x=(p.x+1)/2*innerWidth,y=(1-p.y)/2*__game.G3.viewportHeight;
+      if(x<0||x>innerWidth||y<low||y>high)seen.bad.push([shot.id,name,Math.round(x),Math.round(y),Math.round(low)]);
+    }
+    const pose={camera:__r3.camera.position.clone(),elias:elias.root.position.clone(),now};
+    if(last){
+      const dt=Math.max(1/60,(now-last.now)/1000);
+      for(const key of ['camera','elias'])seen[key]=Math.max(seen[key],pose[key].distanceTo(last[key])/dt);
+    }
+    last=pose;seen.frames++;
+    if(!seen.ids.includes(shot.id))seen.ids.push(shot.id);
+  };
+  requestAnimationFrame(tick);
+});
 async function interruptHare(page,tag,value){
   const position=()=>page.evaluate(()=>{
     const hare=__r3.scene.getObjectByName('FrostHare');
@@ -145,10 +174,20 @@ async function interruptHare(page,tag,value){
           if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+label+'-'+value+'.jpg'});
         };
         await pose('welcome-door','doorstep');
-        await perform('Step aside','invite',4);
+        // One reply waits for the climb to end. The other presses Continue during it.
+        await perform('Step aside','invite',side?4:1);
+        await watchHome(page);
         await pose('door-invite','invite');
+        if(!side)assert.ok(await page.evaluate(()=>__game.G3.deed.t<3.2),'Continue came after the climb');
         await act('Continue');
         await pose('welcome-bow','bow');
+        await page.waitForSelector('#forestScene footer button:enabled:not([data-wait])');
+        await page.waitForTimeout(1500);
+        const seen=await page.evaluate(()=>homecoming);
+        console.log('homecoming',value,seen.frames,seen.camera.toFixed(2),seen.elias.toFixed(2),seen.bad.length);
+        assert.ok(seen.ids.includes('door-invite')&&seen.ids.includes('welcome-bow'),'homecoming not watched');
+        assert.deepEqual(seen.bad.slice(0,5),[]);
+        assert.ok(seen.camera<5&&seen.elias<5,'a jump '+seen.camera+' '+seen.elias);
         await page.reload();await page.tap('#start.ready #tapGo');
         await page.waitForSelector('#boot',{state:'hidden'});
         // Both readings open with “Much obliged.” Check the visible reply

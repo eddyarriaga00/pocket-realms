@@ -17,7 +17,7 @@ import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
 import {meeting,approach,advanceMeeting,walkInShot,swordLip,swordApproach,shadeRush} from './eclipse/walk-in.js';
 import {makeStaging,headingFor,validView} from './eclipse/staging.js';
-import {DEEDS,graveState,atLintel,deedPose,inviteWalk,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
+import {DEEDS,graveState,atLintel,deedPose,inviteWalk,homecomingShot,DOORSTEP,shoreDeeds} from './eclipse/deeds.js';
 import {jarMark,jarLine,jarStep,jarPrompt,cricketClearing,freedLanding} from './eclipse/cricket-jar.js';
 import {startWork,workShot,workStep as handStep,workPress,workRelease,workTick,workControls,swing} from './eclipse/handwork.js';
 import {collapsedHome} from './eclipse/house-fall.js';
@@ -19121,9 +19121,18 @@ const G3 = {
       return {id:'palm-road',at:{x:x+.235*dx/gap,y:y+.235*dy/gap},yaw:Math.atan2(dx,dy)-1.46+.09*push,
         pitch:.07,dist:wide?1.89-.65*push:1.95-.47*push,y:wide?.735-.075*push:.67-.085*push,low:1,snap:1};
     }
-    if(page?.deed?.id==='invite'&&CH.el&&!page.pageIndex){
-      const wide=innerWidth>gameHeight;
-      return {id:'door-invite',at:{x:440.35,y:203},yaw:.5,pitch:.3,dist:wide?3.1:3.7,y:wide?.6:.4,low:1,snap:1};
+    if(page?.scenePart==='welcomeHome'&&CH.el){
+      const reply=page.pageIndex>0,invite=page.deed?.id==='invite'?page.deed:null;
+      const seconds=invite?sceneSeconds(invite):0;
+      const u=!invite?0:this.gentle?1:clamp(seconds/DEEDS.invite.seconds,0,1);
+      // An early Continue lets him finish the climb before the camera leans in and he bows.
+      if(reply)page.bowAfter??=this.gentle||!invite?0:Math.max(0,DEEDS.invite.seconds-seconds);
+      const t=!reply?0:this.gentle?.94:Math.max(0,sceneSeconds(page)-page.bowAfter);
+      const shot=page.welcomeShot??={action:'welcomeHome',at:{x:0,y:0},low:1,snap:1};
+      shot.id=reply?'welcome-bow':invite?'door-invite':'welcome-door';
+      shot.reply=reply;shot.elapsed=t;
+      const near=reply&&!this.gentle?clamp(t/1.6,0,1):0;
+      return homecomingShot(shot,u,near*near*(3-2*near),innerWidth>gameHeight);
     }
     if(page?.deed?.id==='hang'&&atLintel(this.deed,this.gentle)){
       return {id:'door-bell',at:{x:440.24,y:201.69},yaw:-.74,dist:1.63,
@@ -19470,15 +19479,6 @@ const G3 = {
             }
           }
         }
-      }
-      if(page.scenePart==='welcomeHome'&&CH.el){
-        const reply=page.pageIndex>0,wide=innerWidth>gameHeight;
-        const t=this.gentle?.94:sceneSeconds(page);
-        const invited=page.deed?.id==='invite';
-        return {id:reply?'welcome-bow':'welcome-door',action:'welcomeHome',reply,elapsed:t,
-          at:invited?{x:440.2,y:202.95}:{x:P.x/T+(reply?.67:.61),y:P.y/T+.08},yaw:reply?-.31:.27,
-          pitch:reply?.09:.13,y:(reply?1.04:.88)+.28,
-          dist:wide?(reply?2.49:2.72):(reply?3.02:3.14),low:1,snap:1};
       }
       if(page.scenePart==='nightTale'&&CH.el&&ROOM.inside){
         // Stay on the hearth side of the table for both eyelines.

@@ -23,6 +23,9 @@ await loadCharacters('models/');console.warn=warn;
 const {makeDeeds}=await import('../js/r3d/deeds.js');
 const {shoreDeeds:offer,DEEDS,DOORSTEP,inviteWalk,deedPose,palmKneel}=await import('../js/eclipse/deeds.js');
 const {CHILD,SCALE}=await import('../js/eclipse/childhood.js');
+const {cottageSite,porchTread,porchRise}=await import('../js/eclipse/cottage-place.js');
+const {homecomingShot,asideSteps,footfalls}=await import('../js/eclipse/deeds.js');
+const {plantSteps}=await import('../js/r3d/story-hands.js');
 console.warn=warn;
 
 // The offer lands on the line that describes it, with or without added pages.
@@ -120,12 +123,13 @@ for(let t=0;t<=DEEDS.palm.seconds;t+=.7){
 // Elias walks toward the door and past the child, who has stepped off his line.
 const from={x:441.22,y:203.63},aside=new T.Vector3(DOORSTEP.aside[0],0,DOORSTEP.aside[1]);
 const door=new T.Vector3(DOORSTEP.threshold[0],0,DOORSTEP.threshold[1]-.8);
-assert.deepEqual(inviteWalk(from,0),from);
-assert.deepEqual(inviteWalk(from,1),{x:DOORSTEP.threshold[0],y:DOORSTEP.threshold[1]});
+const stood=(u,[x,y])=>{const p=inviteWalk(from,u);assert.ok(Math.hypot(p.x-x,p.y-y)<1e-6,'walk ends '+p.x+' '+p.y)};
+stood(0,[from.x,from.y]);stood(1,DOORSTEP.threshold);
 assert.ok(inviteWalk(from,1).y>201.9,'short of the door');
 assert.ok(!DEEDS.palm.lasts&&DEEDS.invite.lasts);
 // The whole walk stays in front of the shipped cottage, porch posts and all.
-const front=199.5+new T.Box3().setFromObject((await new GLTFLoader().loadAsync('models/eclipse/cottage.glb')).scene).max.z;
+// The drawn door frame and porch posts reach 1.82 house units forward of the middle.
+const front=cottageSite.z+1.82*cottageSite.scale.z;
 assert.ok(Math.min(from.y,DOORSTEP.threshold[1],DOORSTEP.aside[1])-.15>front,'walks into the cottage '+front);
 for(const gentle of [false,true])for(let t=0;t<=DEEDS.invite.seconds;t+=1/15){
   const deed={id:'invite',t},e=inviteWalk(from,deedPose(deed,gentle));
@@ -138,4 +142,107 @@ const hand=at(hero,'handL').sub(hero.root.position).setY(0).normalize();
 assert.ok(hand.dot(door.clone().sub(hero.root.position).normalize())>.5,'the hand shows him in');
 assert.equal(marks.visible,false);
 deeds.apply(null);assert.deepEqual(hands(),before);
+// The porch stones under the boots, heights measured from the cottage floor.
+const surface=(x,z)=>porchTread(x,z)??-cottageSite.floor;
+for(const [z,top] of [[201.9,0],[202.28,-.02],[202.65,-.19],[203.01,-.42],[203.37,-.68]])
+  assert.ok(Math.abs(porchTread(440.5,z)-top)<.03,'tread at '+z+' '+porchTread(440.5,z));
+assert.equal(porchTread(440.5,203.63),null);
+const mark={x:439.97,y:203.45};
+// The camera from the game, with its 48 degree lens.
+const shot={at:{x:0,y:0}},lens=new T.PerspectiveCamera(48,1,.3,600);
+const ground=porchRise(mark.x,mark.y)-cottageSite.floor;
+function frame(u,near,w,h){
+  homecomingShot(shot,u,near,w>h);
+  lens.aspect=w/h;lens.updateProjectionMatrix();
+  const y=ground+shot.y*PS,flat=Math.cos(shot.pitch)*shot.dist;
+  lens.position.set(shot.at.x+Math.sin(shot.yaw)*flat,y+Math.sin(shot.pitch)*shot.dist,shot.at.y+Math.cos(shot.yaw)*flat);
+  lens.lookAt(shot.at.x,y,shot.at.y);lens.updateMatrixWorld();
+}
+const steps=footfalls(),crown=new T.Vector3();
+function soles(ch,s){
+  const out=[];
+  ch.root.traverse(m=>{
+    if(!m.isSkinnedMesh)return;
+    const {skinWeight:w,skinIndex:b}=m.geometry.attributes,re=new RegExp('(foot|toe).*'+s+'$');
+    for(let i=0;i<w.count;i++)if([0,1,2,3].reduce((n,j)=>n+(re.test(m.skeleton.bones[b.getComponent(i,j)].name)?w.getComponent(i,j):0),0)>.6)out.push([m,i]);
+  });
+  return out;
+}
+const boots={Elias:{L:soles(elias,'L'),R:soles(elias,'R')},child:{L:soles(hero,'L'),R:soles(hero,'R')}},vv=new T.Vector3();
+const old=PS*1.04,young=PS*SCALE[8];
+let was=null,worst=0,eye=null;
+const gaps={};
+for(let i=0;i<=240;i++){
+  const u=i/240,e=inviteWalk(from,u);
+  stand(elias,old,e.x,e.y,e.yaw);plantSteps(elias,e,surface);
+  asideSteps(mark,1.49,u,steps);
+  stand(hero,young,steps.x,steps.y,steps.yaw);plantSteps(hero,steps,surface);
+  scene.updateMatrixWorld(true);elias.root.updateMatrixWorld(true);hero.root.updateMatrixWorld(true);
+  const now=[];
+  for(const [ch,plan,rig] of [[elias,e,'Elias'],[hero,steps,'child']])for(const side of ['L','R']){
+    const f=plan[side],p=at(ch,'foot'+side),lift=p.y-surface(f.x,f.y);
+    now.push(p,ch.root.position.clone());
+    let deep=9;
+    for(const [m,k] of boots[rig][side]){m.getVertexPosition(k,vv);m.localToWorld(vv);deep=Math.min(deep,vv.y-surface(vv.x,vv.z))}
+    assert.ok(deep>-.015,rig+' '+side+' boot enters the stone at '+u.toFixed(3)+' '+deep.toFixed(3));
+    // A bearing boot stays on its stone. Neither one ever dips into it.
+    if(!f.s){
+      assert.ok(lift>-.015&&lift<.14,rig+' '+side+' sinks or floats at '+u.toFixed(3)+' '+lift);
+      assert.ok(Math.hypot(p.x-f.x,p.z-f.y)<.07,rig+' '+side+' slides at '+u.toFixed(3));
+    }else assert.ok(p.y-Math.min(surface(f.x0,f.y0),surface(f.x1,f.y1))>-.015,rig+' swings through a step at '+u.toFixed(3));
+  }
+  for(const [ch,rig] of [[elias,'Elias'],[hero,'child']]){
+    const a=at(ch,'footL'),b=at(ch,'footR');
+    assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>.1,rig+' crosses their feet at '+u.toFixed(3));
+    const cloud=side=>boots[rig][side].filter((_,i)=>!(i%5)).map(([m,k])=>{m.getVertexPosition(k,vv);return m.localToWorld(vv).clone()});
+    const left=cloud('L'),right=cloud('R');
+    let gap=9;
+    for(const p of left)for(const q of right)gap=Math.min(gap,p.distanceTo(q));
+    gaps[rig]=Math.min(gaps[rig]??9,gap);
+  }
+  if(was)now.forEach((p,k)=>worst=Math.max(worst,p.distanceTo(was[k])));
+  was=now;
+  for(const [w,h] of [[640,435],[435,640]]){
+    frame(u,0,w,h);
+    if(w===640){if(eye)assert.ok(lens.position.distanceTo(eye)<.06,'the camera jumps at '+u);eye=lens.position.clone()}
+    for(const near of [0,1]){
+      if(near&&u<1)continue;
+      frame(u,near,w,h);
+      for(const ch of [elias,hero])for(const name of ['head','handL','handR','footL','footR']){
+        crown.copy(at(ch,name));if(name==='head')crown.y+=.22;
+        crown.project(lens);
+        const x=(crown.x+1)/2*w,y=(1-crown.y)/2*h;
+        // Under the longest captions, above the action footer.
+        assert.ok(x>12&&x<w-12&&y>(name==='head'?72:95)&&y<h-(name.startsWith('foot')?40:60),
+          name+' leaves the picture at '+u.toFixed(3)+' '+w+' '+Math.round(x)+','+Math.round(y));
+      }
+    }
+  }
+}
+assert.ok(gaps.Elias>.01&&gaps.child>.01,'boots touch '+JSON.stringify(gaps));
+// The finished pose with its gestures: the hand showing him in, then his bow over his heart.
+const threshold=new T.Vector3(DOORSTEP.threshold[0],0,DOORSTEP.threshold[1]-.8),arrived=inviteWalk(from,1);
+let resting;
+for(const bow of [0,.5,1]){
+  for(let i=0;i<45;i++)animate(elias,1/30,{speed:0,directed:true,chore:bow?{work:'thanks',beat:.6}:null});
+  elias.root.position.set(arrived.x,0,arrived.y);elias.root.rotation.set(.22*bow,arrived.yaw,0,'YXZ');
+  plantSteps(elias,arrived,surface);
+  stand(hero,young,mark.x,mark.y,1.49);
+  deeds.apply({id:'invite',t:DEEDS.invite.seconds},{hero,elias,at:threshold,aside,surface});
+  scene.updateMatrixWorld(true);elias.root.updateMatrixWorld(true);hero.root.updateMatrixWorld(true);
+  const chest=Math.min(...['L','R'].map(s=>at(elias,'hand'+s).distanceTo(at(elias,'spine003'))));
+  if(!bow)resting=chest;
+  else assert.ok(chest<resting-.05,'no hand comes to his heart '+chest+' '+resting);
+  for(const [w,h] of [[640,435],[435,640]])for(const near of [0,1]){
+    frame(1,near,w,h);
+    for(const ch of [elias,hero])for(const name of ['head','handL','handR']){
+      crown.copy(at(ch,name));if(name==='head')crown.y+=.22;
+      crown.project(lens);
+      const x=(crown.x+1)/2*w,y=(1-crown.y)/2*h;
+      assert.ok(x>12&&x<w-12&&y>(name==='head'?72:95)&&y<h-60,'gesture leaves the picture: '+name+' '+bow+' '+w);
+    }
+  }
+}
+deeds.apply(null);
+assert.ok(worst<.075,'a boot or hip jumps '+worst);
 console.log('Palm contact, the walk home and cleanup hold.');

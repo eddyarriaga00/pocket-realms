@@ -937,10 +937,12 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     gate.restart();
     d.voiceLine?.stop();
     let saidBy;
+    const walking=d.deed?.id==='invite'?d.deed:null;
     d.deed=part.performed?{id:part.performed,visibleTime:0,lastFrame:null,pageStart:d.pageStart}:null;
     d.pending=null;
     const kept=Object.entries(part.deeds||{}).find(([line,id])=>+line<state.line&&DEEDS[id].lasts);
-    if(kept)d.deed={id:kept[1],visibleTime:DEEDS[kept[1]].seconds,lastFrame:null,pageStart:d.pageStart};
+    // Continue during the walk home lets the walk finish under the reply.
+    if(kept)d.deed=walking||{id:kept[1],visibleTime:DEEDS[kept[1]].seconds,lastFrame:null,pageStart:d.pageStart};
     if(carvingControls()){
       // The storm uses its own two-sided prop and preserves the lamp choice.
     }else if(part.deeds?.[state.line]){

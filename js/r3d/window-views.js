@@ -1,7 +1,7 @@
 // See-through windows: real openings with something real behind them.
 import * as T from 'three';
 import {projectSurface} from './masonry.js';
-import {cottageSite,porchRise} from '../eclipse/cottage-place.js';
+import {cottageSite,porchRise,porchStones} from '../eclipse/cottage-place.js';
 
 // Boxes are [x0,y0,z0,x1,y1,z1].
 export function subtractBox(box,hole){
@@ -438,7 +438,7 @@ export function homeThreshold(scene,name,detail){
     // Treads sample the walking height, so boots meet the stone.
     const rows=[];
     for(let i=0;i<4;i++){
-      const z0=1.993+i*.119,z1=z0+.119,hw=.31+i*.022;
+      const z0=porchStones.z+i*porchStones.depth,z1=z0+porchStones.depth,hw=porchStones.hw+i*porchStones.flare;
       const top=porchRise(cottageSite.x,cottageSite.z+(z0+z1)/2*cottageSite.scale.z)/cottageSite.scale.y;
       rows.push([z0,z1,top,hw]);
       const joints=i%2?[-1,-.2,.46,1]:[-1,-.44,.22,1];

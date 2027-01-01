@@ -123,6 +123,7 @@ import {tributes,hasTribute,tributeReady} from '../eclipse/touches.js';
 import {clerkAt} from '../eclipse/touches.js';
 import {makeDeeds} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
+import {plantSteps} from './story-hands.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt, plantFlat } from './pose.js';
 import {choiceHands} from './story-hands.js';
@@ -136,7 +137,7 @@ import { buildKonbini, buildAtm } from './konbini3d.js';
 import { buildStation, buildTrain, nameTex, paintBoard } from './subway3d.js';
 import { buildHome, paintTv } from './home3d.js';
 import { buildRoom } from './rooms3d.js';
-import {cottageSite,inCottage,indoorScale,porchRise,doorPull,inDoorFrame} from '../eclipse/cottage-place.js';
+import {cottageSite,inCottage,indoorScale,porchRise,porchTread,doorPull,inDoorFrame} from '../eclipse/cottage-place.js';
 import { buildBus, buildStop } from './bus3d.js';
 import { leafTex, surfPatch, DETAIL } from './surf.js';
 import { KIT, woodlandWet, canopyFrost as frost } from './kit.js';
@@ -350,6 +351,11 @@ export async function createR3D(G) {
     if(loftView&&px>=loftView.x*TS&&px<=(loftView.x+14)*TS&&py>=loftView.y*TS&&py<=(loftView.y+10)*TS)
       return WL+.04+lodgeRise(px/TS-loftView.x,py/TS-loftView.y);
     return terrainY(px,py);
+  };
+  // Boots at the door stand on the drawn stones, not on the walking ramp between them.
+  const doorFloor=(x,z)=>{
+    const tread=cottageFloor===null?null:porchTread(x,z);
+    return tread===null?terrainY(x*TS,z*TS):cottageFloor+tread;
   };
   globalThis.__heightAt = (x, z) => [hRaw(x, z), deckY(x, z), gy(x * TS, z * TS), FL, !!G.eclipseTerrain];
   const NAT = {}, natMat = tree => {
@@ -6070,16 +6076,15 @@ export async function createR3D(G) {
         }else if(lesson?.id==='palm'&&!lesson.pending){
           // He kneels to the child's height; story-hands.js places him.
           person(elias,elias.look,x,y,null,dt,{always:true,still:true,snap:40,height:elias.height,kneel:palmKneel(lesson,G.gentle),idleYaw:Math.atan2(P.x-x,P.y-y)});
-        }else if(lesson?.id==='invite'&&!lesson.pending&&!(collegeShot?.action==='welcomeHome'&&collegeShot.reply)){
-          person(elias,elias.look,x,y,null,dt,{always:true,still:G.gentle,snap:8,height:elias.height,idleYaw:Math.PI});
-        }else if(collegeShot?.action==='welcomeHome'){
-          const t=collegeShot.reply?collegeShot.elapsed:0;
+        }else if(c.elias.L||collegeShot?.action==='welcomeHome'){
+          const t=collegeShot?.action==='welcomeHome'&&collegeShot.reply?collegeShot.elapsed:0;
           const bow=T.MathUtils.smoothstep(t,.18,.73)-T.MathUtils.smoothstep(t,.91,1.64);
-          person(elias,elias.look,x,y,Math.atan2(P.x-x,P.y-y),dt,{
-            always:true,height:elias.height,still:true,snap:6,pitch:.22*bow,
-            look:lookPoint.set(P.x/TS,gy(x,y)+.81-.32*bow,P.y/TS),
-            chore:collegeShot.reply?{work:'thanks',beat:Math.min(t,1.5)}:null
+          const keeper=person(elias,elias.look,x,y,c.elias.yaw??Math.atan2(P.x-x,P.y-y),dt,{
+            always:true,height:elias.height,still:true,snap:40,pitch:.22*bow,
+            look:lookPoint.set(DOORSTEP.aside[0],gy(P.x,P.y)+.72-.22*bow,DOORSTEP.aside[1]),
+            chore:t>0?{work:'thanks',beat:Math.min(t,1.5)}:null
           });
+          if(keeper&&c.elias.L)plantSteps(keeper.ch,c.elias,doorFloor);
         }else if(collegeShot?.action==='nightTale'){
           person(elias,elias.look,x,y,Math.atan2(P.x-x,P.y-y),dt,{
             house:true,always:true,height:elias.height,still:true,snap:6,talk:true,
@@ -6494,7 +6499,7 @@ export async function createR3D(G) {
       aside=doorSpot.set(x,gy(x*TS,z*TS),z);at=lookPoint.set(u,gy(u*TS,v*TS),v-.8);
     }
     deedRig.apply(deed,{hero,elias:frameChild?chars.get(elias)?.ch:null,
-      mother:kinRig('mother'),father:kinRig('father'),at,ground,aside},G.gentle);
+      mother:kinRig('mother'),father:kinRig('father'),at,ground,aside,surface:doorFloor},G.gentle);
   }
   // Cosmetic state is scoped to this playthrough. No weather spills across slots.
   let coatOwner,wetCoat=0,clay=0,doorGrace=0,belt=0;

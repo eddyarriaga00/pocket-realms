@@ -29,6 +29,17 @@ export function indoorScale(z){
   return 1+.39*u*u*(3-2*u);
 }
 const ease=(a,b,v)=>{const u=Math.max(0,Math.min(1,(v-a)/(b-a)));return u*u*(3-2*u)};
+// The fitted porch stones, in house units: the drawing and the boots share them.
+export const porchStones={z:1.993,depth:.119,hw:.31,flare:.022};
+// Height of the stone or mat under a boot, measured from the floor. Null off the porch.
+export function porchTread(x,z){
+  const {z:first,depth,hw,flare}=porchStones,{scale}=cottageSite;
+  const local=(z-cottageSite.z)/scale.z,dx=Math.abs(x-cottageSite.x),i=Math.floor((local-first)/depth);
+  if(local<1.7||i>3)return null;
+  if(i<0)return dx<.325*scale.x?0:null;
+  if(dx>(hw+i*flare)*scale.x)return null;
+  return porchRise(cottageSite.x,cottageSite.z+(first+(i+.5)*depth)*scale.z)-cottageSite.floor;
+}
 // How far the lens lines up with the aperture. Only someone in its lane and
 // heading in or out is led; walking past the porch keeps the player's view.
 export function doorPull(x,z,angle,supper=false){
