@@ -1,8 +1,10 @@
 // Ground speeds in world pixels per second, before terrain and equipment.
-export function groundPace(stance,riding,horse,gallop=0,sprint=0){
-  if(riding)return horse ? 52+44*gallop : 84;
+// Story travel is eased. Classic and Hardcore keep the original pace.
+export const FOOT_EASE=.85, RIDE_EASE=.8;
+export function groundPace(stance,riding,horse,gallop=0,sprint=0,eased=false){
+  if(riding)return horse ? (52+44*gallop)*(eased?RIDE_EASE:1) : 84;
   if(stance)return stance==='crawl' ? 7 : 14;
-  return 64*(1+.1*sprint);
+  return 64*(1+.1*sprint)*(eased?FOOT_EASE:1);
 }
 
 // The stick is already dead-zoned and curved. Recover some of its low

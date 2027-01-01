@@ -164,10 +164,11 @@ export function horse(pal={}){
   return { root, mats: [material], spine, neck, head, eyes, ears, legs, lows, tail, tick(e, dt, t, sp, o = {}) {
     /* sp is ground speed in tiles a second. Gaits: walk (four beats), trot (diagonal pairs), gallop (hind pair, fore pair,
        a moment of suspension). The phase runs on, so changing gait never jumps a leg. */
-    const v = Math.max(0, sp || 0), want = horseGait(v);
+    /* o.ride is the rider's pace scale: gaits change at the same effort and the legs slow with the ground */
+    const ride = o.ride || 1, v = Math.max(0, sp || 0) / ride, want = horseGait(v);
     gait += (want - gait) * Math.min(1, dt * 3);
     const walk = Math.max(0, 1 - Math.abs(gait - 1)), trot = Math.max(0, 1 - Math.abs(gait - 2)), gal = Math.max(0, gait - 2), move = Math.min(1, gait);
-    ph += dt * (v < 0.15 ? 0 : 2.4 + v * (gal > 0.5 ? 0.62 : 0.95));
+    ph += dt * ride * (v < 0.15 ? 0 : 2.4 + v * (gal > 0.5 ? 0.62 : 0.95));
     const amp = (0.32 * walk + 0.5 * trot + 0.78 * gal) * move;
     for(let i=0;i<4;i++){
       const g=legs[i];

@@ -5032,7 +5032,7 @@ export async function createR3D(G) {
     kumo.root.visible=true;
     kumo.root.position.set(x,gy(x*TS,y*TS),y);
     kumo.root.rotation.y=kumo.yaw;
-    kumo.tick(null,dt,t,kumo.speed,{low:collegeShot?.boarding ? .5*(1-collegeShot.up) : c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
+    kumo.tick(null,dt,t,kumo.speed,{ride:G.rideScale,low:collegeShot?.boarding ? .5*(1-collegeShot.up) : c.eliasMounted?0:.45+.25*Math.sin(t*.6)});
     horseGrade(kumo,x,y,kumo.yaw,dt);
   }
   let admission, collegePerformance, collegeShot, railPerformance, mare=null,mareHead=0,rinsePail,iceSkin,tin;
@@ -7302,7 +7302,7 @@ export async function createR3D(G) {
       else if (!Mo) rideYaw = me.yaw;
       mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') {
         if(shot?.boarding)mount.tick(P,dt,t,shot.turn*.94,{low:.19*(1-shot.pivot),listen:true});
-        else mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen });
+        else mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen, ride: G.rideScale });
         horseGrade(mount,hx,hz,rideYaw,dt);
       } else mount.tick(P, dt, t, mount.v); } else if (mount) { mount.root.visible=false; mount.lx=null; mount.v=0; }
     const ring=G.roadRing;

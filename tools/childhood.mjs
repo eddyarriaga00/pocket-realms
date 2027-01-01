@@ -172,7 +172,7 @@ assert.match(memory[2][2],/cricket/);
 assert.equal(memory.at(-1),ending.lines.at(-1));
 console.log('Bridge cover, memory and chase marker checks passed.');
 
-import {groundPace,stanceGain,horseGait} from '../js/locomotion.js';
+import {groundPace,stanceGain,horseGait,RIDE_EASE} from '../js/locomotion.js';
 const shape=runInNewContext('('+game.slice(game.indexOf('function shapeStick'),game.indexOf('function pollPad'))+')');
 assert.equal(groundPace('',true,true),52);
 assert.equal(groundPace('',true,true,1),96);
@@ -195,6 +195,41 @@ for(const args of [[.08,.92,1.65],[.16,.9,1.3]]){
 assert.equal(groundPace('crawl',false,false,0,1),7);
 assert.equal(groundPace('crouch',false,false,0,1),14);
 console.log('Horse walk, gallop, elk and on-foot speeds passed.');
+// Story travel is 15% slower on foot and 20% slower on horseback. Stealth and elk keep their pace.
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
+near(groundPace('',false,false,0,0,true),64*.85);
+near(groundPace('',false,false,0,1,true),64*1.1*.85);
+near(groundPace('',true,true,0,0,true),52*.8);
+near(groundPace('',true,true,1,0,true),96*.8);
+assert.equal(groundPace('',true,false,0,0,true),84);
+assert.equal(groundPace('crawl',false,false,0,0,true),7);
+assert.equal(groundPace('crouch',false,false,0,0,true),14);
+// The eased mare keeps trot and gallop distinct, including float error at the boundary.
+assert.equal(horseGait(groundPace('',true,true,0,0,true)/16/RIDE_EASE),2);
+assert.equal(horseGait(groundPace('',true,true,1,0,true)/16/RIDE_EASE),3);
+// Attack and boxing steps keep their original reach. Run the game's own speed line.
+const speedLine=game.match(/^ *let sp = groundPace\(.*$/m)[0].replace('let sp =','');
+const moveSpeed=(eased,state={},boxing=false)=>runInNewContext(speedLine,{groundPace,boxing,road:false,clock:{},
+  P:{stance:'',riding:false,gallopK:0,sprintK:0,atkT:0,atkCd:0,stats:{},...state},
+  easedTravel:()=>eased,onHorse:()=>true,bonus:()=>0,RELIC:{spd:()=>0},perk:()=>false,nearFire:()=>false});
+near(moveSpeed(true),64*.85);
+near(moveSpeed(true,{atkT:.2}),moveSpeed(false,{atkT:.2}));
+near(moveSpeed(true,{atkCd:.2},true),moveSpeed(false,{atkCd:.2},true));
+// Run the game's own follow step while the child sprints away, then stops.
+const followStep=game.slice(game.indexOf('const to=CH.elVia||'),game.indexOf('else CH.elV=0;',game.indexOf('const to=CH.elVia||'))+'else CH.elV=0;'.length);
+function follow(eased){
+  const dt=1/60,P={x:0,y:0},CH={el:{x:-1.3,y:-.9}},world={CH,P,T:1,b:{follow:true},dt,elHold:false,catchingUp:false,Math};
+  const step=()=>runInNewContext('{'+followStep+'}',world),gap=()=>Math.hypot(CH.el.x-P.x,CH.el.y-P.y);
+  for(let i=0;i<600;i++){P.x+=moveSpeed(eased,{sprintK:1})/16*dt;step();}
+  const far=gap();
+  for(let i=0;i<1200;i++)step();
+  return {far,rest:gap()};
+}
+const eased=follow(true),before=follow(false);
+assert.ok(eased.far<before.far,`${eased.far} ${before.far}`);
+assert.ok(eased.rest<Math.hypot(1.3,.9)+.91,String(eased.rest)); // his resting spot behind the child
+console.log(`Elias trails a 10 s sprint by ${eased.far.toFixed(1)} tiles (was ${before.far.toFixed(1)}) and closes up.`);
+console.log('Eased story travel speeds passed.');
 
 const shore=CHILD[ride].shore;
 for(const [answer] of shore.choices){
@@ -488,4 +523,27 @@ assert.match(kidPockets(),/Hung above the door/);
   prepareChild(old);
   assert.deepEqual(freedSpot(old),fallback,'an impossible landing falls back to the meadow');
   console.log('Catch, release and naming agree on which cricket stays.');
+}
+
+// The real rig: slower riding keeps each gait's leg swing and slows only its beat.
+const {registerHooks}=await import('node:module');
+registerHooks({resolve:(spec,context,next)=>spec==='three'
+  ?{url:new URL('../js/vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}:next(spec,context)});
+const {horse}=await import('../js/r3d/horse.js');
+function stride(speed,ride){
+  const rig=horse(),dt=1/240;let last,beats=0,low=0,high=0;
+  for(let i=0;i<240*30;i++){
+    rig.tick(null,dt,i*dt,speed,{ride});
+    if(i<240*10)continue;
+    const a=rig.legs[0].rotation.x;
+    if(last<0&&a>=0)beats++;
+    last=a;low=Math.min(low,a);high=Math.max(high,a);
+  }
+  return {rate:beats/20,swing:high-low};
+}
+for(const gallop of [0,1]){
+  const full=stride(groundPace('',true,true,gallop)/16,1),slow=stride(groundPace('',true,true,gallop,0,true)/16,RIDE_EASE);
+  assert.ok(Math.abs(slow.swing-full.swing)<.01,`swing ${slow.swing} ${full.swing}`);
+  assert.ok(Math.abs(slow.rate/full.rate-RIDE_EASE)<.07,`rate ${slow.rate} ${full.rate}`);
+  console.log(`Horse ${gallop?'gallop':'trot'}: ${full.rate.toFixed(2)} -> ${slow.rate.toFixed(2)} strides/s, swing ${full.swing.toFixed(2)} -> ${slow.swing.toFixed(2)}.`);
 }

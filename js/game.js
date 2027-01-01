@@ -63,7 +63,7 @@ import {saveLabel} from './save-status.js';
 import {slotWriter,protectedSlot} from './save-guard.js';
 import {lampAction,tendLamp,lampLit,waysideEmbers} from './eclipse/road-lamps.js';
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
-import {groundPace,stanceGain,horseGait} from './locomotion.js';
+import {groundPace,stanceGain,horseGait,RIDE_EASE} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
 import {MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep} from './eclipse/household.js';
 import {fallingHouseShot,listenAt,noReply,lampArrival,witnessShot} from './eclipse/house-fall.js';
@@ -673,6 +673,7 @@ function playerStep(){
   const planks=G3.indoor || (dx<=1.2 && dz<2.4 && (f.rescue!=='bridge'||dz>1.06)) || bridgeSet.has(tkey(P.x,P.y));
   sfx('step',planks?'board':clock.snow||clock.blizzard?'snow':clock.intensity>.15?'wet':'grass',!!P.stance);
 }
+const easedTravel = () => !classic && P.stats.lostForest?.mode !== 'hardcore';
 function stepInterval() { return 0.28 / (1 + 0.1 * (P.sprintK || 0)) * (P.stance === 'crawl' ? 1.9 : P.stance ? 1.5 : 1); }
 function walkIn(dx, dy, dt) {
   if (P.jT > 0) { // mid-hop: carried along a set arc, so you always land on clear ground
@@ -10277,7 +10278,7 @@ function update(dt) {
       if (gal && tires()) { P.stam = Math.max(0, (P.stam ?? 100) - dt * 3); P.stamRest = 0.4; }
       P.gallopK = clamp((P.gallopK || 0) + (gal ? dt : -dt * 2.4), 0, 1);
     }
-    let sp = groundPace(P.stance,P.riding,P.riding&&onHorse(),P.gallopK,P.sprintK) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (boxing&&P.atkCd>0 ? .68 : P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
+    let sp = groundPace(P.stance,P.riding,P.riding&&onHorse(),P.gallopK,P.sprintK,easedTravel()&&!P.swim&&!(P.atkT>0)&&!(boxing&&P.atkCd>0)) * (1 + (bonus('speed') + RELIC.spd()) / 100) * (perk('run') ? 1.06 : 1) * (P.stats.lostForest?.keepsake === 'thread' ? 1.06 : 1) * (road ? 1.2 : 1) * (boxing&&P.atkCd>0 ? .68 : P.atkT > 0 ? 0.45 : 1) * (clock.blizzard && !nearFire(P.x, P.y) ? 0.9 : 1);
     if(sprinting&&fieldCombat()&&!G3.indoor&&!rivals.fighting&&!P.swim&&!P.pk&&!HUNT.busy())sp*=1+P.sprintK*sprintBonus(P.stats);
     sp *= HUNT.pace();
     if(r3?.gy&&mag>.02&&!P.car&&!P.jT&&!P.swim&&!P.pk&&!(P.dashT>0)&&!G3.indoor&&
@@ -10327,7 +10328,7 @@ function update(dt) {
       if (travel > 0 && travel < 2) {
         P.hoofLeft = (P.hoofLeft || 0) - travel;
         if (P.hoofLeft <= 0) {
-          const gallop = horseGait(travel/dt)===3;
+          const gallop = horseGait(travel/dt/(easedTravel()?RIDE_EASE:1))===3;
           P.hoofN = ((P.hoofN || 0) + 1) % (gallop ? 3 : 4);
           P.hoofLeft += gallop ? (P.hoofN === 0 ? 1.65 : .78) : (P.hoofN % 2 ? .78 : 1.04);
           sfx('hoof');
@@ -10338,6 +10339,7 @@ function update(dt) {
     // Landing owns its contact sound and dust. Resume the gait on the next step.
     if (P.moving && !P.jT && (!P.pk || P.pk.mode==='roof')) {
       const travel=Math.hypot(P.x-sx0,P.y-sy0);
+      // Keep the stride length fixed so slower travel spaces footfalls farther apart in time.
       const pace=groundPace(P.stance,false,false,0,P.sprintK);
       const stride=Math.min(dt*1.5,travel/pace);
       P.walk+=stride*8*(1+.1*P.sprintK);
@@ -18746,6 +18748,7 @@ const G3 = {
   get fieldGuard(){return P.comboT>0&&P.wep==='fist'&&!P.car&&!P.riding&&!P.swim&&!P.pk&&!P.jT&&!P.dead&&!P.art},
   get fieldForm(){return P.wep==='fist'||fieldCombat()?fieldForm:''},
   get roadRing(){return roadRing||rivals.ring},
+  get rideScale(){return easedTravel()?RIDE_EASE:1},
   get teaWalk(){return teaWalk},
   get springWalk(){return !!springWalk},
   get branchWalk(){return springWalk?.id==='eastTrack'},
