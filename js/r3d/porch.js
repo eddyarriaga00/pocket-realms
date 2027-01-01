@@ -199,9 +199,30 @@ export function makeReunion(board){
     scar.visible=false;
     first.visible=s.drawn||act==='dots'&&t>=2.95;
     second.visible=s.drawn||act==='dots'&&t>=3.84;
-    if(s.still)return;
+    // Shino points to the two of them. Reduced motion holds the finished point.
+    const pointing=s.point?(s.still?1:beat(t,1.9,2.7,4.7,5.5)):0;
+    if(s.still&&!pointing)return;
     board.getWorldPosition(a);
     const x=a.x-.91,y=a.y,z=a.z;
+    if(pointing){
+      goal.set(x+.07,y+.5,z-.02);
+      holdAt(child,'L',goal,down,placedPole,pointing,.08);
+      // Aim the fingertip, not the wrist, just over the two marks.
+      const index=child.bones['DEF-f_index03L'];
+      const refine=s.still?1:beat(t,2.7,2.93,4.46,4.7);
+      if(index&&refine>0){
+        child.root.updateMatrixWorld(true);
+        index.localToWorld(b.set(0,.025,0));
+        goal.add(mark.set(x+.069,y+.44,z-.059).sub(b));
+        holdAt(child,'L',goal,down,placedPole,refine,.08);
+      }
+      for(const f of ['middle','ring','pinky']){
+        const bone=child.bones['DEF-f_'+f+'01L'];
+        if(bone)bone.rotateX(.89*pointing);
+      }
+      if(child.fistNow)child.fistNow.L=null;
+    }
+    if(s.still)return;
     const give=(weight,curl,frame=offered)=>holdAt(keeper,'R',goal,frame,offeredPole,weight,curl);
     if(act==='scar'){
       const palm=span(t,2.03,2.82);

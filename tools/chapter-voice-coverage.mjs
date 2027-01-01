@@ -1,5 +1,5 @@
 // node tools/chapter-voice-coverage.mjs — indexed Chapter One and Two lines against all six heroes.
-// MISSING is exact: a new gap fails, and so does a recorded line that is still listed.
+// No gaps allowed. The Chapter Two calls and story pages are also pinned to speaker and take.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs';
@@ -7,26 +7,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createVoice,pageReader,narrated} from '../js/eclipse/voice.js';
-import {CHILD,postCall} from '../js/eclipse/childhood.js';
+import {CHILD,postCall,homecoming} from '../js/eclipse/childhood.js';
 import {WORK,startWork,workPress,workRelease,workTick} from '../js/eclipse/handwork.js';
 import {fakeFrames,pass} from './read-time.mjs';
-
-const MISSING=[
-  // Story pages.
-  'Elias Veyr | “And when will I see you again?”',
-  'You (hero 2) | “Did she draw people on the ferry?” Elias makes two dots in the flour. “There. That’s us.”',
-  'Elias | You hiccup once more. Elias waits. “There you are,” he whispers. This time nothing answers.',
-  // The Hunter runs.
-  'Your father | (running east, shouting) HERE! This way, you blind thing! HERE!',
-  'Elias | Wait. It’s listening.',
-  'Elias | One more. Watch the other hand.',
-  'Elias | Now. Through the gap.',
-  'Elias | Don’t look back. It hunts by sound.',
-  'Elias | The bridge. The water will cover my steps.',
-  'Your father | (from just behind you) Elias. Give him back.',
-  'Elias | Two hands. One strike for each.',
-  'Elias | One last sound to draw it in. Then strike.'
-];
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const game=read('js/game.js');
@@ -39,7 +22,7 @@ try{
   execFileSync(process.execPath,[fileURLToPath(new URL('./cast-lines.mjs',import.meta.url)),out],{stdio:'ignore'});
   for(const r of JSON.parse(readFileSync(out,'utf8')).lines)
     if(r.segment==='childhood'&&(r.chapter===1||r.chapter===2)||r.segment==='optional talk'&&r.speaker==='Elias')
-      rows.push([r.speaker,r.text,r.route]);
+      rows.push([r.speaker,r.text,r.route,r.avatars]);
 }finally{rmSync(dir,{recursive:true,force:true})}
 assert(rows.length>150);
 
@@ -85,23 +68,75 @@ function recording(speaker,text,route){
     async asked=>{url=asked;return {ok:false}},{hero:()=>hero});
   // Walking lines can only use subtitle recordings, never the page-only Elias fallback.
   const clip=route==='subtitle'?voice.subtitle(speaker,text,subtitleRow):voice.play(speaker,text);
-  if(!clip)return false;
+  if(!clip)return null;
   clip.stop();
   recordings.add(url.pathname);
   assert(statSync(url).size>1000,url.pathname);
   const portrait=url.pathname.split('/').pop().match(/(?:^|-)(?:h|hero)([1-6])(?=[-.])/);
   if(portrait)assert.equal(Number(portrait[1]),hero,url.pathname);
-  return true;
+  return url.pathname.split('/sounds/voice/')[1].replace('.mp3','');
 }
-const gaps=new Map();
-for(const [speaker,text,route] of rows)for(hero=1;hero<=6;hero++){
+const gaps=[];
+for(const [speaker,text,route,heroes=[1,2,3,4,5,6]] of rows)for(hero of heroes){
   const reader=route==='story-page'?pageReader(speaker,text):narrated('subtitle',text)?'Narrator':speaker;
-  if(recording(reader,text,route))continue;
-  const key=speaker+' | '+text;
-  gaps.set(key,(gaps.get(key)||new Set).add(hero));
+  if(!recording(reader,text,route))gaps.push(speaker+' (hero '+hero+') | '+text);
 }
-const found=[...gaps].map(([key,heroes])=>heroes.size===6?key:key.replace(' | ',' (hero '+[...heroes]+') | '));
-assert.deepEqual(found.sort(),[...MISSING].sort());
+assert.deepEqual(gaps,[]);
+
+// The Chapter Two calls keep their place, their speaker and their take.
+const chase=between('function childEnter','function keepsakeTick');
+for(const [speaker,text,take] of [
+  ['Elias','(low) Hush. Hush, little one. Not yet. Cry when we are home.','cast/meadow-136'],
+  ['Elias','One hand left. Wait for it to open.','cast/night-run-3'],
+  ['Elias','The echo is broken. Back to the lamp.','cast/night-run-1'],
+  ['Elias','Both hands are open. To the red post.','cast/night-run-2'],
+  ['Elias','(low) Softly. Softly, and it loses the thread.','cast/banner-4'],
+  ['Elias','Slow down. The dark is not going anywhere.','cast/road-slow'],
+  ['Elias','The bridge. I know where to stand.','cast/night-run-4'],
+  ['Your father','Elias. Here. Bring no light.','cast/bring-no-light'],
+  ['Elias','It heard my boot. Here it comes.','cast/banner-3']
+]){
+  assert(chase.includes("'"+text+"'"),'lost call: '+text);
+  assert.equal(recording(speaker,text,'subtitle'),take,text);
+}
+// Each event still makes its call.
+for(const call of [/chat\('Elias','\(low\) Hush\./,/chat\('Elias',CH\.counters<b\.repel\?'One hand left\./,/chat\('Elias',CH\.soft\?/,
+  /if\(CH\.counters<b\.repel\)chat\('Elias','The bridge\./,/chat\('Your father','Elias\. Here\./,/chat\('Elias',b\.repel>1\?/])
+  assert.match(chase,call);
+assert.doesNotMatch(chase,/chat\('Your father','\(running/);
+
+// The crossing keeps its page numbers, which saves and the two gestures rely on.
+const crossing=CHILD.find(b=>b.deeds&&b.cast);
+assert.deepEqual(crossing.lines.map(l=>l.slice(0,2)),
+  [['mum','Your mother'],['dad','Your father'],['handover','Your mother'],['mum','Elias'],['mum','Your mother']]);
+assert.deepEqual(crossing.deeds,{1:'bell',2:'child'});
+hero=1;
+assert.equal(recording('Elias',crossing.lines[3][2],'story-page'),'cast/road-stay');
+assert.deepEqual(pages.map(p=>p[1]),['Downstream','Behind the door','Elias','The second bolt','At the door']);
+assert.equal(recording('Elias',pages[2][2],'story-page'),'cast/meadow-137');
+
+// Shino points and hears the answer. Everyone else still asks in their own voice.
+const home=CHILD.find(b=>b.returnHome);
+for(hero=1;hero<=6;hero++){
+  const page=homecoming(home,{said:{shore:'boat'}},hero)[1];
+  assert.equal(page[3],hero===2?'dotsPoint':'dots');
+  assert.equal(recording(pageReader(page[1],page[2]),page[2],'story-page'),hero===2?'cast/ferry-dots':'cast/h'+hero+'-ferry');
+}
+
+// The short take is the whole one from the narrator on, and the gesture clock skips the same question.
+const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+for(hero=1;hero<=6;hero++){
+  const entry=CAST_CUES[hero===2?'ferry-dots':'h'+hero+'-ferry'];
+  const v=createVoice(()=>({ctx:{state:'running',currentTime:0},bus:{}}),async()=>({ok:false}),{hero:()=>hero});
+  const take=v.play(entry.speaker,entry.text);
+  assert.equal(take.narrationAt,hero===2?0:entry.breaks[0][0]);
+  take.stop();
+}
+const short=CAST_CUES['ferry-dots'],whole=CAST_CUES['h1-ferry'];
+assert.equal(short.first,'Narrator');
+assert.equal(+game.match(/const FERRY_QUESTION=([\d.]+);/)[1],whole.breaks[0][0]);
+assert.deepEqual(short.breaks.map(([at,...cue])=>[+(at+whole.breaks[0][0]).toFixed(3),...cue]),whole.breaks.slice(1));
+assert.match(game,/homecoming\(b,c,P\.look\.avatar\)/);
 
 // Real hand timing: every action holds for its last words, then finishes once.
 let talking=true,ended=0;
@@ -153,4 +188,4 @@ assert(first.live&&!second.live&&!sources[0].stopped);
 sources[0].onended();await settle();
 assert.equal(sources.length,1);assert.deepEqual(loaded,['a.mp3']);assert(!live.speaking());
 
-console.log('chapter-voice-coverage ok: '+recordings.size+' files, '+MISSING.length+' known gaps');
+console.log('chapter-voice-coverage ok: '+recordings.size+' files, no gaps');

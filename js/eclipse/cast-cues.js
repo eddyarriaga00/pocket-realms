@@ -1029,6 +1029,7 @@ export const CAST_CUES = {
   "meadow-2040": {"speaker": "Kiln porter", "route": "subtitle", "text": "Room for the Penitent! These wheels don’t stop on a slope."},
   "h1-stranger": {"speaker": "You", "text": "“The woman with the children was a stranger. Was my mother a stranger too?”", "avatar": 1, "breaks": [[2.49, "Was my mother"]]},
   "h1-bolts": {"speaker": "You", "text": "“Is that why you put two bolts on?” Elias opens his hand. A pale scar runs across his palm.", "avatar": 1, "breaks": [[1.87, "Elias opens", "Narrator"]]},
+  "ferry-dots": {"speaker": "Elias", "text": "Elias makes two dots in the flour. “There. That’s us.”", "first": "Narrator", "breaks": [[2.634, "“There.", "Elias"]]},
   "h1-ferry": {"speaker": "You", "text": "“Did she draw people on the ferry?” Elias makes two dots in the flour. “There. That’s us.”", "avatar": 1, "breaks": [[1.994, "Elias makes", "Narrator"], [4.628, "“There.", "Elias"]]},
   "h1-brick": {"speaker": "You", "text": "“There was red brick in the wheel track.” Elias nods. “The kiln cart. You’ll hear the boards knock when it comes back empty.”", "avatar": 1, "breaks": [[2.957, "Elias nods", "Narrator"], [4.391, "“The kiln", "Elias"]]},
   "h1-heel": {"speaker": "You", "text": "“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”", "avatar": 1, "breaks": [[5.219, "Elias smiles", "Narrator"], [7.481, "“You used", "Elias"]]},

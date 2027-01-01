@@ -51,7 +51,7 @@ function kindOf(speaker,text,speech){
 
 const rows=[],seen=new Set();
 // routed: a supplied recording with this exact speaker and text will play.
-function add({segment,chapter,scene,branch='main',speaker,text,route,files,source,speech=false,dynamic=false,routed,note}){
+function add({segment,chapter,scene,branch='main',speaker,text,route,files,source,speech=false,dynamic=false,routed,note,heroes}){
   if(typeof text!=='string'||!text)return;
   speaker=shown(speaker);
   if(route==='story-page')speaker=pageReader(speaker,text);
@@ -62,7 +62,7 @@ function add({segment,chapter,scene,branch='main',speaker,text,route,files,sourc
   routed??=(route==='subtitle'&&speech&&!!speaker)||['story-page','quest-cinematic','talk-panel','lecture','talk'].includes(route)||route==='prop-shot'&&!!speaker&&text.includes('“');
   const elias=voiceName(speaker,text);
   rows.push({segment,chapter,scene,branch,speaker,kind:kindOf(speaker,text,speech),dynamic,text,route,routed,readingSeconds:+lineSeconds(text).toFixed(2),
-    ...(speaker==='You'?{avatars:[1,2,3,4,5,6]}:{}),
+    ...(speaker==='You'||heroes?{avatars:heroes||[1,2,3,4,5,6]}:{}),
     ...(elias&&(segment==='childhood'||route==='talk')?{recorded:'sounds/voice/elias/'+elias+'.mp3'}:{}),
     source,...(note?{note}:{})});
 }
@@ -109,8 +109,11 @@ CHILD.forEach((b,i)=>{
   if(b.returnHome){
     for(const said of [{tin:'tin',door:'still',firstBridge:'mine',shore:'boat',evening:'hand',toldNight:true},
       {tin:'mother',door:'river',firstBridge:'home',shore:'ears',evening:'light'}]){
-      for(const r of homecoming(b,{said,heardStream:true,seen:{[CHILD.findIndex(c=>c.mid==='mark')+'.0']:1}}))
-        page(r,'homecoming, depends on earlier choices');
+      const child={said,heardStream:true,seen:{[CHILD.findIndex(c=>c.mid==='mark')+'.0']:1}};
+      for(const r of homecoming(b,child))
+        page(r,'homecoming, depends on earlier choices',r[3]==='dots'?{heroes:[1,3,4,5,6]}:{});
+      for(const r of homecoming(b,child,2))
+        if(r[3]==='dotsPoint')page(r,'homecoming, Shino points',{heroes:[2]});
     }
   }
   if(b.mid==='tea'&&b.lines){
@@ -211,7 +214,8 @@ function trailLine(chapter,scene,speaker,text,route='subtitle',file=gameFile){
   add({segment:'childhood',chapter,scene,speaker,text,route,files:[file],speech:route==='subtitle'});
 }
 // Retry calls are chosen from checkpoint state outside the authored beat arrays.
-const retry=gameCode.slice(gameCode.indexOf('if(b.repel&&CH.counters)chat('),gameCode.indexOf("chat('Your father','(running east"));
+const retryAt=gameCode.indexOf('if(b.repel&&CH.counters)chat(');
+const retry=gameCode.slice(retryAt,gameCode.indexOf('\n    else {',retryAt));
 const calls=[...retry.matchAll(/'([^']*)'/g)].filter(([,text])=>/[.!?]$/.test(text));
 if(calls.length!==7)throw Error('Check the Hunter retry lines');
 for(const [,text] of calls)trailLine(2,'Hunter checkpoint','Elias',text);

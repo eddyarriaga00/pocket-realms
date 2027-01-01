@@ -180,7 +180,7 @@ export const CHILD=[
     lines:[['mum','Your mother','Your mother has run all this way without stopping. She isn’t even breathing hard. “You kept the lamp lit,” she says to Elias. “I told him you would.”'],
       ['dad','Your father','Your father has the little brass bell from your blanket. He keeps it still. “They follow the ringing. If anyone can teach a bell to lie, it’s you.”'],
       ['handover','Your mother','You’re less than a day old. Your mother holds you close for one last breath. “Take the baby north along the river. We’ll make sure they follow us east.”'],
-      ['mum','Elias Veyr','“And when will I see you again?”'],
+      ['mum','Elias','Stay where the light reaches.'],
       ['mum','Your mother','For a moment she looks at him like they’re both nine again. “Leave the light on.”']]},
   {cue:'breach',kind:'run',hunter:1,chapterDay:1,age:7,hour:.93,asElias:1,at:HAND,leave:[['mother',447.55,293.6],['father',448.4,293.4]],cps:[HAND,[443,266],[441,236]],to:DOOR,r:1.9,verb:'Throw voice',title:'Elias: bring the baby home',hint:'Carry the baby north. Throw your voice to lure the Hunter off the road.'},
   /* First light, played. He goes back alone and does the one thing left to do for them. */
@@ -263,7 +263,7 @@ export const CHILD=[
 ];
 // Resolve the supper choice on the same step seven years after the flight.
 // Older saves may have a remembered stop without the supper question.
-export function homecoming(beat, child) {
+export function homecoming(beat, child, hero) {
   if (!beat.returnHome) return beat.lines;
   const said=child.said||{},question=said.tin;
   const pages=[beat.lines[0]];
@@ -277,7 +277,10 @@ export function homecoming(beat, child) {
   if(said.door==='river')pages.push(['bell','Elias','“The bell stayed here. For a year, every time the river rose, I went down to listen. What if something had learned to ring it back?”','river']);
   if(said.firstBridge==='mine')pages.push(['home','You','A smudge of charcoal marks your thumb. “I drew a door so they could get out. You gave them a road.”','thumb']);
   if(said.firstBridge==='home')pages.push(['home','Elias','“Think the lower bridge will hold us?” Elias walks two fingers across the match you laid in the flour. “There. We’re home.”','bridge']);
-  if(said.shore==='boat')pages.push(['home','You','“Did she draw people on the ferry?” Elias makes two dots in the flour. “There. That’s us.”','dots']);
+  // Shino (hero 2) has no take of this question. They point, and Elias answers.
+  if(said.shore==='boat')pages.push(Number(hero)===2
+    ?['home','Elias','Elias makes two dots in the flour. “There. That’s us.”','dotsPoint']
+    :['home','You','“Did she draw people on the ferry?” Elias makes two dots in the flour. “There. That’s us.”','dots']);
   if(said.shore==='ears')pages.push(['home','Elias','“You heard the chain on the beach. I heard you laugh. For a second I thought it was your mother.”','laugh']);
   if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','“There was red brick in the wheel track.” Elias nods. “The kiln cart. You’ll hear the boards knock when it comes back empty.”','nod']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”','sleeveSmile']);

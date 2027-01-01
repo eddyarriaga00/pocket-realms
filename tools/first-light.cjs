@@ -149,7 +149,7 @@ const watch=require('./insert-helper.cjs');
             const c=__game.G3.storyCam;
             return c?.id==='cine-routed'&&Math.hypot(c.at.x-a.x,c.at.y-a.y)>.54;
           },first);
-          assert.doesNotMatch(await p.innerText('body'),/The water will cover my steps/);
+          assert.doesNotMatch(await p.innerText('body'),/I know where to stand/);
           if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-retreat.jpg'});
         }
       }else if(beat===run){
@@ -174,7 +174,7 @@ const watch=require('./insert-helper.cjs');
         }
         await resume(mode==='river'?'under the bridge':'groove into his palm');
         await next();
-        if(mode==='still')await resume('hiccup once more');
+        if(mode==='still')await resume('Quiet as snow, now.');
         await next();
         await p.waitForSelector('body.griefDawn');
         await p.waitForFunction(()=>!__game.ROOM.inside&&!__r3.chars.get(__game.P)?.ch.gear.baby?.visible);
@@ -467,7 +467,7 @@ const watch=require('./insert-helper.cjs');
           await p.tap('#forestScene button:has-text("Skip")');
           // Skipping the gesture still leaves Elias’s question before
           // her goodbye. Recover the baby on the correct side of the handoff.
-          await resume('And when will I see you again?');
+          await resume('Stay where the light reaches.');
           await p.waitForFunction(()=>{
             const cast=__game.G3.child.cast;
             return __r3.chars.get(__game.P)?.ch.gear.baby?.visible&&

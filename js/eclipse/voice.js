@@ -326,6 +326,8 @@ export function createVoice(output, load = fetchVoice,
     }
     const clip = current = {held, stop, motion, leave,
       restore: () => label?.restore(),
+      // Scene actions use the same clock as the speaker changes, in studio seconds.
+      narrationAt: line.first === 'Narrator' ? 0 : line.breaks?.find(cue => cue[2] === 'Narrator')?.[0],
       get actionTime() {
         const elapsed = this.time;
         return elapsed == null ? null : elapsed * entry.tempo;

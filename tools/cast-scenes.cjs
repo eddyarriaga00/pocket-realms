@@ -14,7 +14,7 @@ function checkpoint(CHILD,stem){
     'snow-tracks-0':[at(b=>b.tracking),'firstTracks',0],
     'snow-tracks-1':[at(b=>b.tracking),'firstTracksReply',0,{said:{firstTracks:'away'}}],
     stranger:[map,'evening',0,{boardDone:true}],
-    bolts:option({door:'still'}),door:option({firstBridge:'mine'}),ferry:option({shore:'boat'}),
+    bolts:option({door:'still'}),door:option({firstBridge:'mine'}),ferry:option({shore:'boat'}),'ferry-dots':option({shore:'boat'}),
     brick:option({},{seen:{[at(b=>b.mid==='mark')+'.0']:1}}),heel:option({},{heardStream:true}),
     invite:[lead,'walk',0,{said:{hare:'wide'}}],
     'night-nine':[cross,'walk',4],
@@ -41,7 +41,7 @@ async function run(browser,child,stem,cue,width,silent=false){
   }
   const page=await browser.newPage({viewport:{width,height:1075-width},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const errors=[],files=[],readings=[];
-  const avatar=cue.avatar||4;
+  const avatar=stem==='ferry-dots'?2:cue.avatar||4;
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(/frame failed|save could not|shader error/i.test(m.text()))errors.push(m.text())});
   page.on('request',r=>{if(r.url().includes('/voice/cast/'))files.push(r.url().split('/').at(-1))});
@@ -86,17 +86,26 @@ async function run(browser,child,stem,cue,width,silent=false){
       assert.equal(await d.locator('h2').textContent(),cue.first||cue.heading||cue.speaker);
       assert(await next.isDisabled());
     };
-    const actors=!silent&&(stem.endsWith('-heel')||stem.endsWith('-ferry')||stem.endsWith('-brick')?['You','Narrator','Elias']:
+    const actors=!silent&&(stem==='ferry-dots'?['Narrator','Elias']:
+      stem.endsWith('-heel')||stem.endsWith('-ferry')||stem.endsWith('-brick')?['You','Narrator','Elias']:
       ['kept-lit','go-north','brass-bell','at-the-door','night-nine'].includes(stem)?[cue.speaker,'Narrator']:null);
-    if(actors)await page.addInitScript(()=>{
+    const ferry=stem.endsWith('-ferry')||stem==='ferry-dots';
+    if(actors)await page.addInitScript(ferry=>{
       // Observe the real shader input on both rigs. Ignore the brief
       // easing between speakers and keep only the peaks for each role.
       const peaks=window.jawPeaks={};
+      const marks=window.ferryMarks=[];
       let role,changed;
       requestAnimationFrame(function sample(now){
         requestAnimationFrame(sample);
         const f=window.__game?.G3?.voiceFrame;
         if(!f||!window.__r3?.chars)return;
+        if(ferry&&marks.length<2){
+          const shot=__game.G3.storyCam;
+          const mark=__r3.scene.getObjectByName(marks.length?'Second print':'First print');
+          if(shot?.act==='dots'&&mark?.visible&&mark.parent.visible)
+            marks.push([f.speaker,document.querySelector('#forestScene h2')?.textContent,!!shot.point]);
+        }
         if(f.speaker!==role){role=f.speaker;changed=now}
         if(now-changed<180)return;
         const group=peaks[role]??={};
@@ -105,7 +114,7 @@ async function run(browser,child,stem,cue,width,silent=false){
           if(key&&ch.mantle)group[key]=Math.max(group[key]||0,ch.mantle.w);
         }
       });
-    });
+    },ferry);
     await page.goto(base+'/play.html');
     await open();
     assert.deepEqual(await page.evaluate(()=>[__game.P.name,+__game.P.look.avatar,__game.P.stats.lostForest.mode]),['Aster',avatar,mode]);
@@ -159,6 +168,8 @@ async function run(browser,child,stem,cue,width,silent=false){
       }
     }
     if(actors){
+      if(ferry)assert.deepEqual(await page.evaluate(()=>window.ferryMarks),
+        Array(2).fill(['Narrator','Narrator',avatar===2]),'both prints should appear during narration');
       const peaks=await page.evaluate(()=>window.jawPeaks);
       for(const role of actors){
         const seen=peaks[role];
@@ -192,6 +203,11 @@ async function run(browser,child,stem,cue,width,silent=false){
         for(let avatar=1;avatar<=6;avatar++){
           const stem='h'+avatar+suffix;
           if(CAST_CUES[stem])continue;
+          if(stem==='h2-ferry'){
+            // Shino points, the narrator speaks and Elias replies. No borrowed portrait.
+            if(fallback)for(const width of [435,640])await run(browser,checkpoint(CHILD,stem),'ferry-dots',CAST_CUES['ferry-dots'],width);
+            continue;
+          }
           for(const width of [435,640])await run(browser,checkpoint(CHILD,stem),stem,{...cue,avatar},width,true);
         }
       }

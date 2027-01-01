@@ -88,6 +88,11 @@ assert.equal(homecoming(ending, {}), ending.lines);
 // actual answer, even on a save missing every earlier question.
 const recallActions=said=>homecoming(ending,{said}).slice(1,-1).map(row=>row[3]);
 assert.deepEqual(recallActions({shore:'boat'}),['dots']);
+// Only Shino trades the spoken question for a point.
+for(let hero=1;hero<=6;hero++){
+  const row=homecoming(ending,{said:{shore:'boat'}},hero)[1];
+  assert.deepEqual([row[1],row[3]],hero===2?['Elias','dotsPoint']:['You','dots']);
+}
 assert.deepEqual(recallActions({tin:'mother',door:'still',firstBridge:'home',shore:'boat',evening:'hand'}),
   ['lamp','scar','bridge','dots','clasp']);
 assert.deepEqual(recallActions({tin:'tin',door:'river',firstBridge:'mine',shore:'ears',evening:'light'}),

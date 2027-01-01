@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {forestScene,sceneDialog} from '../js/eclipse/forest.js';
-import {CHILD} from '../js/eclipse/childhood.js';
+import {CHILD,homecoming} from '../js/eclipse/childhood.js';
 import {DEEDS,shoreDeeds} from '../js/eclipse/deeds.js';
 import {passage} from '../js/eclipse/passage.js';
 import {fakeFrames,read} from './read-time.mjs';
@@ -77,7 +77,7 @@ assert(buttons()[0].disabled);
 assert.equal(dialog.querySelector('p').textContent,'Elias folds his coat around you.');
 assert.ok(Math.abs(n.P.angle-Math.atan2(293.6-292.1,447.55-447.9))<1e-9,'faces his mother');
 press('Continue');
-assert.match(dialog.querySelector('p').textContent,/when will I see you again/);
+assert.match(dialog.querySelector('p').textContent,/Stay where the light reaches\./);
 press('Continue');
 assert.match(dialog.querySelector('p').textContent,/Leave the light on/);
 assert.equal(n.log.next,0);
@@ -93,7 +93,7 @@ for(const [at,label] of [['dad','Take the bell'],['handover','Open your coat for
 }
 n=night({beat,part:'walk',line:line('handover')+1});
 assert.equal(n.CH.given,beat,'after the handover he has the baby');
-assert.match(dialog.querySelector('p').textContent,/when will I see you again/);
+assert.match(dialog.querySelector('p').textContent,/Stay where the light reaches\./);
 n=night({beat,part:'walk',line:line('handover')+2});
 assert.equal(n.CH.given,beat);
 assert.match(dialog.querySelector('p').textContent,/Leave the light on/);
@@ -202,4 +202,24 @@ for(const index of [1,2]){
   assert.ok(Math.hypot(view.at.x-447.9,view.at.y-292.1)<.3&&view.dist<3,'both in frame');
 }
 assert.equal(JSON.stringify([stage.P,stage.CH]),before);
+
+/* Shino's ferry answer: hurried taps cannot pass it, a resume returns to it, and its marks stay. */
+const answers=homecoming(CHILD.find(b=>b.returnHome),{said:{shore:'boat'}},2);
+let page,turned,done=0;
+const answer=line=>{
+  dialog?.close();dialog=null;turned=[];page={step:-1,line,age:7};
+  forestScene(page,()=>done++,()=>turned.push(page.line),{id:'homecoming',lines:answers,choices:null,action:'Continue'},2);
+};
+const tapNow=()=>buttons()[0].onclick({stopPropagation(){}});
+answer(1);
+assert.equal(dialog.homeAct,'dotsPoint');
+for(let i=0;i<5;i++)tapNow();
+assert.deepEqual([page.line,turned,done],[1,[],0],'a hurried tap cannot skip the answer');
+answer(1);
+assert.equal(dialog.homeAct,'dotsPoint','a resume returns to the point');
+press('Continue');
+assert.equal(page.line,2);assert.equal(dialog.flourMarks,true,'the two marks stay on the board');
+tapNow();tapNow();
+assert.equal(page.line,2,'the tap that turned the page cannot answer the next');
+
 console.log('Story action transitions hold.');

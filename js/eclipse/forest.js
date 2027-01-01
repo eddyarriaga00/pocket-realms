@@ -865,7 +865,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.pageIndex=state.line;d.pageTitle=title;
     if(part.id==='homecoming'){
       d.homeAct=part.lines[state.line][3]||null;
-      d.flourMarks=part.lines.slice(0,state.line).some(row=>row[3]==='dots');
+      d.flourMarks=part.lines.slice(0,state.line).some(row=>row[3]?.startsWith('dots'));
     }
     if(part.packingTable)packingView(d,part.packingTable[state.line],sceneSeconds,state.ferrySketch);
     // Only the current shot can call for steel. A memory may open at

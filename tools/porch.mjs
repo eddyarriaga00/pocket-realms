@@ -18,7 +18,7 @@ GLTFLoader.prototype.loadAsync=function(url){
   return new Promise((ok,no)=>this.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',ok,no));
 };
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
-const {makePorch,makeLampMoth}=await import('../js/r3d/porch.js');
+const {makePorch,makeLampMoth,makeReunion}=await import('../js/r3d/porch.js');
 const {porchShot,eveningShot}=await import('../js/eclipse/childhood.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
 const warn=console.warn;console.warn=()=>{};  // The knight portrait needs a DOM.
@@ -212,4 +212,26 @@ for(const wide of [false,true]){
     assert.equal(wings[0].rotation.y,-wings[1].rotation.y);
   }
 }
+// The ferry marks: Elias draws them on time, and Shino's finger finds them.
+const board=new T.Group(),reunion=makeReunion(board);
+const first=board.getObjectByName('First print'),second=board.getObjectByName('Second print');
+const idle=makePorch();
+function ferry(elapsed,{point=false,still=false,drawn=false}={}){
+  sit(idle);
+  reunion.apply({act:'dots',elapsed,point,still,drawn},child,elias);
+  for(const o of [board,child.root,elias.root])o.updateMatrixWorld(true);
+  const tip=child.bones['DEF-f_index03L'].localToWorld(new T.Vector3(0,.025,0));
+  return {tip,shown:[first.visible,second.visible],
+    gap:tip.distanceTo(first.getWorldPosition(new T.Vector3()).add(second.getWorldPosition(new T.Vector3())).multiplyScalar(.5))};
+}
+assert.deepEqual(ferry(2.9).shown,[false,false]);
+assert.deepEqual(ferry(3).shown,[true,false]);
+assert.deepEqual(ferry(3.9).shown,[true,true]);
+assert.deepEqual(ferry(0,{drawn:true}).shown,[true,true]);
+const rest=ferry(3.9),pointed=ferry(3.9,{point:true});
+console.log('finger to ferry marks',rest.gap.toFixed(3),'->',pointed.gap.toFixed(3));
+assert.ok(pointed.gap<.08&&pointed.gap<rest.gap-.08,'the point does not reach the marks');
+assert.ok(ferry(6,{point:true}).tip.distanceTo(ferry(6).tip)<.005,'the point is let go');
+assert.ok(ferry(0,{point:true,still:true}).gap<.08,'reduced motion holds the point');
+assert.deepEqual(ferry(2.9,{point:true,still:true}).shown,[false,false]);
 console.log('porch passed');

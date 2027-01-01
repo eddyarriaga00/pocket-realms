@@ -1416,7 +1416,8 @@ function chat(name, msg, cls = '', voice = null, narration = false) {
       msg.startsWith(P.name+' ')&&/ (found |woke |rose to Rank |reached Floor )/.test(msg)))return;
   const row = document.createElement('div');
   row.className = 'line ' + cls; row.innerHTML = name ? `<b></b> <span></span>` : `<span></span>`;
-  if (name) row.querySelector('b').textContent = name; row.querySelector('span').textContent = msg;
+  if (name) row.querySelector('b').textContent = cls==='hunterEcho' ? name+'’s voice' : name;
+  row.querySelector('span').textContent = msg;
   /* Both HUD layouts use the same speaker and line. */
   document.getElementById('siteBanner')?.remove();
   const subs = $('#subs'), talk = $('#talk'), hold = Math.min(7000, 1700 + msg.length * 55) * (SET.longMessages ? 2 : 1);
@@ -15483,6 +15484,8 @@ function packingScene(f){
   }
 }
 // ---- Childhood: chapters 1 to 3, played before the age-twelve opening ----
+// The original porch animation reaches the narrator at this many studio seconds.
+const FERRY_QUESTION=1.994;
 const HUSH_LINES=['(low) Hush. Hush, little one. Not yet. Cry when we are home.','(low) I have you. I have you. Quiet as snow, now.','(low) Your mother said you would be loud. She was proud of it.','(low) There. Sleep. Let the old man do the walking.'];
 const LANTERN_WAIT=['I will wait. The lamp will not light itself, but it can wait too.','Stay where the light reaches.','Take your time. I am not going on without you.','Mind the roots. Come up beside me.'];
 const LANTERN_FAR=['Back to the path.','That is too far from the lantern. Come back.','I cannot see you. Walk toward the light.'];
@@ -16058,7 +16061,8 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
   if(b.returnHome){
     // The flashback ends on the same step where Elias began his story.
     // Restore both seats before the first page, including a cold resume.
-    if(earlyTrail(f))seatForLesson(b,true);
+    // A saved ferry question needs the flour board even outside the guided trail.
+    if(earlyTrail(f)||c.said?.shore==='boat')seatForLesson(b,true);
   }else if(b.sit){
     CH.el={x:b.sit[0]+.8,y:b.sit[1]};
     CH.elVia=CH.elTo=null;CH.elSit=1;
@@ -16117,7 +16121,7 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
   }else if(b.drillSupper&&resuming&&part!=='return'){
     countAtSupper(b,c,part!=='entry');
   }else if(b.kind==='scene'){
-    childScene(homecoming(b,c),null,childNext,b.age,b.returnHome&&CH.elSit?'homecoming':'child','scene');
+    childScene(homecoming(b,c,P.look.avatar),null,childNext,b.age,b.returnHome&&CH.elSit?'homecoming':'child','scene');
   }
   else if(b.hunter){
     prepareHunterAudio();
@@ -16126,7 +16130,7 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
     if(marker)CH.par=null;
     CH.threw=false;if(!b.noBaby&&earlyTrail(f))startCarry(c,marker);
     CH.grace=marker?2.3:2.75;CH.cry=0;CH.hush=0;CH.cryT=marker?5:7;
-    CH.listenHold=0;CH.heardCry=false;CH.earlyHush=false;CH.replyT=0;CH.strideT=.25;CH.didBite=false;CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=0;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
+    CH.listenHold=0;CH.heardCry=false;CH.earlyHush=false;CH.replyT=0;CH.strideT=.25;CH.didBite=false;CH.warned=false;CH.fbT=1.5;CH.lastSound=null;CH.closeCall=false;CH.hushN=marker?0:1;CH.seenIt=0;CH.glance=0;CH.caught=0;CH.cpI=marker;CH.hbT=0;CH.psp=4;CH.lx=null;const e=mkEnemy('shade',start[0]*T,(start[1]+9)*T,true);e.hunter=true;e.gname='The Hunter';e.fade=1;e.stun=5;enemies.push(e);CH.hunter=e;
     // With no cut to hide it, the shape gathers out of the dark behind them.
     if(carryOn){e.fade=0;CH.rise=0}
     CH.testing=false;CH.betrayed=false;CH.wind=0;CH.counterRest=0;CH.gateWarned=false;
@@ -16142,7 +16146,10 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
       b.repel===2&&c.said?.drewHunter?'Yesterday it caught a fistful of leaves. Tonight I can choose which bank it hears.':b.call);
     else if(marker)chat('Elias',marker===1?'(low) Back at the meadow. North, little one.':'(low) Back at the mile stone. Listen for the water.');
     else {
-      chat('Your father','(running east, shouting) HERE! This way, you blind thing! HERE!');
+      // His father's shouting is seen going east while Elias quiets the baby.
+      const father=CH.par?.find(q=>q.who==='father');
+      if(father)for(let k=0;k<3;k++)rings.push({x:father.x*T,y:father.y*T,life:.8+k*.35,max:.8+k*.35,r:18+k*14,col:'#ffd27a'});
+      chat('Elias','(low) Hush. Hush, little one. Not yet. Cry when we are home.');
       afterTrailDelay(()=>{
         if(CH.hunter!==e||CH.caught||paused||CH.cpI!==0)return;
         if(earlyTrail(P.stats.lostForest)&&(CH.hush>0||CH.cry||CH.warned||CH.glance>0))return;
@@ -16381,7 +16388,7 @@ function childUse(handsDone){
     h.counterTime=0;
     h.returnOffset=2.2*T;
     h.y+=h.returnOffset;CH.grace=1;h.seize=0;CH.glance=.7;CH.glanceH=1;hunterCut(true);
-    sfx('hunterRetreat');sfx('bellFar');buzz(16);chat('Elias',CH.testing?'Wait. It’s listening.':CH.counters<b.repel?'One more. Watch the other hand.':'Now. Through the gap.');renderUsePrompt();return;
+    sfx('hunterRetreat');sfx('bellFar');buzz(16);chat('Elias',CH.counters<b.repel?'One hand left. Wait for it to open.':b.repel===1?'The echo is broken. Back to the lamp.':'Both hands are open. To the red post.');renderUsePrompt();return;
   }
   if(b.hunter&&!b.noBaby&&(CH.cry||CH.warned)){ /* one arm is full: stop, and quiet him before the bell brings it */
     if(CH.hush>0)return;
@@ -17304,7 +17311,7 @@ function lastKnock(c,fromRoad=false){
     childScene([
       river?['river','Downstream','The bell lies still against your blanket. One small chime under the bridge. Another, farther off. The bolt goes slack. Wet feet race across the roof.']:
         ['home','Behind the door','The bolt pressed a groove into his palm. He holds you close while the thing outside tries voice after voice. Just before dawn, it tries his.'],
-      ['handover','Elias','You hiccup once more. Elias waits. “There you are,” he whispers. This time nothing answers.']
+      ['handover','Elias','(low) I have you. I have you. Quiet as snow, now.']
     ],null,childNext,7,'child','boltReply');
   };
   if(c.said?.door==='river'||c.said?.door==='still')return reply(c.said.door);
@@ -17714,7 +17721,7 @@ function childTick(dt){
       sfx('hunterStride');
     }
     if(d>4){h.x+=dx/d*Math.min(d,sp);h.y+=dy/d*Math.min(d,sp);h.face=faceAngle(Math.atan2(dy,dx))}
-    if(!CH.seenIt&&!CH.warned&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterStalk');chat('Elias','Don’t look back. It hunts by sound.')}
+    if(!CH.seenIt&&!CH.warned&&!CH.cry&&!CH.decoy&&hd<6.5*T&&hd>2.6*T){CH.seenIt=1;CH.glance=2;CH.glanceH=0;sfx('hunterStalk');chat('Elias',CH.soft?'Slow down. The dark is not going anywhere.':'(low) Softly. Softly, and it loses the thread.');CH.soft=1}
     if(dist(h,P)<1.25*T){
       h.seize=.01;CH.caught=1.45;CH.glance=0;CH.decoy=null;sfx('hunterLunge');buzz(60);releaseControls();return;
     }
@@ -17727,13 +17734,15 @@ function childTick(dt){
       if(b.repel){
         sfx('brook');
         // A restored victory can reach the marker during the lamp cue.
-        if(CH.counters<b.repel)chat('Elias','The bridge. The water will cover my steps.');
+        if(CH.counters<b.repel)chat('Elias','The bridge. I know where to stand.');
       }else if(CH.cpI===1){
         sfx('bellFar');
         trailReading('','Far behind you, to the east, the shouting stops. Elias does not slow down.','sys');
       }else {
         sfx('bellFar');
-        chat('Your father','(from just behind you) Elias. Give him back.');
+        // The Hunter wears his father's last words, from where it stands.
+        rings.push({x:h.x,y:h.y,life:1,max:1,r:30,col:'#8d7bb8'});
+        chat('Your father','Elias. Here. Bring no light.','hunterEcho');
       }
     }
 
@@ -17757,7 +17766,7 @@ function childTick(dt){
         CH.decoy=null;
         if(!CH.gateWarned){
           CH.gateWarned=true;
-          chat('Elias',b.repel-CH.counters>1?'Two hands. One strike for each.':'One last sound to draw it in. Then strike.');
+          chat('Elias',b.repel>1?'It heard my boot. Here it comes.':'One hand left. Wait for it to open.');
         }
       }
     }
@@ -19268,10 +19277,13 @@ const G3 = {
       }else if(page.scenePart==='homecoming'&&P.sit?.step&&CH.elSit){
         // One camera axis for the whole conversation. Follow the hands
         // briefly, then land on the same two faces before the next reply.
-        const t=trailSeconds(page),act=page.homeAct;
+        // Each hero's question lasts a different time. Match both prints to the narrator.
+        const point=page.homeAct==='dotsPoint',act=point?'dots':page.homeAct;
+        const delay=act==='dots'?(page.voiceLine?.narrationAt??(point?0:FERRY_QUESTION))-FERRY_QUESTION:0;
+        const t=Math.max(0,trailSeconds(page)-delay);
         cs=page.coverage??={action:'homecoming',at:{x:P.x/T+.4,y:P.y/T+.08},snap:true,
           act,joined:!act&&family.child.said?.evening==='hand',
-          drawn:page.flourMarks};
+          drawn:page.flourMarks,point};
         cs.elapsed=t;cs.still=this.gentle;
         const peak=act==='bridge'?4.25:act==='dots'?3.42:act==='scar'?3.6:act==='clasp'?2:0;
         const u=!peak||this.gentle?0:clamp(1-Math.abs(t-peak)/(act==='bridge'?3:1.74),0,1);
