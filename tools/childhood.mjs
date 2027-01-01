@@ -243,6 +243,8 @@ for(const tin of ['tin','mother']){
   for(const [evening] of scene.choices){
     assert.ok(scene.reply[evening]);
     const pages=homecoming(ending,{said:{tin,evening}});
+    assert.equal(pages.at(-2)[1],'Narrator');
+    assert.equal(scene.reply[evening][1],evening==='hand'?'Elias':'Narrator');
     assert.match(pages.at(-2)[2],evening==='hand'?/finger/:/moth/);
     assert.equal(pages.at(-1),ending.lines.at(-1));
   }

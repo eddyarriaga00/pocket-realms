@@ -136,6 +136,7 @@ const watch=require('./insert-helper.cjs');
           }
           const light=test==='house'||test==='oldLight';
           await text(light?/moth/:/only hold one finger/);
+          assert.equal(await page.textContent('#forestScene h2'),light?'Narrator':'Elias');
           const c=await read();
           assert.ok(c.boardDone);
           assert.equal(c.said.firstBridge,light?'home':'mine');

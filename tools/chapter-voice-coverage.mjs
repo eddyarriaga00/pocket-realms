@@ -1,5 +1,6 @@
 // node tools/chapter-voice-coverage.mjs — indexed Chapter One and Two lines against all six heroes.
-// No gaps allowed. The Chapter Two calls and story pages are also pinned to speaker and take.
+// Require every scripted line. Add --require-all to include optional fireside reactions.
+// The Chapter Two calls and story pages are also pinned to speaker and take.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs';
@@ -15,13 +16,14 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const game=read('js/game.js');
 const between=(from,to)=>{const at=game.indexOf(from),end=game.indexOf(to,at+from.length);assert(at>=0&&end>at,from);return game.slice(at,end)};
 
-const rows=[];
+const rows=[],fireside=[];
 const dir=mkdtempSync(join(tmpdir(),'chapter-voice-'));
 try{
   const out=join(dir,'lines.json');
   execFileSync(process.execPath,[fileURLToPath(new URL('./cast-lines.mjs',import.meta.url)),out],{stdio:'ignore'});
   for(const r of JSON.parse(readFileSync(out,'utf8')).lines)
-    if(r.segment==='childhood'&&(r.chapter===1||r.chapter===2)||r.segment==='optional talk'&&r.speaker==='Elias')
+    if(r.segment==='fireside')fireside.push(r);
+    else if(r.segment==='childhood'&&(r.chapter===1||r.chapter===2)||r.segment==='optional talk'&&r.speaker==='Elias')
       rows.push([r.speaker,r.text,r.route,r.avatars]);
 }finally{rmSync(dir,{recursive:true,force:true})}
 assert(rows.length>150);
@@ -82,6 +84,21 @@ for(const [speaker,text,route,heroes=[1,2,3,4,5,6]] of rows)for(hero of heroes){
   if(!recording(reader,text,route))gaps.push(speaker+' (hero '+hero+') | '+text);
 }
 assert.deepEqual(gaps,[]);
+
+// These optional conversations used to count a written fragment even when
+// playback of the composed line failed. Pin each actual page by branch.
+assert.equal(new Set(fireside.map(r=>r.branch)).size,34);
+const missing=new Set();
+for(const r of fireside){
+  assert.equal(r.speaker,'Elias');
+  const take=recording(r.speaker,r.text,r.route);
+  if(take)assert.equal(r.recorded,'sounds/voice/'+take+'.mp3',r.branch);
+  else missing.add(r.branch);
+}
+for(const branch of missing){
+  assert.match(branch,/^(reaction \/ [0-4]|share \/ [01]|repair)$/,branch);
+}
+if(process.argv.includes('--require-all'))assert.deepEqual([...missing],[]);
 
 // The Chapter Two calls keep their place, their speaker and their take.
 const chase=between('function childEnter','function keepsakeTick');
@@ -188,4 +205,4 @@ assert(first.live&&!second.live&&!sources[0].stopped);
 sources[0].onended();await settle();
 assert.equal(sources.length,1);assert.deepEqual(loaded,['a.mp3']);assert(!live.speaking());
 
-console.log('chapter-voice-coverage ok: '+recordings.size+' files, no gaps');
+console.log('chapter-voice-coverage ok: '+recordings.size+' files, required lines covered, '+missing.size+' optional fireside gaps');

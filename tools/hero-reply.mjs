@@ -238,6 +238,89 @@ pass(3);chat.q('button').onclick();assert(chat.d.open,'Leave waits for speech');
 const before=takes.length;hero().live=false;pass(30);
 assert.equal(takes.length,before,'leaving drops the answer');assert.equal(hero().stopped,1);
 
+// Chapter One: Elias answers without a generic lead-in. The real player,
+// fed by a fake audio context, must still play the recorded sentence.
+{
+  const {voices}=await import('../js/eclipse/voices.js');
+  const {CHILD}=await import('../js/eclipse/childhood.js');
+  const {conversation}=await import('../js/eclipse/conversations.js');
+  const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
+  const stories=voices.get('Elias').stories,ch2=CHILD.findIndex(b=>b.kind==='card'&&b.n===2);
+  const journey=(beat,pending)=>({campaign:true,edition:1,child:{beat},
+    ...(pending?{conversations:{Elias:{tales:[],pending}}}:{})});
+  const takeFor=text=>Object.keys(CAST_CUES).find(k=>CAST_CUES[k].speaker==='Elias'&&CAST_CUES[k].text===text)+'.mp3';
+
+  const secretAt=f=>{const view=conversation(f,'Elias');view().options[0].select();return view().text};
+  assert.equal(secretAt(journey(ch2-1,{topic:0,ask:0})),stories[0][2]);
+  const ch3Walk=CHILD.findIndex((b,i)=>i>ch2&&b.kind==='walk'&&!b.asElias&&!b.hunter);
+  assert(ch3Walk>ch2);
+  for(const f of [journey(ch2,{topic:0,ask:0}),journey(ch3Walk,{topic:0,ask:0}),
+    {conversations:{Elias:{tales:[],pending:{topic:0,ask:0}}}},
+    {...journey(ch2-1,{topic:0,ask:0}),done:true}])assert.equal(secretAt(f),'This part. '+stories[0][2]);
+
+  let sources=[],release=null;
+  const ctx={state:'running',get currentTime(){return performance.now()/1000},
+    decodeAudioData:async name=>({duration:60,name}),
+    createBufferSource(){const s={connect(){},disconnect(){},start(){sources.push(s)},stop(){s.stopped=true}};return s}};
+  const real=createVoice(()=>({ctx,bus:{}}),async url=>{
+    return {ok:true,arrayBuffer:async()=>url.pathname.split('/').pop()};
+  },{hero:()=>1});
+  const settle=async()=>{for(let i=0;i<30;i++)await null;pass(.2)};
+  const playing=()=>sources.filter(s=>s.onended&&!s.stopped);
+  // Pass time in small steps so the next recording can load before its deadline.
+  const finish=async()=>{for(const s of playing())s.onended();for(let i=0;i<50;i++)await settle()};
+  function open(f){
+    openConversation(f,'Elias',null,()=>{},()=>{},undefined,1,real);
+    const d=top,find=label=>d.querySelector('section').kids.find(b=>b.textContent===label);
+    return {d,find,text:()=>d.querySelector('p').textContent,
+      async next(label){for(let i=0;i<4&&!(find(label)&&!find(label).disabled);i++)await finish();assert(!find(label).disabled,label);find(label).onclick();await settle()}};
+  }
+  const asks=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
+  for(const [topic,[,,secret]] of stories.entries())for(const [ask,question] of asks.entries()){
+    // A saved, half-told story resumes on the question, then reaches the secret.
+    const chat=open(journey(ch2-1,{topic}));
+    await chat.next('Go on');
+    await chat.next(question);
+    await finish(); // the hero's question
+    assert.equal(chat.text(),secret);
+    assert.equal(playing().length,1);
+    assert.equal(playing()[0].buffer.name,takeFor(secret));
+    pass(5);
+    const button=chat.find('I believe you.');
+    assert(button.disabled,'the page waits for the recording');
+    button.onclick();button.onclick();
+    assert.equal(chat.text(),secret,'early taps are dropped');
+    assert.equal(playing().length,1);
+    if(ask%2){
+      const line=playing()[0];
+      chat.d.close();
+      assert(line.stopped,'leaving stops the secret');
+    }else{
+      await finish();
+      assert(!chat.find('I believe you.').disabled);
+      chat.find('I believe you.').onclick();chat.find('I believe you.')?.onclick();await settle();
+      assert.equal(playing().length,1,'one reply after a double tap');
+      chat.d.close();
+      assert.equal(playing().length,0);
+    }
+  }
+  // Leaving before a slow download lands never starts the stale secret.
+  const saved=journey(ch2-1,{topic:0,ask:0});
+  const cold=createVoice(()=>({ctx,bus:{}}),async url=>{
+    if(url.pathname.endsWith(takeFor(stories[0][2])))await new Promise(resolve=>release=resolve);
+    return {ok:true,arrayBuffer:async()=>url.pathname};
+  });
+  openConversation(saved,'Elias',null,()=>{},()=>{},undefined,1,cold);
+  await settle();await finish();
+  const d=top;release=null;
+  d.querySelector('section').kids.find(b=>b.textContent==='Go on').onclick();await settle();
+  for(const s of playing())s.onended();
+  for(let i=0;i<50&&!release;i++)await settle();
+  assert(release,'the secret is loading');
+  sources=[];d.close();release();await settle();pass(5);
+  assert.equal(sources.length,0);
+}
+
 /* ---------- camp talk ---------- */
 const {initConvo}=await import('../js/convo.js');
 function camp(tale){

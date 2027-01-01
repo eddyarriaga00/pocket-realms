@@ -284,8 +284,8 @@ export function homecoming(beat, child, hero) {
   if(said.shore==='ears')pages.push(['home','Elias','“You heard the chain on the beach. I heard you laugh. For a second I thought it was your mother.”','laugh']);
   if(child.seen?.[CHILD.findIndex(b=>b.mid==='mark')+'.0'])pages.push(['home','You','“There was red brick in the wheel track.” Elias nods. “The kiln cart. You’ll hear the boards knock when it comes back empty.”','nod']);
   if (child.heardStream) pages.push(['home','You','“I tried it today. On the bridge. I tapped my heel and the cricket kept singing.” Elias smiles into his sleeve. “You used to sleep through that water too.”','sleeveSmile']);
-  if(said.evening==='hand')pages.push(['home','You','You uncurl your hand. His little finger is still hooked round yours.','clasp']);
-  if(said.evening==='light')pages.push(['lantern','You','The moth has gone. The light is still there.','light']);
+  if(said.evening==='hand')pages.push(['home','Narrator','You uncurl your hand. His little finger is still hooked round yours.','clasp']);
+  if(said.evening==='light')pages.push(['lantern','Narrator','The moth has gone. The light is still there.','light']);
   if(pages.length===1)return beat.lines;
   return [...pages, ...beat.lines.slice(1)];
 }
@@ -781,7 +781,7 @@ export function lastEvening(child) {
     choices:[['hand','Hold his hand'],['light','Look down the road']],
     reply:{
       hand:['step','Elias','“The first time you took my hand, you could only hold one finger.”'],
-      light:['lantern','You','A moth circles the lamp you lit. For a moment, every time it passes the glass, someone seems to be walking up the road.']
+      light:['lantern','Narrator','A moth circles the lamp you lit. For a moment, every time it passes the glass, someone seems to be walking up the road.']
     },
     last:['far','Elias','“Your father was there too. And you, tucked inside your mother’s coat.” He draws a breath. “I’ll tell you what I saw.”']
   };

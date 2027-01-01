@@ -654,6 +654,43 @@ for(const [speaker,v] of voices){
   walk(greetings,'');
   stories.forEach(([title,start,end])=>{walk(start,title+' / start');walk(end,title+' / end')});
 }
+// Follow the conversation itself. Many of these lines are assembled at runtime
+// and a recording for one fragment cannot cover the caption that actually plays.
+{
+  const {conversation}=await import('../js/eclipse/conversations.js');
+  const visit=(memory={},house)=>conversation({campaign:true,child:{beat:1},conversations:{Elias:{tales:[],...memory}}},'Elias',null,house,1);
+  const log=(view,branch)=>add({segment:'fireside',chapter:1,scene:'Elias',speaker:'Elias',branch,
+    text:view().text,route:'talk',speech:true,files:['js/eclipse/conversations.js','js/eclipse/confidences.js']});
+  const next=(view,index)=>view().options[index].select();
+  const again=pending=>{
+    const view=visit({pending});
+    next(view,0); // Go on
+    return view;
+  };
+  voices.get('Elias').stories.forEach(([title],topic)=>{
+    log(visit({pending:{topic}}),'resume / '+title);
+    log(again({topic,ask:0}),'answer / '+title);
+  });
+  for(let reply=0;reply<5;reply++){
+    log(again({topic:0,ask:0,reply}),'reaction / '+reply);
+    log(visit({last:reply,tales:[{ask:0,reply,end:0}]}),'return / '+reply);
+  }
+  for(const share of [0,1]){
+    const pending={topic:3,ask:0,reply:0,share};
+    log(again({...pending}),'share / '+share);
+    for(let index=0;index<4;index++){
+      const view=again({...pending});
+      next(view,index);
+      log(view,'farewell / '+(4*share+index));
+      if(share&&index===0){next(view,0);log(view,'witness')}
+    }
+  }
+  const cottage=visit({},{family:true});
+  log(cottage,'cottage');next(cottage,0);log(cottage,'warm');
+  const repair=visit({advice:{choice:0,resolved:true,favor:false,distance:0}});
+  repair().options.find(o=>o.label==='Can we start over?').select();
+  log(repair,'repair');
+}
 for(const c of COURSES)c.lessons.forEach((l,i)=>{
   const page=(branch,text)=>add({segment:'optional college lectures',chapter:null,scene:c.name+' lecture '+(i+1),
     branch,speaker:c.who,text,route:'lecture',speech:true,files:['js/eclipse/college.js']});

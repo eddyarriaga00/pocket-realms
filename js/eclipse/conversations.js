@@ -7,7 +7,9 @@ import {realm,response} from './road-watch.js';
 import {voices} from './voices.js';
 import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {readingGate,pressGuard} from './reading.js';
+import {CHILD} from './childhood.js';
 
+const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2);
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
 const lead=['This part.','You do now.','Here’s the bit I left out.','Because I want you to know the whole of it.','It does. Listen.'];
 const reply=['I believe you.','I have doubts.','I know that feeling.','Teach me something.','Can I help?'];
@@ -203,7 +205,11 @@ export function conversation(f,name,greeting,house,day){
       if(d.ask==null){
         text=start;options=ask.map((s,i)=>choice(s,()=>d.ask=i));
       }else if(d.reply==null){
-        text=lead[d.ask]+' '+secret;options=reply.map((s,i)=>choice(s,()=>d.reply=i));
+        // These five Chapter One stories start directly with Elias's answer.
+        // Keep the saved question, but show exactly what his recording says.
+        const first=name==='Elias'&&f.child&&!f.child.done&&!f.done&&f.child.beat<CH2_AT;
+        text=first?secret:lead[d.ask]+' '+secret;
+        options=reply.map((s,i)=>choice(s,()=>d.reply=i));
       }else if(d.share==null){
         text=personal.reactions[d.reply]+' Will you keep this between us?';
         options=['Keep it private','Pass it on'].map((s,i)=>choice(s,()=>d.share=i));
