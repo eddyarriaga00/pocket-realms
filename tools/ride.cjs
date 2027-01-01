@@ -583,6 +583,7 @@ const assert = require('node:assert/strict');
     console.log('After',after);
     assert.deepEqual(after,before);
     await page.waitForFunction(()=>window.__r3?.scene.getObjectByName('Kumo')?.visible);
+    assert.equal(await page.evaluate(()=>__r3.scene.getObjectByName('keeperHome')?.userData.birchBackdrop?.visible),false,'Interior scenery stays hidden on the ride');
     const distance=await page.evaluate(()=>{
       const horse=__r3.scene.getObjectByName('Kumo');
       const {x,z}=horse.position;

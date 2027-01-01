@@ -123,7 +123,9 @@ export function buildRoom(L, sharedMaterial, glowTex, title) {
   }
   for (const [w, d, x, z] of [[W, 0.02, W / 2, 0.01], [0.02, H, 0.01, H / 2], [0.02, H, W - 0.01, H / 2]]) { box(w, 0.08, d, x, L.dark ? 2.2 : 0.04, z, L.chapter ? lam('#24160f') : basic(acc), false); if (L.dark) box(w, 0.05, d, x, 0.4, z, basic('#5fe0c8'), false); else if (!L.chapter && !(cottage && x===.01)) box(w, 0.06, d, x, 1.9, z, basic(acc), false); }
   box(2.1, 0.012, 1.0, 7, 0.006, H - 0.5, lam(L.kiln?'#613528':'#3a4152'), false);
-  roomCeiling(g,W,H,WH,L.chapter ? '#362124' : '#343241',L.chapter==='keeperHome',cottage?[7.05,9.21,.74,2.2]:null);
+  // The keeper's cottage has a real roof and gables. The cutaway guards
+  // for isolated rooms would stick six tiles into Kasumi's trail.
+  if(!placed)roomCeiling(g,W,H,WH,L.chapter ? '#362124' : '#343241',cottage?[7.05,9.21,.74,2.2]:null);
   const voidM = basic('#0b0d16', { fog: false }); if(!placed)for (const [w, d, x, z, y] of [[160, 70, W / 2, -35 - t, WH + 0.02], [70, H + t * 2, -35 - t, H / 2, WH + 0.02], [70, H + t * 2, W + 35 + t, H / 2, WH + 0.02]]) { const v = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), voidM); v.position.set(x, y, z); g.add(v); }
   if(!placed){ const v = new T.Mesh(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), voidM); v.position.set(W / 2, -0.32, H / 2); g.add(v); }
   // small helpers for filling shelves

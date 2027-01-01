@@ -46,6 +46,7 @@ const assert=require('node:assert/strict');
             !__game.G3.rings.some(r=>r.col==='#bcd8f0')),'no rain or puddles on the mat');
           if(!partial)await page.waitForSelector('#useMore button:has-text("Freeze")');
         }
+        await page.waitForFunction(()=>window.__r3?.scene.getObjectByName('keeperHome')?.userData.birchBackdrop?.visible===true);
         assert.equal(await page.evaluate(()=>__game.room.house.mem.response),partial?'help':undefined);
         if(partial)await page.waitForSelector('#quest:has-text("writing desk")');
         assert.equal(await page.evaluate(()=>__game.room.view().L.house.alarm),true);

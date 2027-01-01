@@ -6,7 +6,7 @@ import * as T from 'three';
 
 // Back the upper edges of a cutaway room when the lens is low enough
 // to see over its walls. One inward-facing mesh, open toward the mat.
-export function roomCeiling(group,width,depth,eaves,tint,openRoof=false,westWindow=null){
+export function roomCeiling(group,width,depth,eaves,tint,westWindow=null){
   const roof=Math.max(4.6,eaves+2), x=width+.04, z=depth+6, y=eaves-.04;
   const vertices=[],colors=[],tone=new T.Color(tint);
   function face(a,b,c,d){
@@ -17,7 +17,7 @@ export function roomCeiling(group,width,depth,eaves,tint,openRoof=false,westWind
     }
   }
   const a=[-.04,roof,-.04],b=[x,roof,-.04],c=[x,roof,z],d=[-.04,roof,z];
-  if(!openRoof)face(a,b,c,d);
+  face(a,b,c,d);
   face([-.04,y,-.04],[x,y,-.04],b,a);
   face([-.04,y,z],[-.04,y,-.04],a,d);
   face([x,y,-.04],[x,y,z],c,b);

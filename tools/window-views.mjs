@@ -111,10 +111,26 @@ function through(fx,from,to){
     .filter(h=>!h.object.isSprite&&!h.object.material.transparent)[0];
 }
 const keeper=room(chapterLayout('keeperHome',{step:0}));
+// The keeper's room lives on the map. Look along the trail in both directions,
+// from below and above the eaves, including the hitching rail at local z=13.9.
+for(const z of [10.5,13.9,15.8])for(const y of [.8,3.1])for(const x of [-1,15]){
+  const hits=sight(keeper.g,new T.Vector3(7,y,z),new T.Vector3(x,y,z));
+  assert(!hits.some(h=>h.distance<8&&!h.object.isSprite&&!h.object.material.transparent),
+    `Cottage geometry on the trail at z=${z}, y=${y}, toward x=${x}`);
+}
 for(const x of [3.6,4.4,9.6,10.4]){
   const hit=through(keeper,[x,2.3,3],[x,1.3,0]);
   assert.equal(hit?.object.name,'Birch yard',`north window ${x}: ${hit?.object.name}`);
 }
+// Walk behind the same cached room, then re-enter it. Every layer of the
+// painted yard must disappear outside, including its floor and side panels.
+const backdrop=keeper.g.userData.birchBackdrop;
+assert.equal(backdrop.children.length,4);
+backdrop.visible=false;
+keeper.g.traverseVisible(m=>assert.notEqual(m.name,'Birch yard'));
+assert(!through(keeper,[9.6,2.3,3],[9.6,1.3,0]),'no false wall through the open sash');
+backdrop.visible=true;
+assert.equal(through(keeper,[9.6,2.3,3],[9.6,1.3,0])?.object.name,'Birch yard');
 const yard=keeper.g.getObjectByName('Birch yard').material;
 keeper.g.userData.air(0,true,0);const dusk=yard.color.r;
 keeper.g.userData.air(0,true,1);

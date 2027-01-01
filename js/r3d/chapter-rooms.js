@@ -959,7 +959,11 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     // Place the tree line behind the lamp, beyond the full escape path.
     const woods=windowView(7);
     woods.position.set(7,0,-4.28);woods.scale.z=.74;
-    woods.name='Birch yard';g.add(woods);
+    // These flats stand beyond the north windows, in the playable forest.
+    // Keep them together so the exterior view can use the actual landscape.
+    const backdrop=new T.Group();
+    g.userData.birchBackdrop=backdrop;g.add(backdrop);
+    woods.name='Birch yard';backdrop.add(woods);
     const nightAir=new T.Color(0x46557c),clearAir=new T.Color(0xfff1e6);
     // Sides and a lid below the ceiling shade close off angled sightlines.
     for(const x of [-2.5,16.5])sky(x,1.3,-3.65,.1,2.6,7,0x536487);
@@ -984,8 +988,10 @@ export function furnishChapter(L,g,shapes,canvasTex,glows,spin){
     yard(9.67,2.17,-4,.41,.09,.41,edge);
     yard(9.67,1.66,-4,.37,.08,.37,edge);
     const bark=new T.MeshLambertMaterial(),air=new T.MeshBasicMaterial({toneMapped:false});
-    for(const [items,geo,mat] of [[ground,shapes.box(1,1,1),bark],[stems,shapes.cylinder(1,1,1,12),bark],[far,shapes.box(1,1,1),air]])
-      batch(items,geo,mat).name='Birch yard';
+    for(const [items,geo,mat] of [[ground,shapes.box(1,1,1),bark],[stems,shapes.cylinder(1,1,1,12),bark],[far,shapes.box(1,1,1),air]]){
+      const layer=batch(items,geo,mat);
+      layer.name='Birch yard';backdrop.add(layer);
+    }
     g.userData.yard=day=>{
       woods.material.color.copy(nightAir).lerp(clearAir,day);
       bark.color.setScalar(1+1.5*day);

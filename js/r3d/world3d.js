@@ -2153,11 +2153,13 @@ export async function createR3D(G) {
       aheadView=null;
       roomFx=rooms.show(roomKeyOf(home),home);
       roomFx.g.visible=true;roomFx.g.position.set(home.x,cottageY(),home.y);
+      if(roomFx.g.userData.birchBackdrop)roomFx.g.userData.birchBackdrop.visible=false;
       roomFx.g.userData.houseTime?.(G.clock,G.P.stats.lostForest);
       return;
     }
     aheadView=null;
     roomFx=rooms.show(roomKeyOf(v),v);
+    if(roomFx.g.userData.birchBackdrop)roomFx.g.userData.birchBackdrop.visible=true;
     if(roomFx.footstool)roomFx.footstool.visible=false;
     if(roomFx.careProp)roomFx.careProp.visible=false;
     const F = roomFx, y0 = roomY(v), L = v.L; F.g.visible = true; F.g.position.set(v.x, y0, v.y);
