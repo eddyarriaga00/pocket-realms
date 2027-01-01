@@ -31,9 +31,31 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
  for(const kind of ['child','page','snare','insert']){
   await p.evaluate(k=>ask(k),kind);
   const btn=p.locator('dialog[open] footer button');
+  // A controller press and release. `held` carries over, as it does in play.
+  const pad=(i,hold=false,covered=false)=>p.evaluate(async({i,hold,covered})=>{
+    const {storyPad}=await import('./js/neutral-choice.js');
+    const box=document.querySelector('#storyInsert[open]')||document.querySelector('dialog[open]');
+    window.held||={};
+    const poll=on=>storyPad({buttons:Array.from({length:16},(_,n)=>({pressed:on&&n===i}))},held,covered?null:box);
+    poll(true);if(!hold)poll(false);
+  },{i,hold,covered});
   if(kind==='page'){
-    assert.ok(await btn.evaluate(e=>e===document.activeElement),'single Continue');
-    if(isMobile)await btn.tap();else await p.keyboard.press('Enter');
+    // Continue stays locked and unfocused while the line is being read.
+    assert.ok(await btn.isDisabled(),'Continue waits');
+    await pad(0,true);
+    await p.keyboard.press('Enter');await p.keyboard.press('Space');
+    assert.equal(await p.locator('dialog[open] p').textContent(),'Listen.');
+    await p.waitForFunction(()=>document.activeElement?.matches('dialog[open] footer button:enabled'),null,{polling:50});
+    // A press held since before it was ready does nothing.
+    await pad(0,true);
+    assert.equal(await p.locator('dialog[open] p').textContent(),'Listen.');
+    // Held from under a chapter card into the dialogue: still not a new press.
+    await p.evaluate(()=>held={});
+    await pad(0,true,true);await pad(0,true);
+    assert.equal(await p.locator('dialog[open] p').textContent(),'Listen.');
+    // Release, then press again.
+    await pad(-1);await pad(0);
+    assert.equal(await p.locator('dialog[open] p').textContent(),'Which?');
   }
   await p.waitForTimeout(350);
   const styles=await btn.evaluateAll(b=>b.map(e=>{
@@ -43,9 +65,16 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   assert.equal(styles.length,2);
   assert.equal(styles[0][0],false,kind+' starts focused');
   assert.deepEqual(styles[0],styles[1],kind+' answers start uneven');
-  await p.keyboard.press('Enter');await p.keyboard.press('Space');
+  await p.keyboard.press('Enter');await p.keyboard.press('Space');await pad(0);
   assert.equal(await p.evaluate(()=>answer),null);
-  if(isMobile)await btn.last().tap();
+  await p.waitForFunction(()=>[...document.querySelectorAll('dialog[open] footer button')].every(b=>!b.disabled));
+  await p.keyboard.press('Enter');await pad(0);
+  assert.equal(await p.evaluate(()=>answer),null,kind+' picks without a choice');
+  if(kind==='snare'){
+    await pad(15);await pad(15);
+    assert.ok(await btn.last().evaluate(e=>e===document.activeElement),'d-pad moves between replies');
+    await pad(0);
+  }else if(isMobile)await btn.last().tap();
   else{
     await p.keyboard.press('Alt+Tab');
     assert.ok(await btn.first().evaluate(e=>e===document.activeElement&&getComputedStyle(e).outlineStyle!=='none'));

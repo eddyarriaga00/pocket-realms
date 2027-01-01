@@ -194,7 +194,13 @@ async function ferry(p,width){
     await p.evaluate(()=>rideQA.reach());
     const action=p.locator('#bUse').filter({hasText:'Rein in'});
     await action.waitFor({timeout:3000});
-    await action.tap();
+    // Locator.tap waits for aria-disabled to clear. Touch the real button
+    // while the rider is still talking and verify no tap gets queued.
+    await p.waitForSelector('#bUse[aria-disabled=true]',{timeout:2000});
+    const box=await action.boundingBox();
+    assert(box?.width && box.height);
+    await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+    assert(await p.evaluate(()=>!takes[0].elapsed),'must touch before the line ends');
     assert.equal(await p.locator('#forestScene').count(),0);
     await p.waitForFunction(()=>takes[0].elapsed>0&&rideQA.state()[5]?.[2]);
     assert.equal(await p.locator('#forestScene').count(),0);

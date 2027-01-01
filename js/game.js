@@ -112,7 +112,7 @@ import { drawInterior } from './indoor-map.js';
 import { storage } from './containers.js';
 import { fieldKit, recoveryCount } from './field-kit.js';
 import { placedNearby, holdsItems, spot, repack, unpackFuel, placedBefore } from './camp-kit.js';
-import { arrowChoice } from './neutral-choice.js';
+import { arrowChoice, storyPad } from './neutral-choice.js';
 import { droppable, streetFinds, trailFinds, dropSpot } from './ground-items.js';
 import { objectHit, partsHit, siteIndex } from './footprints.js';
 import {TRAIL_COTS,BED_REACH,isBed,bedGap,bedHit,fixtureSolid,standSolid,fixtureNear,yardOffer,surfaceBox,surfaceGap} from './furniture.js';
@@ -830,7 +830,7 @@ addEventListener('keydown', e => {
     if (e.code === 'ArrowRight' || e.code === 'KeyE') setTab(TABS[(i + 1) % TABS.length]);
     else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') setTab(TABS[(i + TABS.length - 1) % TABS.length]);
     else if (/^Digit[1-6]$/.test(e.code)) setTab(TABS[+e.code.slice(5) - 1]);
-    else if (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyC' || e.code === 'Tab') { sfx('menuBack'); toggleBag(false); e.preventDefault(); if (e.code === 'Escape') backToPhone(); else phoneBack = false; }
+    else if (e.code === 'Escape' || e.code === 'KeyB' || e.code === 'KeyC' || e.code === 'Tab' && menuTab !== 'system') { sfx('menuBack'); toggleBag(false); e.preventDefault(); if (e.code === 'Escape') backToPhone(); else phoneBack = false; }
     else if (e.code === 'KeyM') { toggleBag(false); toggleMap(true); }
     return;
   }
@@ -20205,7 +20205,14 @@ function runFrame(now) {
   }
   const frameStart = performance.now();
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
-  if (started && !keeperOpen && !storyPageActive()) pollPad();
+  // Avoid allocating a list of dialogue nodes in every outdoor frame.
+  const insertBox = document.getElementById('storyInsert');
+  const storyBox = insertBox?.open ? insertBox : document.getElementById('forestScene');
+  if (storyBox?.open || CHAPTER.showing) {
+    const pad = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
+    // A held press must not become a new press when a chapter card clears.
+    if (pad) storyPad(pad, padDown, CHAPTER.showing || document.hidden ? null : storyBox);
+  } else if (started && !keeperOpen && !storyPageActive()) pollPad();
   if (ptrLocked() && (!started || P.dead || buildOn || busyUi())) document.exitPointerLock(); // a menu (which pauses the game) needs the cursor back
   const frame = clamp((now - last) / 1000, 0, 0.25); last = now;
   if(trailDelays.length)advanceTrailDelays(frame*1000);
