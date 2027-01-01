@@ -1819,7 +1819,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     const slab=initial.children[0];
     slab.geometry.dispose();slab.material.dispose();slab.dispose();
   });
-  const border=verge(terrain,city,frost),valley=district(terrain,city,waterTime,frost,wet);
+  const border=verge(terrain,city,frost),valley=district(terrain,city,waterTime,frost,wet,patchFade);
   if(!city){
     const post=objects.find(o=>o.userData.peg);
     let signal,talons;

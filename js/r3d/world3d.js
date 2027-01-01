@@ -147,6 +147,7 @@ import { VILLAGE, villageLoad } from './village.js';
 import {roomCache} from './room-cache.js';
 import { Chunks, CH, terrainNormals } from './chunks.js';
 import { CITY, cityLoad, cityPiece, NIGHT, CTIME, WET } from './city.js';
+import { ridgePaint, alpinePaint, settleCrags } from './far-range.js';
 import { carLights, tickGlow, warmBillboard } from './signs.js';
 import { someInBox, N, tileColors, DEEP, WATER, SHORE, GRASS, FOREST, SNOW, STONE } from '../world.js';
 import { HAIR_COLS, COAT_COLS } from '../art.js';
@@ -267,56 +268,18 @@ export async function createR3D(G) {
   // ragged upper edge and one painted-rock sample. The mist colour is shared.
   const forestRidges={value:0};
   farMat.onBeforeCompile = s => {
-    s.uniforms.uForestRidges=forestRidges;
-    s.uniforms.uMist={value:scene.fog.color}; s.uniforms.uDB=DETAIL.B;
-    s.vertexShader='varying vec3 vFar;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFar=vec3(position.x - '+(N/2).toFixed(1)+',position.y,position.z - '+(N/2).toFixed(1)+');');
-    s.fragmentShader='varying vec3 vFar; uniform float uForestRidges; uniform vec3 uMist; uniform sampler2D uDB;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-      float range=length(vFar.xz);
-      float farBank=smoothstep(270.,315.,range);
-      float ridge=farBank*uForestRidges;
-      vec2 uvRock=vec2(dot(vFar.xz,vec2(.024,.041)),vFar.y*.045+vFar.z*.019);
-      vec2 detail=texture2D(uDB,mix(uvRock,vFar.xz*(.018+.016*vFar.y/max(range,1.)),ridge)).gb;
-      float grain=detail.x;
-      outgoingLight*=1.+(1.-farBank)*(grain-.72)*.88+ridge*((grain-.72)*.68+(detail.y-.72)*.28);
-      float mist=smoothstep(-1.,1.+range*.025+grain*2.,vFar.y);
-      outgoingLight=mix(uMist,outgoingLight,mist);
-      #include <opaque_fragment>`);
+    Object.assign(s.uniforms,{uForestRidges:forestRidges,uMist:{value:scene.fog.color},
+      uDB:DETAIL.B,uRain:WET,uRadiance:reflection.uRadiance});
+    ridgePaint(s,N);
   };
   // Only the Lost Forest massifs have a slope field. Share the sky tint
   // with the silhouettes and let the moving sun pick out the snow shelves.
   const alpine = new T.MeshBasicMaterial({vertexColors:true, fog:false});
   alpine.color = farMat.color;
   alpine.onBeforeCompile = s => {
-    s.uniforms.uMist={value:scene.fog.color};
-    s.uniforms.uDB=DETAIL.B;
-    s.uniforms.uSolar=reflection.uSolar;
-    s.uniforms.uRadiance=reflection.uRadiance;
-    s.vertexShader=`attribute vec4 slopeSnow;
-      uniform vec3 uSolar;
-      varying vec4 vCrag;
-      varying vec2 vVeil;
-    `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      vec3 p = position - vec3(${(N/2).toFixed(1)},0.,${(N/2).toFixed(1)});
-      // Tilt the strata into the rock and break up long horizontal bands.
-      vCrag.xy = p.xz * .038 + vec2(.011,-.007)*p.y;
-      vCrag.z = smoothstep(.02,.88,dot(slopeSnow.xyz,uSolar));
-      vCrag.w = slopeSnow.w;
-      vVeil = vec2(p.y,length(p.xz));
-    `);
-    s.fragmentShader=`varying vec4 vCrag;
-      varying vec2 vVeil;
-      uniform vec3 uMist, uRadiance;
-      uniform sampler2D uDB;
-    `+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 grain = texture2D(uDB,vCrag.xy).rgb;
-      float snow = smoothstep(.27,.72,vCrag.w+(grain.g-.74)*.85+(grain.b-.7)*.42);
-      vec3 rock = outgoingLight*(.94+(grain.g-.72)*1.15);
-      vec3 ice = diffuse*vec3(.58,.72,.98)*(1.+(grain.g-.72)*.44);
-      vec3 key = uRadiance*vCrag.z;
-      outgoingLight = mix(rock*(.78+key*.78),ice*(.69+key*1.25),snow);
-      float mist=smoothstep(-1.,2.+vVeil.y*.036+grain.g*3.,vVeil.x);
-      outgoingLight=mix(uMist,outgoingLight,mist);
-      #include <opaque_fragment>`);
+    Object.assign(s.uniforms,{uMist:{value:scene.fog.color},uDB:DETAIL.B,uRain:WET,
+      uSolar:reflection.uSolar,uRadiance:reflection.uRadiance,uZenith:reflection.uZenith});
+    alpinePaint(s,N);
   };
   let farMesh = null; // the distant low-detail land; hidden inside a home, shop or room, whose pocket of the map it would otherwise cover
   let terrain = null, chunks = null, water = null, waterU = null, tileCol = null;
@@ -861,6 +824,7 @@ export async function createR3D(G) {
           const fall=Math.max(0,main,east,west)*sm(1-Math.max(Math.abs(u),Math.abs(v)),0,.16);
           const crag=ridged(wu*2.2+sx,wv*2.2+sz), tooth=1-Math.abs(vn(wu*6+sz,wv*6+sx)*2-1);
           hs[j * (G + 1) + i] = fall > 0 ? Hm * Math.pow(fall, 1.08) * (0.41 + 0.62 * crag + 0.19 * tooth * tooth) - 4 : -6; }
+        if(coastalRise)settleCrags(hs,G);
         const pos = [], col = [], idx = [], H = (i, j) => hs[Math.min(G, Math.max(0, j)) * (G + 1) + Math.min(G, Math.max(0, i))], cell = R * 2 / G;
         // Pack the normal and snow retention into four bytes per vertex.
         const slopeSnow=coastalRise ? new Int8Array(hs.length*4) : null;
@@ -951,12 +915,15 @@ export async function createR3D(G) {
       if(coastalRise){
         const base=ridgePos.length/3,steps=1536;
         for(let j=0;j<=steps;j++){
-          const a=(j+(j%2 ? .84*(h2(j,8)-.5) : 0))*Math.PI*2/steps,x=Math.cos(a),z=Math.sin(a);
+          // Share the two seam samples, then stagger the tree spacing.
+          const seed=j%steps;
+          const a=(j+(seed ? .78*(h2(seed,8)-.5) : 0))*Math.PI*2/steps,x=Math.cos(a),z=Math.sin(a);
           const fold=vn(x*5+51,z*5+32),pine=vn(x*197+9,z*197+14);
-          // Alternate crowns and hollows in uneven clumps on the coast.
-          const grove=vn(x*31,z*31);
-          const crown=j%2 ? (.47+1.95*h2(j,31))*pine+.21 : .22*pine;
-          const h=(fold-.34)*15+grove*2.6+crown*sm(grove,.18,.64);
+          // Groups of taller pines, low scrub between them and a few
+          // isolated spires. Avoid a regular sawtooth at eye level.
+          const grove=vn(x*31,z*31),stand=vn(x*79+11,z*79+6);
+          const crown=(.14+pine*.55)+Math.pow(h2(seed,31),2)*(.34+2.4*stand);
+          const h=(fold-.34)*15+grove*2.6+(crown+stand)*sm(grove,.18,.64);
           const radius=100+14*fold;
           for(let r=0;r<2;r++){
             ridgePos.push(N/2+x*radius,r?h:-2,N/2+z*radius);

@@ -3,6 +3,7 @@ import {firStand} from './pines.js';
 import {DETAIL} from './surf.js';
 import {riverShader} from './river.js';
 import {reflection} from './atmosphere.js';
+import {passPaint,crestHeight} from './far-range.js';
 import {trap} from '../eclipse/reedbank.js';
 import {ford,bend,stoneTop,riverLevel} from '../eclipse/ford.js';
 import {projectSurface,swatch} from './masonry.js';
@@ -12,7 +13,7 @@ import * as T from 'three';
 
 // The perimeter lies beyond the playable ward. Build each side as a single
 // static coloured mesh so the renderer culls whole streets in one test.
-export function district(terrain,city,waterTime={value:0},frost={value:0},wet={value:0}){
+export function district(terrain,city,waterTime={value:0},frost={value:0},wet={value:0},patchFade){
   const ground=(x,z)=>terrain(x*16,z*16);
   const group=new T.Group();
   group.name=city?'Arlen streets':'Keeper valley';
@@ -684,8 +685,7 @@ export function district(terrain,city,waterTime={value:0},frost={value:0},wet={v
     function ridge(z,profile,far){
       let prev;
       for(let i=0;i<=(profile.length-1)*6;i++){
-        const k=Math.floor(i/6),u=i/6-k;
-        const x=403+i*.88,y=profile[k]*(1-u)+(profile[k+1]||0)*u+rand()*1.15;
+        const x=403+i*.88,y=crestHeight(profile,i/6)+rand()*.6;
         const depth=z+Math.sin(i*.24)*1.7+rand()*.9;
         const line=Math.min(y-.06,far?14+rand()*5:10+rand()*5);
         const fold=rand()*1.8;
@@ -708,9 +708,16 @@ export function district(terrain,city,waterTime={value:0},frost={value:0},wet={v
         prev=next;
       }
     }
+    const passStone=wool.clone();
+    passStone.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,{uDB:DETAIL.B,uRain:wet});
+      // Keeps the camera window the renderer gives unpatched materials.
+      patchFade?.(s);
+      passPaint(s);
+    };
     ridge(162,[11,16,13,21,16,23,17,15,20,26,17,20,13,17,10],true);
     ridge(177,[7,9,14,10,16,12,11,7,8,12,16,11,8,10,6],false);
-    batch('War pass');
+    batch('War pass',passStone);
     for(let i=0;i<39;i++){
       const x=420+i+rand(),z=185+rand()*3;
       spruce(x,ground(x,z),z,3.8+rand()*5.6);

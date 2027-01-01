@@ -17,7 +17,7 @@ const base=process.env.BASE||'http://127.0.0.1:8243',out=process.env.SHOTS;
   },CHILD.findIndex(b=>b.age===10&&b.game==='measure'));
   await p.goto(base+'/play.html',{timeout:65000});
   await p.tap('#start.ready #tapGo',{timeout:60000});
-  await p.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused,null,{timeout:60000});
+  await p.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused&&!document.querySelector('#boot:not(.out)'),null,{timeout:60000});
   const go=async(label,x,z,yaw=-1.57,pitch=.13)=>{
     const info=await p.evaluate(([x,z,yaw,pitch])=>{
       const {P,blk}=__game;

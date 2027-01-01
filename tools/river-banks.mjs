@@ -43,5 +43,5 @@ assert.ok(river.material.transparent===false);
 const source=name=>readFileSync(new URL('../js/r3d/'+name,import.meta.url),'utf8');
 assert.match(source('world3d.js'),/if\(!G\.gentle&&[^\n]*waterTime\.value\+=dt;/,'gentle mode never advances the water clock');
 assert.match(source('world3d.js'),/forestSet\([^\n]*waterTime,WET\)/);
-assert.match(source('forest.js'),/district\(terrain,city,waterTime,frost,wet\)/);
+assert.match(source('forest.js'),/district\(terrain,city,waterTime,frost,wet,patchFade\)/);
 console.log('river banks ok');
