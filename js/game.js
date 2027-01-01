@@ -19542,6 +19542,7 @@ const G3 = {
           cs.pitch=.24;
           cs.y+=.08;
         }
+        if(wide)cs.dist+=.34*clamp((390-gameHeight)/70,0,1);
       }
       if(cs?.key==='hollow'&&cs.portrait&&gameHeight>innerWidth)cs=cs.portrait;
       if(page.scenePart==='seventhMark'&&CH.el){

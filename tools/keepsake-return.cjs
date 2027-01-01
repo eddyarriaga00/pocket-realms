@@ -83,6 +83,17 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const y=innerHeight*(1-head.y)/2;
       const article=document.querySelector('#forestScene article').getBoundingClientRect();
       const footer=document.querySelector('#forestScene footer').getBoundingClientRect();
+      // A visible face alone isn't enough. On old west-approach saves the
+      // second row of choices could completely cover the objects.
+      if(document.querySelectorAll('#forestScene footer button').length===3){
+        for(const item of __r3.scene.children){
+          if(!item.visible||item.name!=='The last bundle')continue;
+          const pt=item.getWorldPosition(new T.Vector3()).project(camera);
+          const cy=innerHeight*(1-pt.y)/2;
+          if(Math.abs(pt.x)>.94||cy<article.bottom+4||cy>footer.top-4)
+            throw Error('Hidden '+item.userData.kind+' at '+cy+' between '+article.bottom+' and '+footer.top);
+        }
+      }
       return [Math.max(article.top-y,y-article.bottom),footer.top-y,y,head.x];
     });
     assert.ok(clearance[0]>15&&clearance[1]>25&&clearance[2]>40&&Math.abs(clearance[3])<.78,'Face clear of captions '+clearance);

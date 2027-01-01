@@ -66,9 +66,9 @@ export function carryBundle(scene){
   const v=new T.Vector3(),grip=new T.Vector3(),elbow=new T.Vector3(),carried=new T.Vector3();
   const q=new T.Quaternion(),held=new T.Quaternion(),euler=new T.Euler();
   const over=new T.Vector3(),goal=new T.Quaternion(),facing=new T.Quaternion();
-  function hover(ch,kind){
+  function hover(kind){
     const at=REST[kind];
-    over.copy(ch.root.position);
+    over.copy(table.position);
     over.x+=at.x;over.y+=at.y+.065;over.z+=at.z-.035;
     return over;
   }
@@ -101,7 +101,7 @@ export function carryBundle(scene){
       let weight=hands,curl=book?.38:.58;
       // A hand still out from the last page travels on from where it was.
       if(hands<1&&reach?.side===side){
-        grip.lerpVectors(hover(ch,reach.kind),grip,hands);
+        grip.lerpVectors(hover(reach.kind),grip,hands);
         q.copy(facing.copy(palm).slerp(q,hands));
         weight=reach.weight+(1-reach.weight)*hands;
         curl=.3+(curl-.3)*hands;
@@ -127,8 +127,9 @@ export function carryBundle(scene){
         prop.position.x+=rest.x;prop.position.y+=rest.y;prop.position.z+=rest.z;
       }
     },
-    show(ch,{bundle,elapsed,consider,from}){
-      this.layOut(ch.root.position);
+    // The cloth stays on its world mark while the child's pose shifts.
+    show(ch,{bundle,elapsed,consider,from},mark=ch.root.position){
+      this.layOut(mark);
       if(bundle){
         const lean=ease(elapsed,0,.55)*(1-ease(elapsed,.65,1.21));
         if(lean>0){
@@ -145,7 +146,7 @@ export function carryBundle(scene){
       const reach=considering(consider);
       if(!reach)return;
       const sign=reach.side==='L'?1:-1;
-      holdAt(ch,reach.side,hover(ch,reach.kind),palm,elbow.set(sign*.53,-1,-.32),reach.weight,.3);
+      holdAt(ch,reach.side,hover(reach.kind),palm,elbow.set(sign*.53,-1,-.32),reach.weight,.3);
     }
   };
 }

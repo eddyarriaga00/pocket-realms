@@ -6826,7 +6826,7 @@ export async function createR3D(G) {
       carving.pose(me.ch,keepsakeMotion,carvingSeconds(keepsakeMotion),G.gentle);
     }else if(carving?.root.visible)carving.root.visible=false;
     if(knocking&&me)sillHands(me.ch,{x:room.x,y:roomY(room),z:room.y},home.knockAt==null?null:home.knockAt-home.farewellTime,G.gentle,home.replySpan!=null);
-    if(shot?.spread&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot);
+    if(shot?.spread&&me)(api._bundle??=carryBundle(scene)).show(me.ch,shot,heroLook.set(G.P.x/TS,doorFloor(G.P.x/TS,G.P.y/TS),G.P.y/TS));
     else if(collegeShot?.action==='packWalk'&&collegeShot.bench){
       (api._bundle??=carryBundle(scene)).layOut(heroLook.set(packMark.x,gy(packMark.x*TS,packMark.z*TS),packMark.z));
     }else api._bundle?.hide();
@@ -9340,7 +9340,13 @@ export async function createR3D(G) {
       storyK += ((sc ? 1 : 0) - storyK) * Math.min(1, dt * (sc ? 1.7 : 3)); if (!sc && storyK < 0.002) { storyShot = null; storyId = ''; }
       if (storyShot && storyK > 0.002) { const s = storyShot, e = storyK * storyK * (3 - 2 * storyK) * (s.k ?? 1);
         if (s.at) { tgt.x += (s.at.x - tgt.x) * e; tgt.z += (s.at.y - tgt.z) * e; }
-        if (s.y != null) tgt.y += (((G.studio || s.gnd) && s.at ? gy(s.at.x * TS, s.at.y * TS) : gy(P.x, P.y)) + s.y * PS - tgt.y) * e;
+        if (s.y != null) {
+          let base = (G.studio || s.gnd) && s.at ? gy(s.at.x * TS, s.at.y * TS) : gy(P.x, P.y);
+          // The west approach on older saves sits lower than the walking ramp.
+          // Frame the cloth and the child's face together, then follow the hands.
+          if (s.spread) base = T.MathUtils.lerp(doorFloor(P.x/TS,P.y/TS),base,s.bundle ? .2 : .34);
+          tgt.y += (base + s.y * PS - tgt.y) * e;
+        }
         if (s.dist != null) {
           // Preserve both place settings when rotating into a narrow portrait.
           const reach=s.fitAspect>camera.aspect?Math.min(1.65,s.fitAspect/camera.aspect):1;
