@@ -1307,6 +1307,8 @@ export function animate(ch, dt, st = {}) {
     ch.travelSign=null;
     ch.lookYaw=ch.lookPitch=ch.lookW=ch.listenWeight=ch.workBlend=ch.aerialW=ch.swimW=0;
     ch.guardW=ch.stagW=ch.windW=ch.aimW=ch.boxW=0;
+    // A restored ride starts astride. Boarding still blends from the mount pose.
+    if(st.aerial==='ride'&&ch.look?.relation==='Elias')ch.aerialW=1;
   }
   // At most two ground clips contribute to a pose. Keep the blend local
   // without allocating a differently shaped target object for every actor.

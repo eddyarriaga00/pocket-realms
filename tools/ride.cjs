@@ -1,6 +1,43 @@
 const watchInsert=require('./insert-helper.cjs');
 const { chromium, webkit } = require('playwright');
 const assert = require('node:assert/strict');
+// Elias's posed hips and boots against Kumo's pad and stirrups, in the
+// horse body's own frame so slope and gait cannot hide a gap.
+const assertSeated = async (page, when) => {
+  await page.waitForFunction(()=>window.__r3?.scene.getObjectByName('Kumo')?.visible&&
+    [...__r3.chars.values()].some(c=>c.ch.look?.relation==='Elias'&&c.ch.root.visible));
+  const seat=await page.evaluate(()=>{
+    const horse=__r3.scene.getObjectByName('Kumo'),spine=horse.children[0];
+    const elias=[...__r3.chars.values()].map(c=>c.ch).find(c=>c.look?.relation==='Elias'&&c.root.visible);
+    __r3.scene.updateMatrixWorld(true);
+    const point=horse.position.clone(),bones={};
+    elias.root.traverse(o=>{if(o.isBone)bones[o.name]=o});
+    const local=o=>spine.worldToLocal(o.getWorldPosition(point)).clone();
+    const feet=['L','R'].map(side=>{
+      let sole=Infinity;
+      elias.root.traverse(mesh=>{
+        if(!mesh.isSkinnedMesh||!mesh.visible)return;
+        const {position,skinIndex,skinWeight}=mesh.geometry.attributes;
+        for(let i=0;i<position.count;i++){
+          let heavy=0;
+          for(let k=1;k<4;k++)if(skinWeight.getComponent(i,k)>skinWeight.getComponent(i,heavy))heavy=k;
+          const bone=mesh.skeleton.bones[skinIndex.getComponent(i,heavy)].name;
+          if(bone!=='DEF-foot'+side&&bone!=='DEF-toe'+side)continue;
+          mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);
+          sole=Math.min(sole,spine.worldToLocal(point).y);
+        }
+      });
+      const ankle=local(bones['DEF-foot'+side]);
+      return {x:Math.abs(ankle.x),z:ankle.z,sole};
+    });
+    return {hip:(local(bones['DEF-thighL']).y-2.19)*horse.scale.y,feet};
+  });
+  assert.ok(seat.hip>.01&&seat.hip<.12,when+': Elias must sit on Kumo '+JSON.stringify(seat));
+  // Kumo's treads sit at x .485, y 1.32, z .08. The ankle rides behind the
+  // ball of the foot and shifts fore and aft as the horse pitches.
+  for(const foot of seat.feet)assert.ok(Math.abs(foot.x-.485)<.09&&foot.z>-.16&&foot.z<.22&&
+    Math.abs(foot.sole-1.32)<.06,when+': boots must meet the stirrups '+JSON.stringify(seat));
+};
 (async () => {
   const browser = process.env.WEBKIT ? await webkit.launch({executablePath:process.env.WEBKIT.startsWith('/')?process.env.WEBKIT:undefined}) : await chromium.launch({executablePath:process.env.CHROMIUM,args:['--enable-unsafe-swiftshader']});
   try {
@@ -177,6 +214,17 @@ const assert = require('node:assert/strict');
             childUse();
             if(!CH.decoy)throw Error('Missing decoy');
             return P.stats.lostForest.child.chaseDeaths;
+          },
+          board(){
+            chapterCardEnd();
+            const c=P.stats.lostForest.child;
+            c.beat=CHILD.findIndex(b=>b.ride);c.i=0;
+            childEnter();
+          },
+          lastStop(){
+            const c=P.stats.lostForest.child;
+            c.i=childBeat().pts.length-1;
+            const [x,y]=childBeat().pts[c.i];forestPlace(x*T,y*T);childUse();
           },
           shoreState(){
             const c=P.stats.lostForest.child;
@@ -528,6 +576,47 @@ const assert = require('node:assert/strict');
       assert.deepEqual(errors,[]);
       return;
     }
+    if(process.argv.includes('--seat')){
+      const reload=async()=>{
+        await page.reload();
+        await page.tap('#start.ready #tapGo');
+        await page.waitForSelector('#forestScene[open]');
+        await page.waitForTimeout(2500);
+      };
+      await page.evaluate(()=>testRide.board());
+      // He is in the saddle from two seconds; the mount shot runs past three.
+      await page.waitForFunction(()=>__game.P.mount?.board&&__game.P.mount.t>2.2,null,{polling:'raf'});
+      await assertSeated(page,'Boarding');
+      await page.waitForFunction(()=>!__game.P.mount);
+      await page.evaluate(()=>{testRide.stop();testRide.stop();});
+      const choice=page.locator('#forestScene footer button').first();
+      // A stop waits for the trail line before it will open the shore.
+      for(let i=0;i<40&&!await choice.isVisible();i++){
+        await page.waitForTimeout(3000);
+        await page.evaluate(()=>{if(!document.querySelector('#forestScene'))testRide.stop()});
+      }
+      await choice.waitFor();
+      await page.waitForTimeout(1500);
+      await assertSeated(page,'Shore');
+      await reload();
+      await assertSeated(page,'Shore reload');
+      await choice.click();
+      await page.waitForTimeout(1500);
+      await assertSeated(page,'Boat reply');
+      for(let i=0;i<20&&await page.locator('#forestScene').count();i++){
+        await page.locator('#forestScene footer button').last().evaluate(b=>b.click()).catch(()=>{});
+        await page.waitForTimeout(700);
+      }
+      await page.evaluate(()=>testRide.lastStop());
+      await page.waitForSelector('#forestScene[open]');
+      await page.waitForTimeout(2500);
+      await assertSeated(page,'Ride end');
+      await reload();
+      await assertSeated(page,'Ride end reload');
+      assert.deepEqual(errors,[]);
+      console.log('Elias stayed seated through boarding, shore, ride end and reloads');
+      return;
+    }
     if(process.argv.includes('--shore')){
       const buttons=page.locator('#forestScene footer button');
       await page.evaluate(()=>{
@@ -590,6 +679,7 @@ const assert = require('node:assert/strict');
       return Math.hypot(x-__game.P.x/16,z-__game.P.y/16);
     });
     assert.ok(distance>1 && distance<4,'Elias must resume alongside Kasumi');
+    await assertSeated(page,'Reload on the trail');
     if(process.env.SHOTS){
       await page.evaluate(()=>{__r3.dbgCam={yaw:3.42,pitch:.32,dist:5.3,fade:true}});
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));

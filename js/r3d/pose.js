@@ -975,8 +975,17 @@ export function aerialPose(ch,kind,dt,w=1){
       const out=side==='L'?1:-1,th=B['DEF-thigh'+side],sh=B['DEF-shin'+side];
       if(!th||!sh)continue;
       /* point each leg bone along a set line in the rider's own frame */
-      for(const [bone,x,y,z] of [[th,out*.5,-.3,.82],[sh,out*.16,-1,-.12]]){
-        _a.set(x,y,z).normalize().applyQuaternion(_root);
+      // Kumo's broad barrel puts Elias's knees out to either side.
+      // Drop his heels under the hips, keeping the child's shorter pose.
+      const keeper=ch.look?.relation==='Elias';
+      for(let i=0;i<2;i++){
+        const bone=i?sh:th;
+        if(keeper){
+          if(bone===th)_a.set(out*.66,-.72,.31);
+          else _a.set(out*.08,-1,-.34);
+        }else if(bone===th)_a.set(out*.5,-.3,.82);
+        else _a.set(out*.16,-1,-.12);
+        _a.normalize().applyQuaternion(_root);
         _w.setFromUnitVectors(Y,_a);
         bone.parent.updateWorldMatrix(true,false);
         bone.parent.getWorldQuaternion(_r).invert().multiply(_w);

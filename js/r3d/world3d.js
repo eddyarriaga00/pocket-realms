@@ -3899,6 +3899,7 @@ export async function createR3D(G) {
     // Interpolate growth between the two available coat meshes.
     const age=collegeShot?.resultAge??collegeShot?.yearAge??(childhood&&e.stats.lostForest.seen?.safeRoad ? e.stats.lostForest.age : look.age);
     const height=childhood?(1-(18-age)*.019)*(frameChild?.scale||1):(st.height||1);
+    if(st.saddle)st.lift=(st.lift||0)+st.saddle.riderLift(c.ch.body,PS*height)*(st.seatWeight??1);
     const trail=clearing.visible&&!G.indoor&&!st.ride&&!st.swim&&clearing.userData.soleHeight;
     let sole=trail?trail(x/TS,y/TS):0;
     if(hero&&!G.indoor){
@@ -5014,7 +5015,7 @@ export async function createR3D(G) {
     if(!c.kumo || G.indoor || (quietAnimals&&!c.eliasMounted&&!c.atRail))return;
     const {x,y}=c.kumo;
     if(!kumo){
-      kumo=horse({coat:'#999590',belly:'#c5beb2',dark:'#34323b',cord:'#b88f50',cloth:'#1c4246'});
+      kumo=horse({stirrupRise:.13,coat:'#999590',belly:'#c5beb2',dark:'#34323b',cord:'#b88f50',cloth:'#1c4246'});
       kumo.root.name='Kumo';
       kumo.root.scale.setScalar(.56);
       kumo.yaw=c.eliasMounted ? Math.PI/2-G.P.angle : 1.25;
@@ -6031,16 +6032,17 @@ export async function createR3D(G) {
             height:elias.height,always:true,still:true,snap:40,jog:pace/PS,
             look:lookPoint.set(P.x/TS+2.14*point,gy(P.x,P.y)+.63+.44*point,P.y/TS+1.45*point)
           });
-        }else if(collegeShot?.boarding){
+        }else if(collegeShot?.boarding && kumo?.root.visible){
           const {ex,ez,face,up,stride}=collegeShot;
           person(elias,elias.look,x+ex*TS,y+ez*TS,face,dt,{
             ride:true,aerial:up>.75?'ride':up>0?'mount':null,jog:stride/PS,
-            lift:.88*up+.12*Math.sin(Math.PI*up),height:elias.height,
+            // Clear the cantle before moving across, then settle on the pad.
+            saddle:kumo,seatWeight:up*(2-up),lift:.085*Math.sin(Math.PI*up),height:elias.height,
             still:true,snap:40,always:true,unarmedScene:true
           });
         }else if(c.eliasMounted && kumo?.root.visible){
           person(elias,elias.look,x,y,kumo.yaw,dt,{
-            ride:true,aerial:'ride',lift:.88+kumo.spine.position.y*.56,
+            ride:true,aerial:'ride',saddle:kumo,
             look:collegeShot?.action==='rideEnd'?lookPoint.set(P.x/TS,gy(P.x,P.y)+.86,P.y/TS):null,
             snap:40,height:elias.height,still:true,always:true
           });
@@ -6557,7 +6559,12 @@ export async function createR3D(G) {
     const fromX=atSill?(room.x+sill.x)*TS:F.x,fromY=atSill?(room.y+sill.z)*TS:F.y;
     const heroX=(vault?fromX+((room.x+10)*TS-fromX)*Math.min(1,over*2):fromX)+sideX;
     const heroY=(vault?fromY+((room.y-.43)*TS-fromY)*over:fromY)+sideY-(1-drop)*1.24*TS;
-    const cl01=x=>Math.max(0,Math.min(1,x)), mUp=cl01((mu-.22)/.6), mLift=P.riding?.82*mUp*mUp*(3-2*mUp)+(Mo?.26*Math.sin(Math.PI*cl01((mu-.12)/.72)):0)+(mu>.95&&mount?mount.spine.position.y*.52:0):0, hunt=G.hunt, cedar=hunt?.vault||0;
+    const cl01=x=>Math.max(0,Math.min(1,x)), mUp=cl01((mu-.22)/.6);
+    const seatedMount=mUp*mUp*(3-2*mUp),baseLift=.82;
+    const mLift=P.riding ? baseLift*seatedMount+
+      (Mo ? .26*Math.sin(Math.PI*cl01((mu-.12)/.72)) : 0)+
+      (mu>.95&&mount?.kind==='elk' ? mount.spine.position.y*.52 : 0) : 0;
+    const hunt=G.hunt, cedar=hunt?.vault||0;
     const danger=hunt?.ph;
     const miss=hunt?.miss;
     // Arms stay up through the blow, and come up again only if a cut is next.
@@ -6709,7 +6716,7 @@ export async function createR3D(G) {
     }):shot?.boarding?person(P,pl,P.x+shot.hx*TS,P.y+shot.hz*TS,shot.rideYaw,dt,{
       snap:40,still:true,ride:true,unarmedScene:true,weapon:'fist',jog:shot.move/PS,
       aerial:shot.lift>.73?'ride':shot.lift>0?'mount':null,
-      lift:.82*shot.lift+.17*Math.sin(Math.PI*shot.lift)
+      lift:baseLift*shot.lift+.17*Math.sin(Math.PI*shot.lift)
     }):shot?.meeting?person(P,pl,P.x+.042*shot.palm*TS,P.y,2.1-.55*shot.turn,dt,{
       snap:40,still:true,unarmedScene:true,weapon:'fist',
       look:heroLook.set(P.x/TS+.54+1.4*shot.turn,gy(P.x,P.y)+.86-.33*shot.palm+.21*shot.turn,P.y/TS-.21+.58*shot.turn)
@@ -7306,6 +7313,10 @@ export async function createR3D(G) {
         if(shot?.boarding)mount.tick(P,dt,t,shot.turn*.94,{low:.19*(1-shot.pivot),listen:true});
         else mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen, ride: G.rideScale });
         horseGrade(mount,hx,hz,rideYaw,dt);
+        // Replace the baseline lift only after this frame's gait and slope
+        // are known. Keep the original approach and swing over the horse.
+        const weight=shot?.boarding?shot.lift:seatedMount;
+        if(weight&&!ferry)me.ch.root.position.y+=weight*(mount.riderLift(me.ch.body,me.ch.root.scale.y)-baseLift);
       } else mount.tick(P, dt, t, mount.v); } else if (mount) { mount.root.visible=false; mount.lx=null; mount.v=0; }
     const ring=G.roadRing;
     if(ring?.joined&&me){

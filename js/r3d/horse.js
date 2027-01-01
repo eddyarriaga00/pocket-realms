@@ -5,6 +5,7 @@ import {coatBuilder} from './coat.js';
 // Kasumi, Kumo and the player's saddle horse share a frame. Build the
 // coloured surfaces just once per livery. Positive Z points down the road.
 const coats=new Map();
+const seatY=2.09,seatZ=-.03,seatPad=.10;
 const walkPhase=[0,Math.PI,Math.PI*1.5,Math.PI*.5];
 const trotPhase=[0,Math.PI,Math.PI,0];
 const gallopPhase=[Math.PI*.18,0,Math.PI*.95,Math.PI*.78];
@@ -29,20 +30,22 @@ function sculpt(pal){
     [1.055,1.66,.167,.24,shade],[1.08,1.66,0,0,shade]],true,16);
   // Layered wool pad and raised lacquer seat. Side panels lie over the
   // ribs rather than cutting across the belly.
-  oval(0,2.09,-.03,.396,.10,.46,leather,12);
+  oval(0,seatY,seatZ,.396,seatPad,.46,leather,12);
+  // Fit the tread and its strap together when building the cached tack.
+  const rise=pal.stirrupRise||0;
   for(const s of sides){
     loft([[1.38,0,.018,.31,brass,s*.414],[1.412,0,.022,.39,cord,s*.421],
       [1.443,0,.021,.416,brass,s*.427],[1.47,0,.025,.419,cloth,s*.434],
       [1.64,0,.026,.449,cloth,s*.438],[1.86,0,.05,.452,cloth,s*.39],
       [2,.021,.108,.45,cloth,s*.244],[2.105,.01,.14,.42,cord,s*.115]],false,12);
-    loft([[1.23,.08,.016,.025,leather,s*.485],[1.61,.08,.025,.052,leather,s*.478],
+    loft([[1.23+rise,.08,.016,.025,leather,s*.485],[1.61,.08,.025,.052,leather,s*.478],
       [1.93,.04,.035,.11,leather,s*.402],[2.09,.02,.06,.14,leather,s*.26]],false,8);
     oval(s*.485,1.745,.064,.021,.055,.055,brass);
     oval(s*.46,1.58,-.26,.015,.085,.073,brass,6);
     oval(s*.478,1.58,-.26,.008,.052,.04,cord,6);
-    for(const dz of [-.103,.103])loft([[1.185,.08+dz,.019,.02,brass,s*.484],
-      [1.284,.08+dz*.89,.021,.017,rope,s*.484],[1.36,.08,.023,.025,brass,s*.485]],false,6);
-    oval(s*.485,1.19,.08,.073,.033,.136,brass,8);
+    for(const dz of [-.103,.103])loft([[1.185+rise,.08+dz,.019,.02,brass,s*.484],
+      [1.284+rise,.08+dz*.89,.021,.017,rope,s*.484],[1.36+rise,.08,.023,.025,brass,s*.485]],false,6);
+    oval(s*.485,1.19+rise,.08,.073,.033,.136,brass,8);
     const z=s*.38;
     loft([[2.025,z,.30,.06,leather],[2.185,z*1.12,.29,.052,leather],
       [2.255,z*1.16,.248,.036,cord],[2.28,z*1.16,.235,.032,brass],
@@ -161,7 +164,16 @@ export function horse(pal={}){
     lows.push(skin(i===2?9:8,leg,0,-.6));
   }
   let ph = 0, gait = 0, earT = 0, earSide = 0, attention = 0;
-  return { root, mats: [material], spine, neck, head, eyes, ears, legs, lows, tail, tick(e, dt, t, sp, o = {}) {
+  return { root, mats: [material], spine, neck, head, eyes, ears, legs, lows, tail,
+    // Match the animated seat to the common rig. The thigh joints sit
+    // 1.085 units above the body origin and the coat rests just below them.
+    // Body translation includes leg growth and scale includes each hero's build.
+    riderLift(body,scale){
+      const a=spine.rotation.x;
+      const top=root.scale.y*(spine.position.y+(seatY+seatPad)*Math.cos(a)-seatZ*Math.sin(a));
+      return top+.053-scale*(body.position.y+1.085*body.scale.y);
+    },
+    tick(e, dt, t, sp, o = {}) {
     /* sp is ground speed in tiles a second. Gaits: walk (four beats), trot (diagonal pairs), gallop (hind pair, fore pair,
        a moment of suspension). The phase runs on, so changing gait never jumps a leg. */
     /* o.ride is the rider's pace scale: gaits change at the same effort and the legs slow with the ground */
