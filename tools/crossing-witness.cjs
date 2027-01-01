@@ -37,7 +37,12 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
   const shot=async id=>{if(!process.env.SHOTS)return;await p.waitForTimeout(350);await p.screenshot({path:process.env.SHOTS+'/'+id+'.jpg'})};
   try{
     await start();await chat('bram');await click('The old crossing');await shot('stranger');
-    await click('I cut the ropes');await shot('told');await p.setViewportSize({width:640,height:435});
+    await click('I cut the ropes');await shot('answering');
+    // Only a completed reply tells Bram. First interrupt the player, then the listener.
+    assert.equal(await p.innerText('#fireside strong'),'You');
+    await start();await chat('bram');assert.doesNotMatch(await p.innerText('#fireside p'),/I remember you/);
+    await click('The old crossing');await click('I cut the ropes');
+    await p.waitForSelector('#fireside p:has-text("I’ll remember")');await shot('told');await p.setViewportSize({width:640,height:435});
     await start();await chat('bram');await shot('remembers');assert.match(await p.innerText('#fireside p'),/I remember you/);
     await click('Leave');await p.waitForFunction(()=>!__game.paused);
     await chat('ilsa');await shot('unaware');assert.doesNotMatch(await p.innerText('#fireside p'),/I remember you/);

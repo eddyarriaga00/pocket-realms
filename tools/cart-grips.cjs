@@ -35,6 +35,9 @@ async function run(browser,supper){
     // Freeze only this page clock. A tap restores the usual next-page clock.
     const sample=await page.evaluate(async({seconds,id})=>{
       const d=document.querySelector('#forestScene');
+      // The safe road now advances only on visible frames. Target its own
+      // clock, and let the next page reset it as usual.
+      if(id==='cloth')d.visibleTime=seconds;
       Object.defineProperty(d,'pageStart',{configurable:true,get:()=>performance.now()-seconds*1000,
         set(value){Object.defineProperty(this,'pageStart',{configurable:true,writable:true,value})}});
       for(let i=0;i<10;i++)await new Promise(requestAnimationFrame);

@@ -1,5 +1,6 @@
 import {helpFrom,greeting} from './arlen-bonds.js';
 import {signal} from './personal-history.js';
+import {lineSeconds} from '../line-time.js';
 import {replyStart,replyGap} from './thread.js';
 import {hallHint,hallStation,fieldStop} from './first-class.js';
 import {stations, familyLines, chooseResponse, decisionHint, escapeLine} from './cellar.js';
@@ -224,6 +225,26 @@ function acknowledge(h,L,dt,x,z){
   if(a.beat>=2.6){h.ack=null;a.goAt=h.time;a.talking=false}
 }
 
+const takenAt=1.6,giveSeconds=2.6,glideSeconds=.45,placeSeconds=1.8;
+function offerSpoon(h,L,dt,x,z){
+  const give=h.spoonGive,a=give.person;
+  if(give.left!=null){if(h.time-give.left>=glideSeconds)h.spoonGive=null;return}
+  const age=h.time-give.at,d=Math.hypot(x-a.x,z-a.z);
+  if(age>=giveSeconds||d>2.2){
+    a.work=null;a.wait=Math.max(a.wait,1);
+    // Saved as Aster's already: leaving before contact sends it after them.
+    h.spoonGive=age<takenAt?{left:h.time}:null;return;
+  }
+  a.talking=!!h.text&&h.speaker===a.name;a.facing=true;
+  a.yaw=Math.atan2(x-a.x,z-a.z);
+  // Close the last step to arm's length before the hand comes up.
+  const len=Math.min(d-.9,dt*1.4);
+  if(age<.7&&len>.001){
+    const nx=a.x+(x-a.x)*len/d,nz=a.z+(z-a.z)*len/d;
+    if(clear(L,nx,nz)&&!blockingGuest(h,a,nx,nz)){a.x=nx;a.z=nz;a.work=null;return}
+  }
+  a.work='handOver';a.gift='spoon';a.beat=age;
+}
 export function tickHouse(L,dt,x,z){
   const h=L.house;
   h.time+=dt;
@@ -280,8 +301,10 @@ export function tickHouse(L,dt,x,z){
     }
     if(h.people.length===1)h.departure=false;
   }
+  if(h.spoonGive)offerSpoon(h,L,dt,x,z);
+  if(h.spoonPlace?.reach!=null&&h.time-h.spoonPlace.reach>=placeSeconds)h.spoonPlace=null;
   for(const a of h.people){
-    if(a.goAt!=null)continue;
+    if(a.goAt!=null||a===h.spoonGive?.person)continue;
     a.talking=!!h.text&&h.time<h.until&&a.name===h.speaker;
     a.facing=(a.talking||h.choosing&&a===h.focus)&&Math.hypot(x-a.x,z-a.z)<2.6;
     if(h.drill){
@@ -526,6 +549,8 @@ export function interact(L,f,action){
     const a=h.people.find(p=>p.name===name);
     say(h,a,text,7);
     a.facing=true;
+    // An answer without a recording still gets its reading time.
+    h.asked={text,until:h.time+Math.min(7,lineSeconds(text))};
   }
   h.focus=null;
   if(action.job==='respond'){
@@ -622,7 +647,9 @@ export function interact(L,f,action){
     return;
   }
   if(action.job==='spoon'){
-    m.spoon=3;line('Lily','Six. Now you can’t leave before breakfast.');return;
+    m.spoon=3;h.spoonGive=null;
+    if(f.mode!=='hardcore')h.spoonPlace={at:h.time};
+    line('Lily','Six. Now you can’t leave before breakfast.');return;
   }
   if(action.job==='linen'){
     if(++m.linen===2)line('Lily','Clean edge in. Take it to the bed on the right.');
@@ -670,7 +697,11 @@ export function interact(L,f,action){
     case 'Leo':
       if(h.supper&&!m.spoon)text='Lily’s counting again. Ask her how many places we need.';
       else if(h.supper&&m.spoon===2)text='Put the bent one beside your bowl. I’ll sit across from you.';
-      else if(h.supper&&m.spoon===1){m.spoon=2;text='Take mine. The bend gets the corners. Put it by your bowl.'}
+      else if(h.supper&&m.spoon===1){
+        m.spoon=2;
+        if(f.mode!=='hardcore')h.spoonGive={at:h.time,person:a};
+        text='Take mine. The bend gets the corners. Put it by your bowl.';
+      }
       else text=again?'Lily counts everything. Even the stairs.':'Don’t straighten the spoon. Took me a week to get it right.';
       break;
     case 'Amelia':

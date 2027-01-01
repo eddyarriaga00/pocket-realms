@@ -32,6 +32,27 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       const read=()=>p.evaluate(()=>__game.P.stats.lostForest);
       const quest=text=>p.waitForSelector('#quest:has-text("'+text+'")');
       const use=text=>p.tap(':is(#bUse,#useMore button):has-text("'+text+'")');
+      // Press a waiting choice repeatedly. Nothing may change, then or later.
+      const pressEarly=async(text,spoon)=>{
+        const button=p.locator(':is(#bUse,#useMore button)[aria-disabled="true"]').filter({hasText:text}).first();
+        await button.waitFor();
+        assert.match(await button.getAttribute('aria-label'),/Available when \w+ finishes speaking/);
+        // Tap the screen, as a finger does. The list may redraw between presses.
+        for(let pressed=0;pressed<3;){
+          const box=await button.boundingBox();
+          if(!box)continue;
+          await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);pressed++;
+        }
+        assert.equal((await read()).household.spoon,spoon,text+' stayed protected');
+      };
+      // The spoken line covers neither end and stays off the Gear shortcut.
+      const clearVoice=async()=>assert.ok(await p.evaluate(()=>{
+        const v=document.querySelector('#hearthVoice').getBoundingClientRect();
+        return v.left>=0&&v.right<=innerWidth&&['#bKit','#bFocus','#bPhone','.miniwrap','#quest'].every(s=>{
+          const b=document.querySelector(s)?.getBoundingClientRect();
+          return !b?.width||b.right<=v.left||b.left>=v.right||b.bottom<=v.top||b.top>=v.bottom;
+        });
+      }),'speech overlaps the HUD');
       const choose=text=>p.tap('#forestScene footer button:has-text("'+text+'")');
       const inside=async()=>{
         await use('Inside');
@@ -74,17 +95,56 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         }else{
           await inside();
           if(id==='spoons'){
-            for(const name of ['Lily','Leo']){
-              await p.waitForSelector('#quest .gps:has-text("'+name+'")');
-              await approach(name);await use(name);
-            }
+            await p.waitForSelector('#quest .gps:has-text("Lily")');
+            await approach('Lily');await use('Lily');
+            await p.waitForSelector('#quest .gps:has-text("Leo")');
+            await approach('Leo');await pressEarly('Leo',1);
+            await use('Leo');
+            await clearVoice();
           }
           await p.waitForSelector('#quest .gps:has-text("Table")');
-          await approach('Table');await use('Set spoon');
+          await approach('Table');
+          if(id==='spoons'){
+            // A neighbour walking into range redraws the list under a held finger.
+            await p.evaluate(()=>{for(const a of __game.room.house.people)a.wait=1e9});
+            await pressEarly('Set spoon',2);
+            await clearVoice();
+            await p.waitForFunction(()=>__r3.scene.getObjectByName('Carried spoon')?.visible);
+            // A finger held down through the end of the line must not act on release.
+            // WebKit can suppress simulated mouse clicks just after a touch.
+            // Send the held press directly to the live button, including click
+            // detail, and require that same button to survive the whole press.
+            await p.waitForFunction(()=>{
+              const panel=document.querySelector('#useMore');
+              if(panel.classList.contains('passingSpoon'))return false;
+              const b=[...panel.querySelectorAll('button[aria-disabled="true"]')].find(b=>b.textContent.includes('Set spoon'));
+              const r=b?.getBoundingClientRect();
+              if(!r?.width||!r.height||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return false;
+              window.releases=0;
+              window.heldSpoon=b;
+              panel.addEventListener('click',()=>releases++,true);
+              b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',pointerId:17}));
+              return true;
+            });
+            await p.waitForFunction(()=>heldSpoon.isConnected&&!heldSpoon.hasAttribute('aria-disabled'));
+            await p.evaluate(()=>{
+              heldSpoon.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch',pointerId:17}));
+              heldSpoon.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+            });
+            assert.equal(await p.evaluate(()=>releases),1,'the held press was released on its button');
+            await p.waitForTimeout(600);
+            assert.equal((await read()).household.spoon,2,'an early press is not carried over');
+          }
+          await use('Set spoon');
           await p.waitForFunction(()=>__game.P.stats.lostForest.household.spoon===3);
           await p.reload();await start();
           await inside();
           assert.equal((await read()).household.spoon,3);
+          await p.waitForFunction(()=>{
+            const room=__r3.scene.getObjectByName('washHome');
+            return room?.userData.keepsakes?.find(m=>m.name==='spoon').visible&&
+              !room.getObjectByName('Carried spoon')?.visible;
+          });
           await approach('Table');await use('Share meal');
           await p.waitForSelector('#forestScene p');
           const text=await p.innerText('#forestScene p');

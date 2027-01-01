@@ -114,6 +114,7 @@ import {carryBundle} from './last-bundle.js';
 import {bundleLook} from './bundle-layout.js';
 import {flintKit} from './flint.js';
 import {palmWorld} from './grip.js';
+import {spoonTick} from './spoon-handoff.js';
 import {sill,sillHands,keeperReply,keeperHands} from './sill-farewell.js';
 import {makePorch,makeLampMoth,makeReunion,recallGaze} from './porch.js';
 import {makeTouches,coinCount} from './touches.js';
@@ -6119,7 +6120,7 @@ export async function createR3D(G) {
           talk:!G.gentle&&(a.talking||reply.ack>.6),listening:a.facing&&!a.talking,
           chore:step?null:planting?{work:'lastReach',beat}:
             h.drill?{work:'answerLine',beat:h.drill===3?h.time-h.pullAt-h.replyAt:-1}:
-            greet?{work:'petWelcome',beat:t}:a.work&&(h.alarm||(!a.talking&&!a.facing))?a:null});
+            greet?{work:'petWelcome',beat:t}:a.work&&(h.spoonGive?.person===a||h.alarm||(!a.talking&&!a.facing))?a:null});
         const item=aisle&&roomFx?.g.userData.deskItem;
         if(item){
           const back=aisle.returning;
@@ -7248,6 +7249,9 @@ export async function createR3D(G) {
       roomFx?.g.userData.rindTick?.(carryPeel&&me?.ch.bones['DEF-handL']);
       roomFx?.g.userData.stirTick?.(dt,keeper,G.gentle);
       roomFx?.g.userData.vialTick?.(dt,keeper,room.L.house.people[0]);
+      if(room.L.chapter==='washHome'&&roomFx)spoonTick(roomFx.g,room.L.house,me?.ch,chars.get(leo)?.ch,{
+        active:room.L.house.supper&&!G.storyCam&&G.P.stats.lostForest?.mode!=='hardcore',
+        moving:P.moving,gentle:G.gentle,yaw:me?.ch.root.rotation.y||0});
     }
     if(room?.L?.house?.recovery)roomFx.g.userData.repairTick?.(chars.get(daniel)?.ch.bones);
     if(room?.L?.house&&roomFx?.g.userData.escapeTick){

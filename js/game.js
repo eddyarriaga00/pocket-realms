@@ -1195,10 +1195,18 @@ let useMoreT = 0, useMoreK = '', useMoreL = [];
 // cancelled gesture must never spend supplies or commit a dialogue choice.
 const moreActions = $('#useMore');
 moreActions.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
+// A click lands on release. Judge a household press by when the finger went down.
+moreActions.addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-um]'), m = b && useMoreL[+b.dataset.um];
+  if (b) b._early = !!(ROOM.chapter && m && waitsForLine(m) && lineSpeaker());
+});
 moreActions.addEventListener('click', e => {
   const b = e.target.closest('[data-um]');
   if (!b) return;
   e.stopPropagation();
+  const early = b._early;
+  b._early = false;
+  if (early && e.detail) return; // Keyboard activation has no press to remember.
   const m = useMoreL[+b.dataset.um];
   if (m && moreActions.classList.contains('on')) useDisplayed(useKey(m),true);
 });
@@ -5265,6 +5273,8 @@ function use(a0) {
     },()=>save(true));
     return;
   }
+  // A tap during a household line is dropped, never carried to the next choice.
+  if(ROOM.chapter&&waitsForLine(a)&&lineSpeaker())return;
   if(ROOM.chapter&&a.story){
     const f=P.stats.lostForest;
     if(a.story!==f.step||!ROOM.household().some(b=>b.story===a.story)||passage(f))return;
@@ -12188,6 +12198,43 @@ function renderQuest() { // the objective chip: what to do now, how far, and whi
 function optionalMemory(a){
   return a.flourMemory||((a.supper||a.chapterRoom==='keeperHome')&&P.stats.lostForest?.dawn&&P.stats.lostForest.step===1&&!P.stats.lostForest.seen?.measure);
 }
+// Tasks, talk and the two story handoffs all let the household finish speaking.
+const waitsForLine=a=>!!(a.resident||a.job||a.story===8||a.story===9);
+function lineSpeaker(){
+  const h=ROOM.house;
+  if(!h||h.alarm||h.college)return null;
+  if(hearthClip?.live)return hearthSpeaker;
+  return h.text&&h.text===h.asked?.text&&h.time<h.asked.until?h.speaker:null;
+}
+const useButton=$('#bUse');
+let lineWaits=false;
+function paintLineWaits(){
+  if(!ROOM.chapter&&!lineWaits)return;
+  lineWaits=!!ROOM.chapter;
+  const passing=!!(ROOM.house?.spoonGive||ROOM.house?.spoonPlace);
+  if(passing!==moreActions._passing){
+    moreActions._passing=passing;
+    moreActions.classList.toggle('passingSpoon',passing);
+  }
+  paintLineWait(useButton,curUse);
+  const rows=moreActions.children;
+  for(let i=0;i<rows.length;i++)paintLineWait(rows[i],useMoreL[i]);
+}
+function paintLineWait(b,a){
+  const speaker=a&&waitsForLine(a)?lineSpeaker():null;
+  if((b._waitFor||null)===speaker)return;
+  const ended=!speaker&&b._waitFor;
+  b._waitFor=speaker;
+  if(speaker){
+    b.setAttribute('aria-disabled','true');
+    b.setAttribute('data-wait','');
+  }else{
+    b.removeAttribute('aria-disabled');b.removeAttribute('data-wait');
+    if(ended&&!b.classList.contains('idle')){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
+  }
+  const L=useLabel(a||{k:'Eat'});
+  b.setAttribute('aria-label',L[0]+(L[1]?': '+L[1]:'')+(speaker?'. Available when '+speaker+' finishes speaking':b===useButton?' (E)':''));
+}
 // The player can move out of reach between drawing a prompt and pressing it.
 // Recheck the displayed action so a disappearing prompt never spends a berry
 // or activates a different nearby object. Only scan alternatives on demand.
@@ -12429,6 +12476,7 @@ function hud(dt) {
       if (sp.dataset.gear !== gear) sp.dataset.gear = gear;
     } else delete sp.dataset.gear; if (c) { const hp = Math.max(0, Math.round(c.hp ?? 100)); if (+sp.dataset.hp !== hp) { sp.dataset.hp = hp; sp.style.setProperty('--hp', hp + '%'); sp.classList.toggle('dmg', hp < 55); sp.classList.toggle('crit', hp < 25); } const k = Math.round(Math.abs(c.v) * 0.33); if (+sp.dataset.k !== k) { sp.dataset.k = k; sp.querySelector('b').textContent = k; sp.querySelector('.fl').style.strokeDashoffset = (198 * (1 - Math.min(1, Math.abs(c.v) / (c.max * 1.3)))).toFixed(1); sp.classList.toggle('hot', Math.abs(c.v) > c.max * 1.05); } } }
   renderUsePrompt();
+  paintLineWaits();
   padTick();
   if (boss) {
     hudNodes.bossHp.style.width = Math.max(0, boss.hp / boss.max * 100) + '%';
@@ -13415,7 +13463,7 @@ function writScene(){
   return yardCast;
 }
 const ROOM = initRooms({ writ:roomWrit,countCoins,kindling:()=>writ.kindling(P.stats,clock.day),lamps:o=>o.id===writ.LODGE?writ.shortage(P.stats,clock.day)?.lamps??null:null,
-  give,touch:roomTouch,walkedOut,stopAtDoor,storyExit,stick:()=>moveIn(),host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
+  give,touch:roomTouch,walkedOut,stopAtDoor,storyExit,stick:()=>moveIn(),gentle:()=>G3.gentle,host:RELAY?.host,arrive:RELAY?.arrive,P, T, sfx, toast, float, save, gainXP, shift: () => SHIFT.open(), recentre: walk => {if(!walk)camRecentre();mixForestRain()}, onOpen: () => { closePhone(); closeTalk(); }, day: () => clock.day,
   legacy: (k, hs) => use({ k, hs }), guild: () => { jobsOpen ? closeJobs() : (openJobs({ x: P.x, y: P.y, guild: true }), sfx('ui')); },
   wardrobe: () => HOME.wardrobe(), beat: () => { openPhone(); phoneLaunch('beat'); },
   rankLine: () => { const r = guildRank(), g = GUILD[r]; return `💠 You: Rank ${g[0]} · ${g[2]} · ${P.stats.gp || 0} pts${r < GUILD.length - 1 ? ` · ${GUILD[r + 1][1] - (P.stats.gp || 0)} to Rank ${GUILD[r + 1][0]}` : ' · top of the board'}`; },

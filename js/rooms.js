@@ -415,6 +415,7 @@ export function initRooms(api) {
       const h=cur.house;
       const count=h.answered;
       tickHouse(cur,dt,lx,ly);
+      if(h.spoonPlace)stepToPlace(h,dt);
       // Only a live hand gesture makes a sound. The room clock stops in
       // menus and a skipped or superseded offer has no delayed callback.
       const offer=h.ack;
@@ -511,6 +512,21 @@ export function initRooms(api) {
     else if(a.job!=='respond'||!cur.house.ack)
       sfx(sound[a.job]||(a.job?'page':'ui'));
     save(true);
+  }
+  // Carry the child the last step to the sixth bowl, facing the table. The
+  // stick always wins, and a far or north-side approach reaches from there.
+  function stepToPlace(h,dt){
+    const set=h.spoonPlace,stick=api.stick?.();
+    if(api.gentle?.()||stick&&Math.hypot(stick[0],stick[1])>.2){h.spoonPlace=null;return}
+    if(set.reach==null){
+      const dx=OX+6.52*T-P.x,dy=OY+6.1*T-P.y,d=Math.hypot(dx,dy);
+      if(d<1||(P.y-OY)/T<5.9||h.time-set.at>1.2)set.reach=h.time;
+      else{
+        const step=Math.min(d,dt*T*2.2);
+        P.x+=dx/d*step;P.y+=dy/d*step;P.moving=true;
+      }
+    }
+    P.angle=-Math.PI/2;P.face='up';
   }
   const mat=px(RDOOR,RH),windowPoint=px(10,.55);
   function anchor(here){
