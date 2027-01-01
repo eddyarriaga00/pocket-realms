@@ -164,7 +164,7 @@ for(const side of [-1,0,1])for(const turn of [[0,1],[1,0],[-1,0]])for(const at o
   const from=view.indexOf('    // Keep the camera on the centre line'),to=view.indexOf('    { const g = G.P.riding',from);
   assert(from>0&&to>from);
   const P={x:0,y:0,angle:0,moving:false},cam={drag:null,pinch:null,manualAt:-1e9,held:null,yaw:1.2};
-  const vec={x:0,y:0,z:0},c={Math,doorPull,cottageSite,P,cam,tgt:vec,G:{P},api:{},storyCamera:null,
+  const vec={x:0,y:0,z:0},c={Math,doorPull,cottageSite,P,cam,tgt:vec,G:{P,moveRaw:()=>P.moving?[0,-1]:[0,0]},api:{},storyCamera:null,
     cottageFloor:1,performance:{now:()=>1e4},lerpAng:(a,b,k)=>a+(b-a)*k};
   vm.createContext(c);
   vm.runInContext(`let doorLens=0,doorPrevX=0,doorPrevZ=0,lensWay=0;
@@ -185,7 +185,9 @@ for(const side of [-1,0,1])for(const turn of [[0,1],[1,0],[-1,0]])for(const at o
   assert(run(120,440.5,201.8,0,0,false,north)<.01,'standing still never starts the lead');
   const led=run(40,440.5,203,0,-.04,true,north);
   assert(led>.9,'walking in is led');
+  assert.equal(cam.yaw,1.2,'approach keeps the player’s held bearing');
   assert(run(30,440.5,201.44,0,0,false,north)>.85,'stopping in the doorway keeps it');
+  assert(cam.yaw<.2,'releasing the stick lets the camera settle');
   assert(run(60,440.5,201.44,0,0,false,0)<.05,'turning on the spot lets go');
   for(const look of [{drag:{}},{tid:0},{pinch:{}},{manualAt:9500}]){
     run(40,440.5,203,0,-.04,true,north);

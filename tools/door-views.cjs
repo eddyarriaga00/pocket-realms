@@ -22,7 +22,9 @@ const { webkit } = require('playwright'),
       });
       p.setDefaultTimeout(45000);
       await p.route('https://**', (r) => r.abort());
-      await p.addInitScript(() => {
+      await p.addInitScript(gentle => {
+        // GENTLE=1 runs with reduced motion, which has no door glide to hide a snap.
+        if(gentle)localStorage.setItem('pocketrealms.settings',JSON.stringify({reduceMotion:true}));
         const key = 'pocketrealms.save.v2';
         if (localStorage.getItem(key)) return;
         const lostForest = {
@@ -58,7 +60,7 @@ const { webkit } = require('playwright'),
             stats: { lostForest },
           }),
         );
-      });
+      }, !!process.env.GENTLE);
       const layout=wide?'wide':'tall';
       const shot=async name=>{
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+layout+'-'+name+'.jpg'});
@@ -72,16 +74,83 @@ const { webkit } = require('playwright'),
         window.samples=[];
         r.render=(...args)=>{
           draw(...args);
+          // A look finger resting on the view, which a button tap must not clear.
+          if(window.looking){r.cam.drag={x:0,y:0};r.cam.tid=99}
           if(samples.length>90)return;
           const {P,ROOM,HOME,KON}=__game;
           const v=ROOM.view()||HOME.view()||KON.view();
           c.getWorldDirection(d);
           feet.set(P.x/16,r.gy(P.x,P.y),P.y/16).project(c);
           const [dx,dz]=r.rot(0,-1);
+          // North is the horizontal heading, so a steeper pitch cannot read as a turn.
           samples.push([v?(v.key||'inside'):'out',-Math.asin(d.y)*180/Math.PI,
-            feet.x,feet.y,feet.z,d.z,(d.x*dx+d.z*dz)/Math.hypot(d.x,d.z)].map(a=>typeof a==='number'?+a.toFixed(3):a));
+            feet.x,feet.y,feet.z,d.z/Math.hypot(d.x,d.z),(d.x*dx+d.z*dz)/Math.hypot(d.x,d.z),
+            Math.atan2(-d.x,-d.z),P.x/16,P.y/16].map(a=>typeof a==='number'?+a.toFixed(3):a));
         };
       });
+      // Real crossings from a panned room: tapped at rest, straight after a pan,
+      // mid-drag, under the touch stick, and with a press during the settle.
+      const stick=down=>p.evaluate(down=>{
+        const x=innerWidth*.24,y=innerHeight*.67;
+        window.finger??=document.elementFromPoint(x,y);
+        const send=(type,Y)=>{
+          const t={clientX:x,clientY:Y,identifier:77,target:finger};
+          const e=new Event('touch'+type,{bubbles:true,cancelable:true});
+          Object.assign(e,{touches:type==='end'?[]:[t],changedTouches:[t]});finger.dispatchEvent(e);
+        };
+        if(down){send('start',y);send('move',y+47)}else{send('end',y+47);window.finger=null}
+      },down);
+      const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+      // Heading of the ground covered, with the stick held straight down.
+      const moved=(a,b)=>{
+        assert.ok(Math.hypot(b[8]-a[8],b[9]-a[9])>.15,'stick did not move the hero');
+        return Math.atan2(b[8]-a[8],b[9]-a[9]);
+      };
+      const crossings=async()=>{
+        for(const pan of [.58,-.58])for(const mode of ['rest','now','drag','stick','press']){
+          await p.evaluate(()=>{
+            Object.assign(__game.P,{x:440.5*16,y:201.9*16,vx:0,vy:0});
+            Object.assign(__r3.cam,{yaw:0,pitch:.3,spin:0,pY:0,yawTo:null});
+          });
+          await p.tap(':is(#bUse,#useMore button):has-text("Inside")');
+          await p.waitForFunction(()=>__game.ROOM.inside);
+          await p.waitForTimeout(900);
+          await p.evaluate(([pan,drag])=>{
+            samples.length=0;window.looking=drag;
+            Object.assign(__r3.cam,{yaw:pan,manualAt:performance.now()});
+          },[pan,mode==='drag']);
+          if(mode==='rest'||mode==='stick'){await p.waitForTimeout(1600);await p.evaluate(()=>samples.length=0)}
+          if(mode==='stick')await stick(true);
+          else await p.tap(':is(#bUse,#useMore button):has-text("Leave")');
+          let pressed;
+          if(mode==='press'){
+            await p.waitForFunction(()=>samples.some(a=>a[0]==='out'));
+            pressed=await p.evaluate(()=>samples.length);
+            await stick(true);
+          }
+          await p.waitForFunction(n=>samples.filter(a=>a[0]==='out').length>=n,mode==='press'?30:20);
+          if(mode==='stick'||mode==='press')await stick(false);
+          const frames=await p.evaluate(()=>{
+            if(window.looking){window.looking=false;Object.assign(__r3.cam,{drag:null,tid:null})}
+            return samples.slice();
+          });
+          const out=frames.findIndex(a=>a[0]==='out');
+          assert.ok(out>0,'no inside frame before crossing');
+          let turn=0;
+          for(let i=1;i<frames.length;i++)turn=Math.max(turn,Math.abs(wrap(frames[i][7]-frames[i-1][7])));
+          const where=[layout,'crossing',pan,mode].join(' ');
+          let off=0;
+          if(mode==='stick')off=wrap(moved(frames[out-1],frames[out+5])-frames[out][7]);
+          // The bearing on screen at the press is the one walked.
+          if(mode==='press')off=wrap(moved(frames[pressed+1],frames[pressed+8])-frames[pressed][7]);
+          const checked=mode==='stick'?frames.slice(out-1,out+2):mode==='press'?frames.slice(0,pressed):frames;
+          const dot=Math.min(...checked.map(a=>a[6]));
+          console.log(where,'turn',turn.toFixed(3),'dot',dot,'walk off',off.toFixed(3));
+          assert.ok(turn<.08,where+' view jumped '+turn);
+          assert.ok(dot>.995,where+' stick left the view '+dot);
+          assert.ok(Math.abs(off)<.1,where+' walked off the view '+off);
+        }
+      };
       const rooms=[
         ['keeperHome',440.5,201.9],['washHome',414.5,196.5],
         ['starHall',416.5,193],['herbHall',418.5,202.5],['cottage',440.5,205],
@@ -163,6 +232,7 @@ const { webkit } = require('playwright'),
           (ROOM.inside?ROOM:HOME.inside?HOME:KON).leave();
         });
         await sample(name+'-exit',false);
+        if(name==='keeperHome')await crossings();
       }
       assert.deepEqual(errors,[]);
       await p.close();

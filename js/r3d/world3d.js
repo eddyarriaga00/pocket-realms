@@ -8364,8 +8364,8 @@ export async function createR3D(G) {
   // and the follow-cam waits a while after you look around yourself, so the two never fight.
   let tuneYaw = 0.7, tuneView = 0; const ZMIN = 3, ZMAX = 22, zSave = () => { clearTimeout(zSave.t); zSave.t = setTimeout(() => { try { localStorage.setItem('pr.zoom', cam.distT.toFixed(2)); } catch {} }, 400); }, Z0 = (() => { try { const v = +localStorage.getItem('pr.zoom'); return v >= 3 && v <= 22 ? v : 9; } catch { return 9; } })();
   let offerMix=0,offerDX=0,offerDZ=0;
-  const cam = { yaw: 0, pitch: 0.46, dist: Z0, distT: Z0, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null };
-  const CAM_PMIN = 0.1, CAM_PMAX = 1.32, sens = () => (G.camSens ? G.camSens() : 1), invY = () => (G.invY && G.invY() ? -1 : 1);
+  const cam = { yaw: 0, pitch: 0.46, dist: Z0, distT: Z0, drag: null, tid: null, moved: 0, pY: 0, pP: 0, spin: 0, vY: 0, lt: 0, manualAt: 0, follow: 0, pitchTo: null, porch: 0 };
+  const CAM_PMIN = 0.1, CAM_PMAX = 1.32, ROOM_PAN = .58, sens = () => (G.camSens ? G.camSens() : 1), invY = () => (G.invY && G.invY() ? -1 : 1);
   const freeTarget = e => e.target === cv, locked = () => document.pointerLockElement === cv;
   function look(dx, dy, k, now) { // screen pixels (or mouse counts) times k radians each
     const s = k * sens(), yy = -dx * s, pp = dy * s * 0.65 * invY();
@@ -8473,6 +8473,9 @@ export async function createR3D(G) {
     { const f = 1 - Math.exp(-dt * 30), ay = cam.pY * f, ap = cam.pP * f; cam.pY -= ay; cam.pP -= ap; cam.yaw += ay; cam.pitch = clamp(cam.pitch + ap, CAM_PMIN, CAM_PMAX); } // ~35 ms of easing
     if (cam.spin && !cam.drag) { cam.yaw += cam.spin * dt; cam.spin *= Math.exp(-dt * 6); if (Math.abs(cam.spin) < 0.05) cam.spin = 0; cam.manualAt = now; }
     const manual = cam.yaw - yaw0, foot = G.started ? G.touchFollow() : null;
+    // Leaving a room, or pressing under the doorway lens, keeps the bearing on screen.
+    if(cam.held==null&&roomHeading!=null&&!G.indoor&&stickFollow.heading===null&&
+       Math.hypot(...G.moveRaw())>=.02)cam.held=roomHeading;
     if(cam.held!=null){
       cam.held+=manual;
       if(Math.hypot(...G.moveRaw())<.02)cam.held=null;
@@ -9092,17 +9095,17 @@ export async function createR3D(G) {
         stickFollow.reset();
       }
       doorGlide=G.gentle?null:{t:0,...lastShot};
-      const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw)),kept=building?clamp(angle,-.58,.58):angle;
+      const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw)),kept=building?clamp(angle,-ROOM_PAN,ROOM_PAN):angle;
       // Only a narrowed view needs the old bearing remembered for the held stick.
       if(!G.doorTurn&&kept!==angle)cam.held=stickFollow.heading??cam.yaw;
-      if(doorGlide&&building&&!interior?.placed)doorGlide.yaw=clamp(Math.atan2(Math.sin(doorGlide.yaw),Math.cos(doorGlide.yaw)),-.58,.58);
+      if(doorGlide&&building&&!interior?.placed)doorGlide.yaw=clamp(Math.atan2(Math.sin(doorGlide.yaw),Math.cos(doorGlide.yaw)),-ROOM_PAN,ROOM_PAN);
       cam.yaw=kept;cam.pY=cam.pP=cam.spin=cam.vY=cam.follow=0;
       cam.yawTo=cam.pitchTo=null;
       camLift=cineK=0;cineN=null;
       clearance.reset();
     }else if(transfer){
       followSpace=space;
-      cam.held=doorGlide=null;
+      cam.held=doorGlide=null;cam.porch=0;
       cam.yaw=cam.pY=cam.pP=cam.spin=cam.vY=cam.follow=0;
       cam.yawTo=cam.pitchTo=null;
       cam.pitch=building ? .34 : .31;
@@ -9160,12 +9163,14 @@ export async function createR3D(G) {
       // Keep the stick and the view aligned. The lens can pan across the
       // room and zoom, but never swing behind a solid side or back wall.
       const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw));
-      yaw=cam.yaw=clamp(angle,-.58,.58);
+      yaw=cam.yaw=clamp(angle,-ROOM_PAN,ROOM_PAN);
       if(angle!==yaw){
         cam.spin=cam.pY=cam.vY=cam.follow=0;
         cam.yawTo=null;
       }
       pitch=cam.pitch=clamp(cam.pitch,.24,.49);
+      // Remember the cottage pan for the step outside.
+      cam.porch=interior?.placed?Math.abs(yaw):0;
       // Honour the saved zoom at both ends of its range.
       const near=camera.aspect>1 ? 3.95 : 3.5;
       dist=4.86+(cam.dist-9)*(cam.dist<9 ? (4.86-near)/(9-ZMIN) : 1.44/(ZMAX-9));
@@ -9384,8 +9389,11 @@ export async function createR3D(G) {
         // stick stays camera-relative and a flick cannot spring back on exit.
         const free=T.MathUtils.smoothstep(edge,0,1.2);
         const angle=Math.atan2(Math.sin(cam.yaw),Math.cos(cam.yaw));
-        const limit=Math.PI*free;
+        // A view panned indoors settles north instead of snapping at the step.
+        // Only the pan already on screen settles, even under a look finger.
+        const limit=Math.max(Math.PI*free,cam.porch-dt*.9);
         yaw=cam.yaw=clamp(angle,-limit,limit);
+        cam.porch=Math.min(ROOM_PAN,Math.abs(yaw));
         if(!free || Math.abs(angle)>limit){
           cam.pY=cam.spin=cam.vY=cam.follow=0;
           cam.yawTo=null;
@@ -9438,8 +9446,8 @@ export async function createR3D(G) {
       dist+=(2.8-dist)*doorLens;
       pitch+=(.12-pitch)*doorLens;
       // The stick steers by the free bearing. Bring it to the view only
-      // while the player stands still, never under a held direction.
-      if(led&&doorLens>.5&&!G.P.moving&&cam.held==null)cam.yaw=lerpAng(cam.yaw,0,1-Math.exp(-dt*4));
+      // while nothing is held, including on a tapped walk through the door.
+      if(led&&doorLens>.5&&cam.held==null&&Math.hypot(...G.moveRaw())<.02)cam.yaw=lerpAng(cam.yaw,0,1-Math.exp(-dt*4));
     }
     { const g = G.P.riding && !G.P.mount ? G.P.gallopK || 0 : 0, f0 = camera.userData.fov0 || (camera.userData.fov0 = camera.fov); camera.userData.gk = (camera.userData.gk || 0) + (g - (camera.userData.gk || 0)) * Math.min(1, 1 / 60 * 4); const want = f0 + camera.userData.gk * 7; if (Math.abs(camera.fov - want) > .05) { camera.fov = want; camera.updateProjectionMatrix(); } } /* the world opens out a little at a gallop */
     camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist + sh[0] * 0.03, tgt.y + Math.sin(pitch) * dist + sh[1] * 0.03, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist);
@@ -9643,6 +9651,7 @@ export async function createR3D(G) {
       c.z=clamp(c.z,building.y+.5,building.y+19);
       if(buildingOrbit)roomHeading=Math.atan2(c.x-tgt.x,c.z-tgt.z);
     }
+    else if(doorGlide||doorLens>.001)roomHeading=Math.atan2(camera.position.x-tgt.x,camera.position.z-tgt.z);
     { const sv = G.sub; if (sv && !show) { camera.position.x = clamp(camera.position.x, sv.x + 0.4, sv.x + 23.6); camera.position.z = clamp(camera.position.z, sv.y + 1.0, sv.y + 14.5); } } // down in the station, the lens stays in the hall // in the store, the lens stays over the room
     if(roomOrbit){
       const room=interior;

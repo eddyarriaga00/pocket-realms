@@ -1,17 +1,24 @@
 // The drawn camera, through the real renderer, settings and collision grid.
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
-  const b=await chromium.launch({channel:process.env.CHANNEL,executablePath:process.env.CHROMIUM});
+  const b=process.env.WEBKIT&&!process.env.CHANNEL&&!process.env.CHROMIUM ? await webkit.launch({executablePath:process.env.WEBKIT}) : await chromium.launch({channel:process.env.CHANNEL,executablePath:process.env.CHROMIUM});
   try{
     const p=await b.newPage({viewport:{width:435,height:640},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     p.setDefaultTimeout(120000);
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(/frame failed|shader error/i.test(m.text()))errors.push(m.text())});
     await p.route('https://**',r=>r.abort());
-    await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html?canon');
-    await p.tap('#start.ready #tapGo');await p.tap('#enter');
-    await p.waitForSelector('#chronicle.in');await require('./read-intro.cjs')(p);
-    await p.waitForSelector('#chronicle',{state:'detached'});
+    // Exercise the real, open meadow without waiting for the narrated introduction.
+    await p.addInitScript(()=>{
+      localStorage.setItem('pocketrealms.save.v2',JSON.stringify({v:3,wv:3,floor:1,x:437.5*16,y:258.5*16,hp:118,maxHp:118,
+          // Fix the lens and start so the test rock actually crosses the path between both shots.
+          view:{angle:-Math.PI/2,yaw:0,pitch:.46},food:92,warm:99,name:'Ash',lvl:4,xp:1,day:6,t:.25,inv:{wood:7},stats:{festDay:new Date().toDateString(),
+            lostForest:{campaign:true,edition:1,age:7,step:0,child:{beat:2,i:0,v:6,intro:1,done:false},mode:'standard',done:false,away:false,seen:{farewell:'wrist'}},
+            wep:{cur:'blade',own:['blade','fist','bow','twin','charm']}}}));
+    });
+    await p.goto((process.env.BASE||'http://127.0.0.1:8175')+'/play.html');
+    await p.tap('#start.ready #tapGo');
+    await p.waitForFunction(()=>window.__r3?.heroReady()&&!__game.paused);
     await p.waitForTimeout(3000);
     await p.evaluate(async()=>{
       const {SET}=await import('./js/launch.js');

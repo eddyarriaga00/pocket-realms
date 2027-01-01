@@ -70,7 +70,7 @@ function camera(){
   const cam={yaw:0,pitch:.34,dist:9,distT:9,pY:0,pP:0,spin:0,manualAt:-1e4,follow:0,pitchTo:null,tid:null};
   const api=new Function('G','cam','makeStickFollow',`
     const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),CAM_PMIN=.1,CAM_PMAX=1.32,sens=()=>1,invY=()=>1,storyShot=null,storyK=0;
-    const lerpAng=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t,api={},stickFollow=makeStickFollow();let stagedYaw=null;
+    const lerpAng=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t,api={},stickFollow=makeStickFollow();let stagedYaw=null,roomHeading=null;
     ${cut('  function look(dx','  addEventListener(')}
     ${cut('  api.recentre =','  const stickFollow')}
     ${cut('  function camInput(dt)','  let nextBillboard')}

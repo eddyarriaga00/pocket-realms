@@ -14,7 +14,7 @@ async function open(browser,{floor=1,story=true,mode='standard',step=5,age=12,aw
     const res=await r.fetch();
     await r.fulfill({response:res,body:await res.text()+`
       window.probe={offers(){const a=useAction();return [a,...useMore(a)]},take:a=>use(a),
-        get skate(){return SKATE}};`});
+        get walking(){return !!(doorWalk||matWalk)||performance.now()<doorTapGuard},get skate(){return SKATE}};`});
   });
   const lostForest=story?{campaign:true,edition:1,mode,step,age,away,done,dawn:{intro:1,road:1},child:{done:true,said:{}},seen:{}}:undefined;
   await page.addInitScript(save=>{
@@ -40,6 +40,12 @@ const sweep=(page,classic)=>page.evaluate(async classic=>{
   const doors=g.FLOOR===1?[...w.sites,...(inClearing(f)?villageHouses:[]),
       ...facadeHouses.filter(o=>(f?.away||f?.done)&&o.ward===!!inWard(f))]:
     w.objects.filter(o=>o.rect);
+  // The keeper's home uses the actual steps over the mat in both directions.
+  async function settle(){
+    const end=performance.now()+5000;
+    while(probe.walking&&performance.now()<end)await new Promise(requestAnimationFrame);
+    if(probe.walking)throw Error('Door crossing stalled');
+  }
   for(const o of doors){
     const d=o.door||buildingDoor(o,16);
     const own=classic&&(o.kind==='home'||o.kind==='store');
@@ -48,7 +54,7 @@ const sweep=(page,classic)=>page.evaluate(async classic=>{
     const offers=probe.offers(),want=own?(o.kind==='home'?['Tour','Home']:['Shop']):['Enter'];
     const action=offers.find(a=>want.includes(a.k));
     if(!action){bad.push([o.kind||o.name||o.type,'not offered',offers.map(a=>a.k)]);continue}
-    probe.take(action);
+    probe.take(action);if(probe.walking)await settle();
     if(!inside()){bad.push([o.kind||o.name||o.type,'did not open']);continue}
     if(own&&o.kind==='store'){g.KON.leave();}
     else{
@@ -56,7 +62,7 @@ const sweep=(page,classic)=>page.evaluate(async classic=>{
       g.P.x=out.x;g.P.y=out.y-12;
       const leave=probe.offers().find(a=>a.k==='Leave');
       if(!leave){bad.push([o.kind||o.name||o.type,'no exit']);room.leave();continue}
-      probe.take(leave);
+      probe.take(leave);if(probe.walking)await settle();
     }
     if(inside()||Math.hypot(g.P.x-d.x,g.P.y-d.y)>24)bad.push([o.kind||o.name||o.type,'exit elsewhere',g.P.x-d.x,g.P.y-d.y]);
   }
