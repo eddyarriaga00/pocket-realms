@@ -28,6 +28,12 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
       await p.waitForSelector('#boot',{state:'hidden'});
       await p.waitForFunction(next=>window.__r3?.heroReady()&&!__game.paused&&__game.P.stats.lostForest.child.beat===next,
         b.kind==='card'||beat===6?beat+1:beat);
+      // The parents' approach owns the camera until they finish running.
+      // Measure the first playable route after that shot releases the lens.
+      if(CHILD[b.kind==='card'?beat+1:beat]?.cast){
+        await p.waitForFunction(()=>__game.G3.child?.cast?.length===2&&
+          __game.G3.child.cast.every(a=>a.run==null)&&__game.G3.storyCam?.id!=='crossing-arrival');
+      }
       await p.waitForTimeout(1300);
       const result=await p.evaluate(()=>{
         const {P,blocked,questTarget}=__game,{camera,T}=__r3,d=camera.getWorldDirection(new T.Vector3());

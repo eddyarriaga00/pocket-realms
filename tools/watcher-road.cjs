@@ -50,9 +50,29 @@ const {webkit,chromium}=require('playwright'),assert=require('node:assert/strict
       assert.equal(await page.evaluate(()=>!!__road.watch()),true);
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/watcher-'+width+'.jpg'});
     }
+    await page.waitForFunction(()=>!document.querySelector('#forestScene')?.voiceLine?.live);
+    await page.evaluate(()=>{
+      const c=__r3.camera,prev=c.position.clone(),d=prev.clone();
+      const log=window.turnFrames=[];
+      const start=performance.now();
+      function frame(){
+        const t=performance.now()-start;
+        c.getWorldDirection(d);
+        log.push({t,z:d.z,step:c.position.distanceTo(prev)});
+        prev.copy(c.position);
+        if(t<6500)requestAnimationFrame(frame);
+      }
+      frame();
+    });
     await page.tap('#forestScene');
     await page.waitForFunction(()=>!__road.watch()&&!document.getElementById('forestScene'));
     await page.waitForFunction(()=>__r3.chars.get(__game.P)?.ch.root.visible);
+    await page.waitForTimeout(2200);
+    const frames=await page.evaluate(()=>turnFrames);
+    assert.ok(frames[0].z>.8&&frames.at(-1).z<-.8,'turn from the banners toward home');
+    assert.ok(frames.some(f=>Math.abs(f.z)<.45),'return has intermediate views');
+    assert.ok(frames.every((f,i)=>!i||f.step<.24+.016*(f.t-frames[i-1].t)),'camera jumped beside the lamp or stall');
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/home.jpg'});
     await alone('after Continue');
 
     await page.reload();await enter();

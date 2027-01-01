@@ -161,6 +161,25 @@ export function carvingCover(root,hero,ux,uy,uz){
 // view) counts as 33ms, so no single frame moves more than 30% of the way.
 export const carvingStep=(value,goal,ms)=>value+(goal-value)*Math.min(33,Math.max(0,ms))*.009;
 
+// Swing from a directed view back to the free one round the shorter side.
+// A menu holds the turn and the player's own look hurries it along. Null
+// means an authored or calm view owns the camera now.
+export function orbitBack(from,to,dt,{cancel=false,hold=false,hurry=false}={}){
+  if(cancel)return null;
+  if(!hold)from.t+=dt*(hurry?3:1);
+  const u=Math.min(1,from.t/1.25),k=u*u*u*(u*(u*6-15)+10);
+  // Unwrap a moving destination. A swipe across the half-turn must not
+  // change sides halfway through the shot.
+  const prev=from.endYaw??from.yaw,delta=to.yaw-prev;
+  from.endYaw=prev+Math.atan2(Math.sin(delta),Math.cos(delta));
+  // Draw in before the roadside stall enters the sweep, then ease back
+  // out over the shoulder. The regular clearance pass still owns contact.
+  const arm=from.dist+(to.dist-from.dist)*k,s=Math.sin(Math.PI*u),near=s*s;
+  const dist=arm-Math.max(0,arm-1.9)*near*(2-near);
+  return {yaw:from.yaw+(from.endYaw-from.yaw)*k,
+    pitch:from.pitch+(to.pitch-from.pitch)*k,dist,k,done:u===1};
+}
+
 // Bridges a change of camera owner (controls, talk page, directed shot) from
 // the framing last drawn. Edits inside one sequence stay the cuts they were.
 export class CameraHandoff {

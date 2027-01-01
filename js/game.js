@@ -15558,7 +15558,7 @@ function cineShot(k,who){
   else if(k==='kitchen'||k==='tin'||k==='supper'||k==='tea'||k==='table')s={at:{x:D[0]-1.25,y:D[1]-.1},yaw:.12,dist:3.1,pitch:.05,y:1.7,push:.035,orbit:.006};
   else if((k==='boots'||k==='mother'||k==='bell')&&CH.el&&childActive()){const ex=CH.el.x,ey=CH.el.y;s={at:{x:ex,y:ey},yaw:Math.atan2(hx-ex,hy-ey)+.55,dist:2.3,pitch:.05,y:1.5,push:.02,orbit:-.01}}
   else if((k==='lantern'||k==='why')&&lp)s={at:{x:lp.x,y:lp.y},yaw:.55,dist:3.6,pitch:-.12,y:1.7,push:.03,orbit:.012};
-  else if(k==='far'&&lp)s={bannerView:true,at:{x:lp.x+.8,y:lp.y+4.5},yaw:Math.PI-.12,dist:5.2,pitch:.13,y:1.3,push:.05,orbit:0};
+  else if(k==='far'&&lp)s={bannerView:true,at:{x:lp.x+.8,y:lp.y+4.5},yaw:Math.PI-.225,dist:5.2,pitch:.13,y:1.3,push:.05,orbit:0};
   else if((k==='measure'||k==='tall'||k==='notches')&&mp)s={at:{x:mp.x,y:mp.y},yaw:Math.atan2(mp.fx,mp.fy)+.6,dist:2.2,pitch:.08,y:1.25,push:.02,orbit:-.012};
   else if(k==='parents'&&CH.par){const a=CH.par[0],b2=CH.par[1]||a,mx=(a.x+b2.x)/2,my=(a.y+b2.y)/2;s={at:{x:mx,y:my-.35},yaw:Math.PI+.22,dist:3.7,pitch:.05,y:1.4,push:.03,orbit:.01}}
   else if((k==='mum'||k==='dad')&&CH.par){const a=CH.par[k==='dad'&&CH.par[1]?1:0],ya=Math.atan2(hx-a.x,hy-a.y);s={at:{x:a.x,y:a.y},yaw:ya+(k==='dad'?-.4:.4),dist:2.1,pitch:.03,y:k==='dad'?.95:.78,push:.02,orbit:k==='dad'?-.008:.008}} /* close on the one who is speaking, from just past Elias's shoulder */
@@ -16460,7 +16460,7 @@ function childUse(handsDone){
       else readHomeNote(b,c,index);
       renderUsePrompt();return;
     }
-    (c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}},b.age);
+    (c.seen??={})[c.beat+'.'+CH.look]=1;CH.look=null;sfx('page');if(L[4])childScene([[L[4],L[2],L[3]]],null,()=>{if(CH.watch){const w=CH.watch;burst(w.x,w.y-10,'#1a1622',16,90,.7,-30);enemies=enemies.filter(e=>e!==w);CH.watch=null}if(L[4]==='far'&&b.lantern)turnHome()},b.age);
     else trailReading(b.asElias?'Elias':'You',L[3],'me');
     P.stats.looked=(P.stats.looked||0)+1;save();renderUsePrompt();return;
   }
@@ -16557,6 +16557,13 @@ function childUse(handsDone){
     return beginApproach(c,{id:'parents',x,y,face,shot,wide:{...shot,dist:3.42}},null,()=>childConversation(b,c));
   }
   childConversation(b,c);
+}
+// Elias turns the child from the banners toward him and the way home.
+function turnHome(){
+  const to=CH.el&&Math.hypot(CH.el.x-P.x/T,CH.el.y-P.y/T)>.8?CH.el:CH.elTo;
+  if(!to)return;
+  P.angle=Math.atan2(to.y*T-P.y,to.x*T-P.x);P.face=faceAngle(P.angle);
+  if(r3?.cam)r3.stage(P.angle,true,Math.min(r3.cam.pitch,.46));
 }
 // A repair counts once his hands have done it. He steps up to the fixture
 // first; a push of the stick walks away and leaves it to mend.

@@ -29,6 +29,14 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
           row.querySelector('b')?.textContent==='Elias'&&row.querySelector('span').textContent==='Mind the roots. Come up beside me.'&&
           row.clip?.live&&row.clip.time>.15&&row.getBoundingClientRect().width>0),null,{timeout:105000});
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/roots-'+width+'.jpg'});
+        // Face south across the lamp. The lens must stay behind the child's
+        // shoulder rather than lift straight overhead.
+        await p.evaluate(()=>{__r3.cam.yaw=Math.PI;__r3.cam.yawTo=null});
+        await p.waitForTimeout(1500);
+        const tilt=await p.evaluate(()=>{const d=__r3.camera.getWorldDirection(new __r3.T.Vector3());return Math.asin(-d.y)});
+        if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/lamp-'+width+'.jpg'});
+        assert(tilt<1,'top-down beside the lamp '+tilt);
+        await p.evaluate(()=>{__r3.cam.yaw=0});
         assert.equal(requests.filter(f=>f==='road-roots.mp3').length,1);
         assert(requests.includes('road-trail-47.mp3'));
         // Wait for the next remark. The outbound version tells the child

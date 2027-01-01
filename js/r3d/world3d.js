@@ -35,7 +35,7 @@ import {streamOutlands} from './outlands.js';
 import {approach,surveyCaves} from '../eclipse/cave-map.js';
 import {caveView,quartz} from './cave-view.js';
 import {caveRock} from './cave-rock.js';
-import {CameraClearance,CameraHandoff,TRUNK_SLACK as SLACK} from './camera-clearance.js';
+import {CameraClearance,CameraHandoff,orbitBack,TRUNK_SLACK as SLACK} from './camera-clearance.js';
 import {sceneDialog,sceneSeconds as carvingSeconds,landmarks,borough as wardSites,gatePiers,trailX} from '../eclipse/forest.js';
 import {districts as cameraDistricts,outposts,outlandClutter,nearbyStreet,wornGround} from '../eclipse/outlands.js';
 import {fieldLeg} from '../eclipse/first-class.js';
@@ -125,7 +125,7 @@ import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
 import { reach, fist, plant, stepOnto, turnHand, gripFrame, holdAt, plantFlat } from './pose.js';
 import {choiceHands} from './story-hands.js';
 import {MARE} from '../eclipse/childhood.js';
-import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T, MOONLIT, SCENIC } from './character.js';
+import { loadCharacters, makeCharacter, nonPlayerLook, weaponModel, animate, swing, punch, flinch, GRAD, patchAnime, patchValleyTrees, patchFade, CAMFADE, CAMFADE_B, COMPANION_FADE, CAMHERO, TREE_FOCUS, TREE_VERTICAL, HAIR_T, MOONLIT, SCENIC } from './character.js';
 import { clone as skClone2 } from 'three/addons/utils/SkeletonUtils.js';
 import './horrors.js';
 import { box as stepPlank, cyl as flour, LEAF, birchGeo, willowGeo, fernGeo, reedGeo, shroomGeo, NATURE, pineGeo, oakGeo, charredGeo, stumpGeo, rockGeo, bushGeo, tuftGeo, flowerGeo, buildStruct, bake, CREATURE, FAUNA, stag, horse, hollow, h2, gm, rnd, carMods, GLOW_MATS, tm } from './props.js';
@@ -7717,6 +7717,8 @@ export async function createR3D(G) {
   const cottageDoor={home:"keeperHome"};
   let doorSeen=0, doorGlide=null, doorway=null, doorLens=0, doorPrevX=0, doorPrevZ=0, lensWay=0;
   const lastShot={yaw:0,pitch:.46,dist:9};
+  const lastTarget=new T.Vector3();
+  let viewReturn=null;
   const G_RING = flatG(new T.RingGeometry(0.93, 1, 48)), G_DISC = flatG(new T.CircleGeometry(1, 40)), G_PLANE = flatG(new T.PlaneGeometry(1, 1)), G_ARC = flatG(new T.RingGeometry(0.75, 1.55, 20, 1, -1.05, 2.1)), G_ARC2 = flatG(new T.RingGeometry(1.2, 1.5, 20, 1, -0.9, 1.8)), G_BAND = flatG(new T.RingGeometry(0.8, 1, 40));
   const pTele = pool(() => { const g = new T.Group(), a = new T.Mesh(G_RING, flatM('#7be08f')), b = new T.Mesh(G_DISC, flatM('#7be08f')); g.add(a, b); g.userData = { a, b }; return g; });
   const pLane = pool(() => new T.Mesh(G_PLANE, flatM('#ff8a3a')));
@@ -9317,7 +9319,11 @@ export async function createR3D(G) {
       pitch+=(Math.min(pitch,.22)-pitch)*near;
     }
     { /* story shots from G.storyCam: wide orbits for title cards, two-shots at the table, a tight low chase */
-      const sc = storyCamera || null; if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; storyOff = 0; if (sc.snap) storyK = 1; /* a cut, not a glide: used behind a fade */
+      const sc = storyCamera || null;
+      // Orbit home from the backward look instead of cutting half a turn.
+      if(storyShot?.bannerView&&sc&&!sc.bannerView&&!cameraCut&&!G.gentle&&!stillness.matches)
+        viewReturn={t:0,at:performance.now(),yaw:lastShot.yaw,pitch:lastShot.pitch,dist:lastShot.dist,target:lastTarget.clone()};
+      if (sc) { if (sc.id !== storyId) { storyId = sc.id; if (sc.orbit) storyYaw = yaw; storyOff = 0; if (sc.snap) storyK = 1; /* a cut, not a glide: used behind a fade */
         if (sc.seek && sc.at) { /* a shot that must not fail: swing round the subject to the first side with no slope in the way */ const ty = gy(P.x, P.y) + (sc.y || 1) * PS, cyy = ty + Math.sin(sc.pitch || 0) * sc.dist; let bestR = 1e9;
           for (const o of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) { let rise = 0; for (let q = 2; q <= 10; q++) { const f = q / 10, hh = hRaw(sc.at.x + Math.sin(sc.yaw + o) * sc.dist * f, sc.at.y + Math.cos(sc.yaw + o) * sc.dist * f) + .2; rise = Math.max(rise, hh - (ty + (cyy - ty) * f)); } if (rise < bestR - .05) { bestR = rise; storyOff = o; } if (rise <= 0) break; } } } storyShot = sc; }
       storyK += ((sc ? 1 : 0) - storyK) * Math.min(1, dt * (sc ? 1.7 : 3)); if (!sc && storyK < 0.002) { storyShot = null; storyId = ''; }
@@ -9391,6 +9397,15 @@ export async function createR3D(G) {
       yaw=lerpAng(doorGlide.yaw,yaw,k);pitch=doorGlide.pitch+(pitch-doorGlide.pitch)*k;dist=doorGlide.dist+(dist-doorGlide.dist)*k;
       if(u===1)doorGlide=null;
     }
+    if(viewReturn){
+      const view=orbitBack(viewReturn,{yaw,pitch,dist},dt,{
+        cancel:cameraCut||show||G.gentle||stillness.matches||G.cut||G.cine||storyCamera?.bannerView||building,
+        hold:document.body.classList.contains('menu-open'),
+        hurry:cam.drag||cam.pinch||cam.tid!=null||cam.manualAt>viewReturn.at});
+      if(view){({yaw,pitch,dist}=view);tgt.lerpVectors(viewReturn.target,tgt,view.k)}
+      if(!view||view.done)viewReturn=null;
+    }
+    lastTarget.copy(tgt);
     // Store the free shot before applying the doorway focus. Otherwise
     // the first indoor frame pulls in a second time on the blended view.
     lastShot.yaw=yaw;lastShot.pitch=pitch;lastShot.dist=dist;
@@ -9499,7 +9514,9 @@ export async function createR3D(G) {
           const site=sites[i],name=site[0],x=site[1]+(name==='oath'?2.75:0),z=site[2];
           if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
           if(name==='font')rig.well(x,z,hRaw(x,z));
-          else if(leavingWindow&&(name==='post'||name==='beacon'||name==='loom')){
+          // The lamp is slim and fades. A solid block here dropped the lens
+          // straight overhead beside it. Directed travel still avoids it.
+          else if((name==='beacon'&&rig===clearance)||(leavingWindow&&(name==='post'||name==='beacon'||name==='loom'))){
             // These narrow frames fade when they cross the player. Keep
             // the lens out of the wood without collapsing the camera arm
             // when the child runs between the loom and lamp.
@@ -10050,6 +10067,7 @@ export async function createR3D(G) {
     // A pet in our hand is also a subject. Keep its coat out of the fade.
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
     { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = storyCamera?.action==='nightTale' || storyCamera?.id==='wayside-offering' || frameChild?.flint || inspect || keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaThanks' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22 + .72*care.weight), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    COMPANION_FADE.value=orbit&&!frameChild?.asElias&&!viewReturn?CAMFADE_B.value:0;
     // Cutaways can face a speaker or a landmark far from the player.
     if(rest&&heroFill){
       heroFill.position.copy(look).lerp(camera.position,.46);
@@ -10757,7 +10775,7 @@ export async function createR3D(G) {
     }
     if (R.getContext().isContextLost()) return null;
     const ch = makeCharacter({...look,sword:false});
-    const worldFade = CAMFADE.value, worldFadeB = CAMFADE_B.value, worldHairTime = HAIR_T.value;
+    const worldFade = CAMFADE.value, worldFadeB = CAMFADE_B.value, companionFade = COMPANION_FADE.value, worldHairTime = HAIR_T.value;
     ch.t = 0;
     for (let k = 0; k < 4; k++) animate(ch, .2, { speed: 0 });
     if(ch.mantle)armoryPose(ch);
@@ -10778,7 +10796,7 @@ export async function createR3D(G) {
     try {
       // Cached portraits share shaders with the live scene. Keep camera
       // occlusion and wind out of the studio, including during close-ups.
-      CAMFADE.value = 0; CAMFADE_B.value = 0;
+      CAMFADE.value = 0; CAMFADE_B.value = COMPANION_FADE.value = 0;
       HAIR_T.value = 0;
       R.setRenderTarget(pRT);
       R.setClearColor(0x000000, 0);
@@ -10787,7 +10805,7 @@ export async function createR3D(G) {
       px = new Uint8Array(W * H * 4);
       R.readRenderTargetPixels(pRT, 0, 0, W, H, px);
     } finally {
-      CAMFADE.value = worldFade; CAMFADE_B.value = worldFadeB;
+      CAMFADE.value = worldFade; CAMFADE_B.value = worldFadeB; COMPANION_FADE.value = companionFade;
       HAIR_T.value = worldHairTime;
       pScene.remove(model);
       ch.dispose();

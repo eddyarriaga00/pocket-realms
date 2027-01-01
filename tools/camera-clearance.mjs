@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {CameraClearance,TRUNK_SLACK,carvingCover,carvingStep} from '../js/r3d/camera-clearance.js';
+import {CameraClearance,TRUNK_SLACK,carvingCover,carvingStep,orbitBack} from '../js/r3d/camera-clearance.js';
 import {genWorld,FLOORS,solidTile} from '../js/world.js';
 import {inClearing,clearingClutter} from '../js/eclipse/forest.js';
 import {woodWorld} from '../js/eclipse/woodland.js';
@@ -246,4 +246,79 @@ for(const angle of [0,.15,.35,.78,1.29,1.57,3.14,5.4]){
   arm.box(x*2.65,z*2.65,.16,.16,0,3);
   arm.apply(lens,1/30);
   assert.ok(arm.length<2&&arm.length>1,'no extra travel through a wall');
+}
+
+// The wayside lamp from the saved walk: the child stands inside its lens
+// margin and the view faces south, after looking back at the banners.
+for(const aspect of [435/640,640/435])for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2,2.5,-2.5]){
+  const target={x:439.5,y:3.6,z:211.23},pitch=.36,arm=new CameraClearance();
+  const shoot=(solid,length)=>{
+    const flat=Math.cos(pitch)*length;
+    const lens={x:target.x+Math.sin(yaw)*flat,y:target.y+Math.sin(pitch)*length,z:target.z+Math.cos(yaw)*flat};
+    arm.reset();arm.begin(target,lens,.3,60,aspect);
+    if(solid)arm.box(439.5,210.5,.45,.45,2.7,2.6);
+    else arm.part(439.5,210.5,.45,.45,2.7,5.3,true);
+    arm.apply(lens,1/60);return lens;
+  };
+  if(yaw===Math.PI)assert.ok(Math.hypot(shoot(true,3.9).x-target.x,shoot(true,3.9).z-target.z)<.01,'a solid lamp looks straight down');
+  for(let length=.4;length<=5;length+=.05){
+    const lens=shoot(false,length);
+    assert.ok(Math.abs(lens.x-439.5)>=.449||Math.abs(lens.z-210.5)>=.449||lens.y>=5.3||Math.hypot(lens.x-target.x,lens.z-target.z)<.3,`in the lamp ${yaw} ${length}`);
+  }
+  const full=shoot(false,3.9);
+  assert.ok(Math.abs(Math.hypot(full.x-target.x,full.z-target.z)-Math.cos(pitch)*3.9)<1e-6,`full shoulder arm ${yaw}`);
+}
+console.log('Wayside lamp: shoulder view kept from every side, lens stays outside');
+
+{ // The return from the backward look: no step, short way round, exact arrival.
+  const from={yaw:Math.PI-.12,pitch:.13,dist:5.2},to={yaw:0,pitch:.34,dist:3.9};
+  for(const fps of [20,30,60,120]){
+    const state={...from,t:0};
+    let last=from,view;
+    while(!view?.done){
+      view=orbitBack(state,to,1/fps);
+      assert.ok(Math.abs(view.yaw-last.yaw)<4.8/fps&&view.yaw<=from.yaw&&view.yaw>=to.yaw-1e-9);
+      last=view;
+    }
+    assert.ok(Math.abs(view.yaw)<1e-9&&view.pitch===to.pitch&&view.dist===to.dist);
+  }
+  assert.ok(orbitBack({...from,yaw:-3,t:.6},{...to,yaw:3},0).yaw<-3);
+  const cross={...from,t:.625};
+  const first=orbitBack(cross,{...to,yaw:-.119},0);
+  const after=orbitBack(cross,{...to,yaw:-.121},0);
+  assert.ok(Math.abs(after.yaw-first.yaw)<.002,'no side swap when input crosses a half turn');
+  assert.ok(Math.abs(first.dist-1.9)<1e-6,'move inside the stall before the turn');
+  const state={...from,t:0},mid=orbitBack(state,to,.5);
+  for(let i=0;i<120;i++)assert.deepEqual(orbitBack(state,to,1/60,{hold:true}),mid); // menu
+  const next=orbitBack(state,to,1/60,{hurry:true}); // manual drag
+  assert.ok(state.t===.55&&next.yaw<mid.yaw&&mid.yaw-next.yaw<.25);
+  assert.equal(orbitBack(state,to,1/60,{cancel:true}),null); // cut, calm or reduced motion
+}
+console.log('Backward look: continuous orbit home, menu hold, hurry and cancel');
+
+// Near-plane corners against the lamp's footprint, for every arm length,
+// with the child on both sides of the lens margin.
+{
+  const near=.3,fov=48,worst={depth:0};
+  for(const aspect of [435/640,640/435])for(let yaw=0;yaw<6.28;yaw+=Math.PI/16)for(const z of [211.18,211.23,211.4,211.8,212.5]){
+    const target={x:439.5,y:3.6,z},pitch=.36,arm=new CameraClearance();
+    const f=[-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
+    const right=[Math.cos(yaw),0,-Math.sin(yaw)],half=near*Math.tan(fov*Math.PI/360);
+    for(let length=.4;length<=5;length+=.01){
+      const lens={x:target.x-f[0]*length,y:target.y-f[1]*length,z:target.z-f[2]*length};
+      arm.reset();arm.begin(target,lens,near,fov,aspect);
+      arm.part(439.5,210.5,.45,.45,2.7,5.3,true);
+      arm.apply(lens,1/60);
+      if(yaw===0)assert.ok(Math.abs(lens.z-target.z-Math.cos(pitch)*length)<1e-6,'moving away keeps the arm');
+      assert.ok(Math.abs(lens.x-439.5)>=.449||Math.abs(lens.z-210.5)>=.449||lens.y>=5.3,`lens in the lamp ${z} ${yaw} ${length}`);
+      for(const side of [-1,1]){
+        const x=lens.x+f[0]*near+right[0]*side*half*aspect,cz=lens.z+f[2]*near+right[2]*side*half*aspect;
+        const depth=Math.min(.45-Math.abs(x-439.5),.45-Math.abs(cz-210.5));
+        if(depth>worst.depth)Object.assign(worst,{depth,z,yaw,length,aspect});
+      }
+    }
+  }
+  // Not zero: a near child shrinks the margin below the near distance.
+  assert.ok(worst.depth<.14,JSON.stringify(worst));
+  console.log('Near plane: at most .14 into the lamp footprint at short arms');
 }

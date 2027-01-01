@@ -45,6 +45,7 @@ export const SCENIC = { value: 0 };
 // anything closer to the lens than uCamFade dithers away (Genshin-style), so poles, signs and passers-by never wall off the shot.
 // The renderer keeps uCamFade short of the hero, so they never fade themselves
 export const CAMFADE = { value: 0 }; export const CAMFADE_B = { value: 0 };
+export const COMPANION_FADE = { value: 0 };
 export const CAMHERO = { value: new T.Vector3(0, 0, -3) }; // the hero in view space: the fade follows the line from the lens to them
 const CF_GLSL = 'if (uCamFade > 0.0) { float cfD = length(vViewPosition); vec3 cfP = -vViewPosition; float cfR = length(cfP - uCamHero * clamp(dot(cfP, uCamHero) / max(dot(uCamHero, uCamHero), 0.0001), 0.0, 1.0)), cfN = min(uCamFade, 1.5); /* a soft-edged window along the line from the lens to the hero, and a short fade for anything right against the lens */ float cfH = dot(cfP - uCamHero, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); /* what lies at the feet of the hero (paths, planks, low grass) is never in the way */ float cfK = min(max(max(smoothstep(uCamFade * 0.86, uCamFade, cfD), smoothstep(0.34, 0.78, cfR)), 1.0 - smoothstep(-0.36, -0.2, cfH)), smoothstep(cfN * 0.55, cfN, cfD)); if (cfK < 0.999 && cfK < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }';
 // the same window for plain props (set-pieces loaded from files), which have no anime shading of their own
@@ -802,6 +803,17 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     (age===12 && order?.apprentice) || order;
   const geo = knight ? (look.sword===false?(knight.empty||(look.unarmedScene&&knight.unarmed)||knight.sheathed):knight.geometry) : geoFor(want), lo = !knight && lazyActions && MS.supported ? geoLo(want) : null;
   mesh.geometry = geo; mesh.material = knight ? knightMaterial(knight,youth,look.avatar,look.relation,look.stitch,look.wool) : bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
+  // Story companions use the embroidered costume shader instead of
+  // patchAnime. Only their free-camera view may veil a foreground body.
+  if(knight&&look.relation){
+    const costume=mesh.material.onBeforeCompile;
+    mesh.material.onBeforeCompile=(shader,renderer)=>{
+      costume(shader,renderer);
+      patchFade(shader);
+      shader.uniforms.uCamFade=COMPANION_FADE;
+    };
+    mesh.material.customProgramCacheKey=()=>'embroidered-companion';
+  }
   const ink = knight ? null : new T.SkinnedMesh(geo, characterInk(look.avatar));
   if(ink){ink.bind(mesh.skeleton, mesh.bindMatrix); ink.frustumCulled = false; mesh.parent.add(ink);}
   // Even with frustum culling off, Three sorts a SkinnedMesh by its own
