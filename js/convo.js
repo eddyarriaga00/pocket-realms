@@ -121,8 +121,8 @@ export function initConvo(api) {
     if (!line) return answer(c, o, i, said);
     el.querySelector('.cvOpts').innerHTML = '';
     el.querySelector('.cvMe')?.remove();
-    el.querySelector('.cvTop').insertAdjacentHTML('afterend', `<div class="cvMe"><span><b>You</b> ${line}</span></div>`);
-    reply = sayReply(line, { manual: true, alive: () => cur === c && isOpen(), done: () => { reply = null; answer(c, o, i, said); } });
+    el.querySelector('.cvTop').insertAdjacentHTML('afterend', `<div class="cvMe"><span><b>You</b> <data>${line}</data></span></div>`);
+    reply = sayReply(line, { words: el.querySelector('.cvMe data'), manual: true, alive: () => cur === c && isOpen(), done: () => { reply = null; answer(c, o, i, said); } });
   }
   function answer(c, o, i, said) {
     let go = o.go, res = null;

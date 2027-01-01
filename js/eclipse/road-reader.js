@@ -88,6 +88,7 @@ export function readStory(offer,s,commit,pin,finish){
     if(offer.signs&&reader!=='Narrator'&&reader!=='You')speaker.textContent=reader+' · memory';
     d.dataset.reader=reader;
     clip=sceneVoice()?.play(reader,line.textContent,line,speaker);
+    clip?.cover?.(line);
     if(clip)gate.hold=clip.held;
     const waiting=!gate.check();
     for(const b of row.children)b.disabled=waiting;

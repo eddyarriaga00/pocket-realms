@@ -91,6 +91,7 @@ export function initCivic(api) {
     const page=el.querySelector('.cl-talk');
     if(!page)return;
     const clip=lectureClip=sceneVoice()?.play(page.querySelector('b').textContent,page.querySelector('p').textContent,null,page.querySelector('b'));
+    clip?.cover?.(page.querySelector('p'));
     if(!clip)return;
     const controls=page.querySelectorAll('button');
     for(const button of controls)button.disabled=true;

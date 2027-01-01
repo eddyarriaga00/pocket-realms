@@ -493,6 +493,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     // Keep the scene heading while the actor follows the recorded reader.
     const reader=pageReader(speaker,text);
     const clip=d.voiceLine=(part.voice||sceneVoice())?.play(reader,text,caption,el('h2'));
+    // The private record speaks only the hero's thought, not its figures.
+    clip?.cover?.(text===awakeningThought?el('p').querySelector('i'):caption??el('p'));
     gate.hold=clip?clip.held:unheld;
   }
   function button(label,fn){

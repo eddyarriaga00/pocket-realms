@@ -63,6 +63,7 @@ export function createChapterCard({reading,voice,visible,hold,gentle,camera,sfx,
         build(c);
         sfx?.('bell');
         c.clip=voice()?.play('Narrator',c.words.text)||null;
+        c.clip?.cover?.(c.page);
       }
       hold?.(); // closing a menu must not restart the world underneath
       doc.body.classList.add('chapcard');

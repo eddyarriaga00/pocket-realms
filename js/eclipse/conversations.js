@@ -385,7 +385,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
     d.querySelector('section').replaceChildren();
     d.scrollTop=0;
     leave.disabled=true;
-    replying=sayReply(line,{caption:fullCaptions?null:d.querySelector('p'),heading:d.querySelector('strong'),voice,
+    replying=sayReply(line,{caption:fullCaptions?null:d.querySelector('p'),words:d.querySelector('p'),heading:d.querySelector('strong'),voice,
       alive:()=>d.open&&d.isConnected,
       done:()=>{replying=null;d.querySelector('strong').textContent=name;apply()}});
   }
@@ -422,6 +422,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
     // Other conversations still allow instant backtracking.
     if(replay)told.delete(text);
     clip=!told.has(text)?voice?.play(name,text,fullCaptions?null:d.querySelector('p')):null;
+    clip?.cover?.(d.querySelector('p'));
     if(clip)gate.hold=clip.held;
     hold(!ready());
     if(d.open)settle();

@@ -164,9 +164,9 @@ assert.equal(game.match(/babble\(VOICE/g).length,1,'only the guarded cinematic t
 // A recording still loading already blocks blips. Starting it drops any scheduled ones.
 const audio=readFileSync(new URL('../js/audio.js',import.meta.url),'utf8');
 const buses=[],tones=[];
-const blipper=new Function('ctx','muted','sfxBus','tone',
+const blipper=new Function('ctx','muted','dialogue','sfxBus','tone',
   audio.match(/^let blips = null;[\s\S]*?^export function babble[\s\S]*?^}/m)[0].replaceAll('export ','')+'return {babble,hushBabble}')
-  ({state:'running',createGain(){const g={connect(){},disconnect(){g.cut=true}};buses.push(g);return g}},false,{},o=>tones.push(o));
+  ({state:'running',createGain(){const g={connect(){},disconnect(){g.cut=true}};buses.push(g);return g}},false,'both',{},o=>tones.push(o));
 r=rig({starting:blipper.hushBabble});talked=0;
 blipper.babble(300,6);
 assert(tones.every(t=>t.bus===buses[0]));

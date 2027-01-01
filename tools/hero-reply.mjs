@@ -441,7 +441,7 @@ function camp(tale){
 let t=camp(true);
 t.cv.choose(0);t.cv.choose(0);
 assert.equal(hero().text,'How are you holding up?');assert.equal(takes.length,1);
-assert.match(t.sheet.querySelector('.cvTop').added||t.sheet.added||'',/<b>You<\/b> How are you holding up\?/);
+assert.match(t.sheet.querySelector('.cvTop').added||t.sheet.added||'',/<b>You<\/b> <data>How are you holding up\?<\/data>/);
 for(let i=0;i<100;i++)t.cv.tick(.05);
 assert.equal(t.cv.on.node,'hi');assert.equal(t.bumps(),0);
 hero().live=false;t.cv.tick(.05);

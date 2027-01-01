@@ -1,3 +1,37 @@
+import { DIALOGUE, getDialogue, setDialogue, isMuted, setMuted } from './audio.js';
+
+// Use the same controls before starting a journey and while paused.
+export function dialoguePicker(quick = false) {
+  const current = getDialogue();
+  return `<div class="dialoguePick" role="group" aria-label="Dialogue">
+    <div class="dialogueHead"><b>Dialogue</b>${quick ? `<button type="button" data-quick-sound role="switch" aria-label="Game sound" aria-checked="${!isMuted()}">Sound ${isMuted()?'off':'on'}</button>` : ''}</div>
+    <div class="dialogueModes">${DIALOGUE.map(([key,name]) =>
+      `<button type="button" data-dialogue="${key}" aria-pressed="${key === current}">${name}</button>`).join('')}</div>
+    <div class="dialogueMuted" role="status">Sound is off. Subtitles will show.</div>
+    <div class="dialogueQuiet" role="status">Raise Effects in Settings to hear voices.</div>
+  </div>`;
+}
+
+function changeDialogue(button) {
+  if (button.dataset.dialogue) {
+    setDialogue(button.dataset.dialogue);
+    for (const b of document.querySelectorAll('[data-dialogue]'))
+      b.setAttribute('aria-pressed', String(b.dataset.dialogue === getDialogue()));
+    return;
+  }
+  setMuted(!isMuted());
+  const label = isMuted() ? 'Sound off' : 'Sound on';
+  for (const b of document.querySelectorAll('[data-quick-sound]')) {
+    b.setAttribute('aria-checked', String(!isMuted()));
+    b.textContent = label;
+  }
+  const titleSound = document.querySelector('#bSnd');
+  if (titleSound) titleSound.textContent = '♪ ' + label;
+  const toggle = document.querySelector('[data-set="sound"]');
+  toggle?.classList.toggle('on', !isMuted());
+  toggle?.setAttribute('aria-checked', String(!isMuted()));
+}
+
 // Available before the renderer starts and from the paused Settings menu.
 const fields = [
   ['Reading', [
@@ -47,7 +81,7 @@ export function installOptions(settings, version, persist, sound) {
 
   function access() {
     const form = document.createElement('div');
-    form.innerHTML = fields.map(([group,rows]) =>
+    form.innerHTML = dialoguePicker(true) + fields.map(([group,rows]) =>
       `<fieldset><legend>${group}</legend>${rows.map(([key,name,hint])=>
         `<label><span><b>${name}</b><small id="hint-${key}">${hint}</small></span>
           <span class="optionToggle"><input type="checkbox" role="switch" aria-describedby="hint-${key}" name="${key}" ${settings[key]?'checked':''} aria-label="${name}">
@@ -334,6 +368,12 @@ export function installOptions(settings, version, persist, sound) {
   }
 
   document.addEventListener('click',e=>{
+    const pick = e.target.closest('[data-dialogue],[data-quick-sound]');
+    if (pick) {
+      changeDialogue(pick);
+      if (!dialog.open) sound?.('ui');
+      return;
+    }
     const button = e.target.closest('[data-options]');
     if (!button || dialog.open) return;
     opener = button;

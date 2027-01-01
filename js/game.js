@@ -94,6 +94,7 @@ import {systemRecord,eclipseBonus} from './eclipse/private-system.js';
 import {restoreSwords,equippedSword,swordPerk,wieldSword,seekSword,swordRack} from './eclipse/swords.js';
 import {objectiveHud} from './eclipse/objective-hud.js';
 import {fieldTip,saveAdvice,guideMemory,returnLandmark,buttonLandmark,pauseDismount} from './eclipse/field-guide.js';
+import {dialoguePicker} from './options.js';
 import {pauseMenu,fieldIndex,fieldPages} from './eclipse/pause-menu.js';
 import {heroAge,heroIcon,ageLabel} from './eclipse/growth.js';
 import {deskGift,winterReply} from './eclipse/winter-memories.js';
@@ -183,7 +184,7 @@ import { initFest } from './fest.js';
 import { initStars } from './stars.js';
 import { createAtlas, mapObjects, createRoutePlanner, findRoute, joinRoute, routeLen, icon as mapIcon, paintFog } from './map.js';
 import { storyCue } from './eclipse/score.js';
-import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, setVolume, getVolume, babble, hushBabble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
+import { prepareHunterAudio, unlock, sfx, music, setMuted, isMuted, getDialogue, setVolume, getVolume, babble, hushBabble, ambience, rainfall, muffle, space, tension, engine, siren, rotor, beatStart, beatStop, beatClock, beatTap, radio, RADIO, radioNow, voiceOutput } from './audio.js';
 import {replyMotion} from './eclipse/hero-reply.js';
 import {createVoice,setSceneVoice,sceneVoice,narrated,VOICE_LINES} from './eclipse/voice.js';
 import {createChapterCard,chapterDue} from './eclipse/chapter-card.js';
@@ -8130,6 +8131,7 @@ function beginReply(nextLine) {
   const text = $('#talkText').textContent;
   replyClip?.stop();
   replyClip = talkNpc && sceneVoice()?.play(talkNpc.name,text,null,$('#talkName b'));
+  replyClip?.cover?.($('#talkText'));
   // A witness may greet you before discussing an order. Give both exact
   // captions their own turn so the greeting can't silence the order.
   queuedReply = nextLine;
@@ -8178,6 +8180,7 @@ function cineShow() { // the current page, typed out
     c.drawnPage = c.i; c.drawnMargin = c.margin;
     c.clip?.stop();
     c.clip=sceneVoice()?.play(c.margin?'✦ Margin':c.n.name,tx,null,$('#talkName b'));
+    c.clip?.cover?.($('#talkText'));
     if(c.register)$('#talk').scrollTop=0;
     c.left = lineSeconds(tx,c.q.voiceSeconds?.[c.i]);
     c.ready = false;
@@ -8186,7 +8189,10 @@ function cineShow() { // the current page, typed out
     $('#cinePrev').hidden = c.margin || c.i === 0;
     $('#cineCount').textContent = c.margin || c.pages.length < 2 ? '' : (c.i+1) + ' / ' + c.pages.length;
   }
-  $('#talk').classList.toggle('margin', c.margin); $('#talkText').textContent = tx.slice(0, Math.floor(c.k));
+  $('#talk').classList.toggle('margin', c.margin);
+  // Rewrite only for new words, so a line already heard is not shown again.
+  const typed=tx.slice(0, Math.floor(c.k));
+  if($('#talkText').textContent!==typed)$('#talkText').textContent=typed;
   c.ready = c.left<=0 && c.k>=tx.length && !c.clip?.held();
   $('#talk').classList.toggle('readingLine',!c.ready);
   $('#talkText').classList.toggle('more',c.ready && !last);
@@ -9350,7 +9356,7 @@ const MENU = {
     const tg = (k, on, t, d) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><button class="toggle ${on ? 'on' : ''}" data-set="${k}" role="switch" aria-checked="${on}" aria-label="${t}"></button></div>`;
     const ch = (k, t, d, opts) => `<div class="setting"><div><b>${t}</b><small>${d}</small></div><div class="titles" style="margin:0">${opts.map(([v, n]) => `<button class="chip ${(SET[k] ?? SET_DEF[k]) === v ? 'on' : ''}" data-cset="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
     return `<div class="sys-cols"><div>
-      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}${sl('sfx', 'Effects', 'Voices, steps and spells')}${sl('music', 'Music', 'Background score')}
+      <div class="sec">Sound</div>${tg('sound', !isMuted(), 'Sound', 'Everything on or off')}<div class="setting">${dialoguePicker()}</div>${sl('sfx', 'Effects', 'Voices, steps and spells')}${sl('music', 'Music', 'Background score')}
       ${tg('storyScore',SET.storyScore,'Eclipse orchestra','Follow the story with strings, harp, flute and horn')}
       ${ch('soundtrack','Other music','Plays outside scored scenes',[[1,'Coastline'],[0,'Classic']])}
       <div class="sec">Time and weather</div>
@@ -11796,7 +11802,7 @@ $('#journal').addEventListener('click', e => { const t = e.target;
   }
   const listen=t.closest('[data-road-listen]');
   if(listen){
-    if(listenToStory(listen)===false)toast('Check the sound and effects volume to hear this entry.');
+    if(listenToStory(listen)===false)toast(getDialogue()==='text'?'Dialogue is set to Subtitles only. Change it in Settings to listen.':'Check the sound and effects volume to hear this entry.');
     return;
   }
   const story=t.closest('[data-road-mark]');
@@ -13638,7 +13644,8 @@ function renderPhone() {
       <p>${esc(clock.season||seasonOf(clock.day))} · Day ${clock.day} · ${t}</p>
       <button class="wq" data-go="quest"><small>Current objective</small><b>${esc(currentObjectiveTitle())}</b></button>
       <details><summary>${esc(clock.front?.kind||'Weather')} · Outlook</summary>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}</details>
-      <p>${esc(P.name)} · Lv ${P.lvl} · ${tradeMoney(P.inv.coin||0)}</p>`;
+      <p>${esc(P.name)} · Lv ${P.lvl} · ${tradeMoney(P.inv.coin||0)}</p>
+      ${dialoguePicker(true)}`;
     for(const el of document.querySelectorAll('#phone [data-app]')){
       const key=el.dataset.app, badge=el.querySelector('.badge');
       badge.textContent=key==='craft'&&count?count:'';
@@ -13655,6 +13662,7 @@ function renderPhone() {
   if (!clock.front) updateFront(0); $('#phClock').textContent = t;
   const w = clock.blizzard ? ['❄', 'Blizzard'] : clock.snow ? ['❄','Snow'] : clock.storm && clock.rain ? ['⚡', 'Thunderstorm'] : clock.rain ? ['☂', clock.front?.kind || 'Rain'] : clock.fog ? ['≋', 'Fog'] : clock.front?.kind === 'Breezy' ? ['↝','Breezy'] : clock.night ? ['☾', 'Clear night'] : ['☀', 'Sunny'];
   $('#phWid').innerHTML = `<b class="wt">${t}</b><span class="wd">${clock.season||seasonOf(clock.day)} · Day ${clock.day} · ${esc(regionTitle())}</span>${forecastHTML(clock.day,FLOOR,clock.t,clock.front)}<div class="wr"><span>${w[0]} ${w[1]}</span><span>${tradeMoney(P.inv.coin || 0)}${!inTale() && MONEY.bank ? ` · 🏦 ${cash(MONEY.bank)}` : ''}</span><span>Lv ${P.lvl}</span>${inTale()?'':`<button class="lobbyJump" data-go="${DASH.auto()?'ride':'lobby'}">${DASH.auto()?'Controls':'Public Chat'} ›</button>`}</div><button type="button" class="wq" data-go="quest"><small>Current objective</small><b>${esc(currentObjectiveTitle())}</b><i>›</i></button>`;
+  $('#phWid').insertAdjacentHTML('beforeend',dialoguePicker());
   const hp = clamp(P.hp / P.maxHp, 0, 1); $('#phone .bat u').style.width = (hp * 100).toFixed(0) + '%'; $('#phone .bat').classList.toggle('low', hp < 0.25);
   const nc = RECIPES.filter(canCraft).length, cb = $('#phone [data-app="craft"] .badge'); cb.textContent = nc || ''; cb.classList.toggle('on', nc > 0); cb.classList.toggle('n', nc > 0);
   for (const [k, on] of Object.entries(phoneBadge.s || {})) { const b = document.querySelector(`#phone [data-app="${k}"] .badge`); if (b) b.classList.toggle('on', on); }
@@ -13834,7 +13842,8 @@ function openPause() {
     clock:$('#clock').textContent||'',hardcore:f?.mode==='hardcore',
     level:elias?0:P.lvl,hp:P.hp,maxHp:P.maxHp,xp:P.xp,next:needXP(P.lvl),
     title:t,hint:h,armour:recipes.length?armourSummary():'',
-    pin:recipes.includes(pin)?{name:pin.name,progress:planProgress(pin)}:null,ready
+    pin:recipes.includes(pin)?{name:pin.name,progress:planProgress(pin)}:null,ready,
+    dialogue:dialoguePicker(true)
   });
   d.addEventListener('click', e => { const k = e.target.closest('[data-p]')?.dataset.p; if (!k) { if (e.target === d) { sfx('menuBack'); closePause(); } return; }
     if(k==='returnPin'){

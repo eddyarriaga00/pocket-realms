@@ -13,6 +13,30 @@ try { muted = localStorage.getItem('pocketrealms.muted') === '1'; } catch {}
 const vol = (() => { try { return { sfx: 1, music: 1, ...JSON.parse(localStorage.getItem('pocketrealms.volume') || '{}') }; } catch { return { sfx: 1, music: 1 }; } })();
 const last = {};
 
+// A device preference, never part of a save. Master Sound still silences everything.
+export const DIALOGUE = [['both', 'Both'], ['text', 'Subtitles only'], ['voice', 'Voices only']];
+const dialogueModes = DIALOGUE.map(([mode]) => mode);
+let dialogue = 'both';
+try { const saved = localStorage.getItem('pocketrealms.dialogue'); if (dialogueModes.includes(saved)) dialogue = saved; } catch {}
+const speechVolume = () => dialogue === 'text' ? 0 : vol.sfx;
+// Spoken words are only cleared while voices can actually be heard.
+function syncDialogue() {
+  const classes = globalThis.document?.body?.classList;
+  classes?.toggle?.('voicesOnly', dialogue === 'voice' && !muted && vol.sfx > 0);
+  classes?.toggle?.('dialogueMuted', dialogue !== 'text' && muted);
+  classes?.toggle?.('dialogueQuiet', dialogue !== 'text' && !muted && !vol.sfx);
+}
+syncDialogue();
+export const getDialogue = () => dialogue;
+export function setDialogue(mode) {
+  if (!dialogueModes.includes(mode)) return;
+  dialogue = mode;
+  try { localStorage.setItem('pocketrealms.dialogue', mode); } catch {}
+  if (speech) speech.bus.gain.setTargetAtTime(speechVolume(), ctx.currentTime, .02);
+  if (mode === 'text') hushBabble();
+  syncDialogue();
+}
+
 export function unlock() {
   let woke;
   if (!ctx) {
@@ -31,7 +55,7 @@ export function unlock() {
       room = ctx.createGain(); room.gain.value = 0.05; sfxBus.connect(room); room.connect(verb); } catch { room = null; }
     musBus = ctx.createGain(); musBus.gain.value = 0.22 * vol.music; musBus.connect(comp);
     // Speech skips the room, compressor and slow-motion filter. It follows the Effects slider.
-    const voiceBus = ctx.createGain(); voiceBus.gain.value = vol.sfx; voiceBus.connect(master);
+    const voiceBus = ctx.createGain(); voiceBus.gain.value = speechVolume(); voiceBus.connect(master);
     speech = { ctx, bus: voiceBus };
     orchestra=makeScore(ctx,musBus);
     syncScore();
@@ -45,9 +69,9 @@ export function unlock() {
   loadBank();
   return woke;
 }
-export function setMuted(m) { muted = m; syncScore(); if(!m&&ctx&&!document.hidden)ctx.resume().catch(()=>{}); try { localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
+export function setMuted(m) { muted = m; syncDialogue(); syncScore(); if(!m&&ctx&&!document.hidden)ctx.resume().catch(()=>{}); try { localStorage.setItem('pocketrealms.muted', m ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 export const isMuted = () => muted;
-export const voiceOutput = () => !muted && vol.sfx > 0 ? speech : null;
+export const voiceOutput = () => !muted && speechVolume() > 0 ? speech : null;
 let dull = null, room = null, dullOn = false, roomK = -1;
 export function muffle(on) { if (!dull || on === dullOn) return; dullOn = on; dull.frequency.setTargetAtTime(on ? 750 : 20000, ctx.currentTime, on ? 0.06 : 0.18); }
 export function space(k) { if (!room || k === roomK) return; roomK = k; room.gain.setTargetAtTime(k, ctx.currentTime, 0.25); } // how much room the sounds ring in: 0.05 open air, about 0.3 a hall
@@ -55,7 +79,7 @@ export const getVolume = k => vol[k];
 export function setVolume(k, v) { // 0..1 for 'sfx' or 'music', kept between visits
   vol[k] = Math.max(0, Math.min(1, v)); try { localStorage.setItem('pocketrealms.volume', JSON.stringify(vol)); } catch {}
   if(k==='music')syncScore();
-  if(k==='sfx'&&speech)speech.bus.gain.setTargetAtTime(vol.sfx,ctx.currentTime,.05);
+  if(k==='sfx'){syncDialogue();speech?.bus.gain.setTargetAtTime(speechVolume(),ctx.currentTime,.05);}
   if(k==='music' && RAD){
     RAD.out.gain.cancelScheduledValues(ctx.currentTime);
     RAD.out.gain.setTargetAtTime(.9*vol.music,ctx.currentTime,.05);
@@ -936,7 +960,7 @@ function schedule() {
 let blips = null;
 export function hushBabble() { blips?.disconnect(); blips = null; }
 export function babble(base = 300, n = 6) {
-  if (!ctx || muted || ctx.state !== 'running') return;
+  if (!ctx || muted || dialogue === 'text' || ctx.state !== 'running') return;
   if (!blips) { blips = ctx.createGain(); blips.connect(sfxBus); }
   for (let i = 0; i < n; i++) tone({ type: 'triangle', f: base * (0.88 + Math.random() * 0.4), dur: 0.05, vol: 0.05, at: i * 0.07 + Math.random() * 0.02, bus: blips });
 }

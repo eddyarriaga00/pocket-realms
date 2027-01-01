@@ -21,7 +21,7 @@ const marks = {
   set:'M2 7h4m5 0h11M6 4h5v6H6zM2 17h11m5 0h4m-9-3h5v6h-5z'
 };
 
-export function pauseMenu({esc,rows,name,portrait,clock,hardcore,level,hp,maxHp,xp,next,title,hint,armour,pin,ready}) {
+export function pauseMenu({esc,rows,name,portrait,clock,hardcore,level,hp,maxHp,xp,next,title,hint,armour,pin,ready,dialogue=''}) {
   const meter = (label,value,total) => `<div class="epStat">${label}
     <i style="--fill:${Math.max(0,Math.min(100,value/total*100))}%"></i>
     <span>${Math.ceil(value)} / ${total}</span></div>`;
@@ -36,6 +36,7 @@ export function pauseMenu({esc,rows,name,portrait,clock,hardcore,level,hp,maxHp,
     ${armour?`<div class="epGear">${esc(armour)}
       ${pin?`<button data-p="plan">Pinned · ${esc(pin.name)} ›<span class="epCount">${esc(pin.progress)}</span></button>`:''}
     </div>`:''}
+    ${dialogue}
   </section><nav aria-label="Journey">${rows.map(([key,label])=>`
     <button data-p="${key}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${marks[key]}"/></svg>
       <span>${label}${key==='craft'&&ready?`<span class="epCount">${ready} ready</span>`:''}</span>

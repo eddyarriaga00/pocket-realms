@@ -72,6 +72,7 @@ export function insert(id,title,lines,finish,options={}){
     // The player stays silent without an exact cue, quoted or not.
     const speaker=narrated('prop-shot',lines[n])?'Narrator':options.readers?.[n] || options.speaker;
     clip=!options.atEnd&&speaker&&!options.shared?.includes(n)?sceneVoice()?.play(speaker,lines[n],caption,who):null;
+    clip?.cover?.(caption);
   }
   host?.classList.add('underInsert');
   document.body.append(d);

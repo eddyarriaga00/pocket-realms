@@ -468,6 +468,7 @@ function sheet(title,who){
     d.querySelector('.cg-foot').inert=false;
     heading.textContent=name;caption.textContent=t;
     clip=name?sceneVoice()?.play(name,t,caption,heading):null;
+    clip?.cover?.(caption);
     if(!clip)return;
     const take=clip;
     d.classList.add('reading');

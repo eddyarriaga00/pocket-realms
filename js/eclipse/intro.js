@@ -239,7 +239,7 @@ export function openIntro(done,{onDismiss,sfx=()=>{},replay=false,canon=false,av
     words=[...p.children];shown=0;
     gate.restart();
     if(!reread&&!told.has(i)){
-      try{clip=sceneVoice()?.play('Narrator',lines[i])||null}
+      try{clip=sceneVoice()?.play('Narrator',lines[i])||null;clip?.cover?.(p)}
       catch(error){clip=null;console.warn('Narration unavailable',error)}
       gate.hold=()=>!!clip?.held();
     }

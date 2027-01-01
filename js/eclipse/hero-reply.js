@@ -57,9 +57,10 @@ export const replyMotion=()=>captionTurn?heroFrame:null;
 // Waits for the recording and for reading time, whichever is longer, counting only
 // foreground frames. done() runs at most once. cancel() or a closed page drops it.
 // With manual set, the caller's game tick drives the clock.
-export function sayReply(line,{caption=null,heading=null,alive,done,voice=sceneVoice(),manual=false}){
+export function sayReply(line,{caption=null,words=caption,heading=null,alive,done,voice=sceneVoice(),manual=false}){
   let over=false;
   const clip=voice?.play('You',line,caption,heading);
+  clip?.cover?.(words);
   captionTurn=clip?null:cancel;
   function cancel(){
     if(captionTurn===cancel)captionTurn=null;

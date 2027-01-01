@@ -124,6 +124,35 @@ function speakerLabel(node, line, speaker) {
   };
 }
 
+// "Voices only" clears the words of a line that is being heard. The text stays in
+// the page, so layout, reading time and prompts do not move. css/options.css
+// applies it only in that mode.
+const veils = new WeakMap();
+const tidy = text => String(text).replace(/\s+/g, ' ').trim();
+function veil(node, text) {
+  veils.get(node)?.release();
+  let on = false, ended = false, released = false;
+  const line = tidy(text);
+  // A typed page holds the start of its line. Anything else is other text.
+  const paint = () => node.classList.toggle('voiceSpoken', on && line.startsWith(tidy(node.textContent)));
+  const watch = globalThis.MutationObserver && new MutationObserver(() => ended ? release() : paint());
+  function release() {
+    if (released) return;
+    released = true;
+    watch?.disconnect();
+    node.classList.remove('voiceSpoken');
+    veils.delete(node);
+  }
+  watch?.observe(node, {childList:true, characterData:true, subtree:true});
+  const handle = {release,
+    set(value) { if (!released && on !== value) { on = value; paint(); } },
+    // After the recording, the next words written here show as text.
+    end() { ended = true; if (!on) release(); }
+  };
+  veils.set(node, handle);
+  return handle;
+}
+
 // Seconds of visible time before an absent or stuck recording gives way to text.
 const LOAD_WAIT = 3, STALL_WAIT = 2, RETURN_WAIT = 1.5;
 // Only the original Elias bank is opening-specific. New cast cues also play later.
@@ -254,6 +283,34 @@ export function createVoice(output, load = fetchVoice,
     let source = null, done = false, complete = false, waited = 0, stalled = 0, started = 0, clock, last = performance.now();
     // The stall grace is for visible time. A download that dies while the app
     // is away gets one more try when it returns.
+    const covered = [];
+    let heard = false, missed = false;
+    // Follow the audio clock even when no page is polling held(), so a blocked
+    // or interrupted recording gives its words back.
+    function cover(node) {
+      if (!node?.classList || done) return;
+      const handle = veil(node, text);
+      covered.push(handle);
+      if (covered.length > 1) return;
+      // Suppress a one-frame subtitle flash on cached clips. If the clock
+      // doesn't start promptly, show the text while the recording loads.
+      const grace = performance.now() + 140;
+      handle.set(ctx.state === 'running');
+      let seen = 0, moved = 0;
+      requestAnimationFrame(function listen() {
+        if (done) return;
+        const now = performance.now();
+        if (source && ctx.currentTime !== seen) { seen = ctx.currentTime; moved = now; }
+        // Muted playback runs on unheard: those words stay for the rest of the line.
+        missed ||= !!source && !output();
+        const audible = !missed && !!source && ctx.state === 'running' && ctx.currentTime > started && now - moved < 500;
+        heard ||= audible;
+        const starting = !heard && !missed && now < grace && ctx.state === 'running';
+        for (const item of covered) item.set(audible || starting);
+        requestAnimationFrame(listen);
+      });
+    }
+
     function leave() {
       stalled = 0;
       if (!source) { away = true; waited = 0; }
@@ -265,6 +322,7 @@ export function createVoice(output, load = fetchVoice,
       if (current?.stop === stop) current = null;
       clip.row?.classList?.remove('speaking');
       complete = finished;
+      for (const item of covered) { item.set(finished && heard && !missed && !!output()); item.end(); }
       // On failure or mute, recover every word, including unseen phrases.
       show?.(finished ? Infinity : null);
       // A split caption keeps its last speaker beside its last phrase. A whole
@@ -324,7 +382,7 @@ export function createVoice(output, load = fetchVoice,
       }
       return !done;
     }
-    const clip = current = {held, stop, motion, leave,
+    const clip = current = {held, stop, motion, leave, cover,
       restore: () => label?.restore(),
       // Scene actions use the same clock as the speaker changes, in studio seconds.
       narrationAt: line.first === 'Narrator' ? 0 : line.breaks?.find(cue => cue[2] === 'Narrator')?.[0],
@@ -361,6 +419,9 @@ export function createVoice(output, load = fetchVoice,
   const taken = ambient => !!current && !(current.row && !current.row.isConnected) &&
     !(current.ambient && !ambient);
   function subtitle(speaker, text, row, ambient = false, elias = false) {
+    // A reused row starts readable, whether or not this line gets a voice.
+    const words = row?.querySelector?.('span');
+    if (words) veils.get(words)?.release();
     if (!row?.isConnected || !find(speaker, text, elias) || !output()) return;
     if (!queue.length && !taken(ambient)) return say(speaker, text, row, ambient, elias);
     if (!ambient && waits()) return wait(speaker, text, row, elias);
@@ -413,6 +474,7 @@ export function createVoice(output, load = fetchVoice,
     if (!clip) return;
     clip.row = row;
     clip.ambient = ambient;
+    clip.cover?.(row.querySelector?.('span'));
     // Compact layouts keep the row being spoken on screen.
     row.classList?.add('speaking');
     requestAnimationFrame(function frame() {
