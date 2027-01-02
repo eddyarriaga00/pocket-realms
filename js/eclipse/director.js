@@ -319,6 +319,19 @@ function railEase(t,a,b){
   const u=Math.min(1,Math.max(0,(t-a)/(b-a)));
   return u*u*(3-2*u);
 }
+// The first ferry visit uses studio seconds from the current spoken page.
+// Every gesture settles before the next answer, including after a reload.
+export function ferryBeat(shot,part,t,still){
+  shot.ferry=true;
+  const salt=part==='salt',tar=part==='boat';
+  shot.taste=salt?(railEase(t,.12,1.66)-railEase(t,2.15,2.74))*(still?.28:.96):0;
+  shot.snort=salt&&!still?railEase(t,2.32,2.58)-railEase(t,2.58,3.22):0;
+  // His hand is back on the reins by “That was the ferry.” The text-only
+  // question can open at 11.07s, sooner than the end of the recording.
+  shot.beams=salt?railEase(t,6.82,7.89)-railEase(t,9.23,10.33):0;
+  shot.tar=tar?railEase(t,6.15,7.2)-railEase(t,9.62,10.63):0;
+  shot.rub=shot.tar&&!still?shot.tar*Math.sin((t-7.2)*9):0;
+}
 export function firstRideShot(shot,returning,index,t,still,wide,[x,z]){
   const at=shot.at;
   shot.snap=true;

@@ -43,7 +43,7 @@ import {fieldLeg} from '../eclipse/first-class.js';
 import {collegeActions} from './college-action.js';
 import {groundStride,stridePose} from './travel-motion.js';
 import {createPetCare,startCare,stepCare,careReach,careActions} from './pet-care.js';
-import {railAction,drinkBeat} from './rail-action.js';
+import {railAction,drinkBeat,ferryHands} from './rail-action.js';
 import {makeLace,advanceLace,performLace,tieBoot,SEAT} from './lamp-lace.js';
 import {ford,deckLift,riverGround,districtInSight} from '../eclipse/ford.js';
 import {waysideTea} from './wayside-tea.js';
@@ -5028,6 +5028,10 @@ export async function createR3D(G) {
       kumo.yaw=1.25;kumo.speed=0;
     }else if(collegeShot?.action==='rideEnd'){
       kumo.yaw=-1.24;kumo.speed=0;
+    }else if(collegeShot?.ferry&&c.eliasMounted){
+      // After a detour the grey can be facing back up the trail. Settle
+      // toward the wreck alongside Kasumi before Elias lifts his arm.
+      kumo.yaw=lerpAng(kumo.yaw,Math.PI/2-G.P.angle,Math.min(1,dt*3));
     }else if(speed>.15)kumo.yaw=lerpAng(kumo.yaw,Math.atan2(dx,dy),Math.min(1,dt*8));
     else if(!c.eliasMounted)kumo.yaw=lerpAng(kumo.yaw,1.25,Math.min(1,dt*3));
     kumo.x=x;kumo.y=y;
@@ -6042,7 +6046,7 @@ export async function createR3D(G) {
         }else if(c.eliasMounted && kumo?.root.visible){
           person(elias,elias.look,x,y,kumo.yaw,dt,{
             ride:true,aerial:'ride',saddle:kumo,
-            look:collegeShot?.action==='rideEnd'?lookPoint.set(P.x/TS,gy(P.x,P.y)+.86,P.y/TS):null,
+            look:collegeShot?.beams?lookPoint.set(475.6,1,218.6):collegeShot?.action==='rideEnd'?lookPoint.set(P.x/TS,gy(P.x,P.y)+.86,P.y/TS):null,
             snap:40,height:elias.height,still:true,always:true
           });
         }else if(lesson?.id==='palm'&&!lesson.pending){
@@ -7325,7 +7329,7 @@ export async function createR3D(G) {
       else if (!Mo) rideYaw = me.yaw;
       mount.root.position.set(hx, gy(P.x, P.y), hz); mount.root.rotation.y = rideYaw; if (mount.kind === 'horse') {
         if(shot?.boarding)mount.tick(P,dt,t,shot.turn*.94,{low:.19*(1-shot.pivot),listen:true});
-        else mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen, ride: G.rideScale });
+        else mount.tick(P, dt, t, mount.v, { alert: Mo ? 1 : 0, listen: frameChild?.shoreListen, low:shot?.taste, snort:shot?.snort, ride: G.rideScale });
         horseGrade(mount,hx,hz,rideYaw,dt);
         // Replace the baseline lift only after this frame's gait and slope
         // are known. Keep the original approach and swing over the horse.
@@ -10590,6 +10594,7 @@ export async function createR3D(G) {
     springAction(storyCamera);
     if(!railPerformance&&(storyCamera?.rail||storyCamera?.action==='rideEnd'))railPerformance=railAction(scene);
     railPerformance?.(storyCamera,mare,chars.get(P)?.ch,G.gentle,chars.get(elias)?.ch);
+    if(storyCamera?.beams||storyCamera?.tar)ferryHands(storyCamera,chars.get(elias)?.ch);
     if(storyCamera||notebook?.root.visible||notebook?.splinter.visible||lace?.visible)shoreAction(storyCamera,chars.get(P)?.ch);
     if(!collegePerformance&&storyCamera?.performance)collegePerformance=collegeActions(scene);
     collegePerformance?.(storyCamera,chars.get(P)?.ch,chars.get(sen)?.ch,camera,gy,P,G.gentle);

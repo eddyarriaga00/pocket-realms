@@ -244,7 +244,7 @@ for(const [when,newer] of [['never'],['waiting'],['fading'],['waiting',true],['n
 r=rig();
 let skip,finished=0;
 const begin=new Function('CH','HANDS','P','T','SET','document','releaseControls','faceAngle','startWork','workControls',
-  'workCue','resetTiming','renderUsePrompt','workEnd',cut('function workStart(id,done){','/* What answers from up the road')+'return workStart');
+  'workCue','resetTiming','renderUsePrompt','workEnd',cut('function workStart(','/* What answers from up the road')+'return workStart');
 begin({voice:r.voice.scope()},{kasumi:{stand:[0,0],face:[1,0]}},{},16,{},{body:{classList:{add(){}}}},()=>{},()=>0,
   ()=>({}),controls=>{skip=controls.skip},()=>{},()=>{},()=>{},()=>finished++)('kasumi',()=>{});
 const refused=stage=>{skip();assert.equal(finished,0,stage)};

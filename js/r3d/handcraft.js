@@ -464,6 +464,27 @@ export function ferryLanding(){
     ledge(.284+.206*Math.cos(a),.013+.018*Math.sin(2*a),-.68+.154*Math.sin(a),
       .076,.073,24+i,shale[i%5]);
   }
+  // A pocket of the last tide in the shale below the steps. Use the
+  // landing's vertex colours and batch, including the slivers of sky.
+  const pool=[-.51,.084,.27],edge=[],bank=[];
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,r=1+.09*Math.sin(5*a)+.13*Math.cos(3*a);
+    const dx=.33*r*Math.cos(a),dz=.235*r*Math.sin(a);
+    edge.push([pool[0]+dx,pool[1],pool[2]+dz]);
+    bank.push([pool[0]+dx*1.18,.097+.011*Math.cos(a*4),pool[2]+dz*1.17]);
+  }
+  for(let i=0;i<16;i++){
+    const j=(i+1)%16;
+    face(pool,edge[j],edge[i],0x6594a1,.92+.12*Math.cos(i*.4));
+    face(edge[i],edge[j],bank[i],0x59606b,1);
+    face(bank[i],edge[j],bank[j],0x3a4651,1);
+    const foot=k=>[bank[k][0],-.19,bank[k][2]];
+    face(bank[i],bank[j],foot(i),0x494558,1);
+    face(foot(i),bank[j],foot(j),0x393746,1);
+  }
+  for(const [u,v,w] of [[-.66,.21,.08],[-.46,.408,.085],[-.34,.364,.036],[-.53,.15,.105]]){
+    face([u-w,.087,v],[u,.087,v+.016],[u+w,.087,v],0xc4dce5,1);
+  }
   const stone=new T.BufferGeometry();
   stone.setAttribute('position',new T.Float32BufferAttribute(rock,3));
   stone.setAttribute('color',new T.Float32BufferAttribute(tint,3));

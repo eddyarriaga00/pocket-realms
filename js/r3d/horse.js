@@ -204,6 +204,12 @@ export function horse(pal={}){
     neck.rotation.x = Math.sin(ph * 2) * 0.06 * walk + Math.sin(ph) * 0.12 * gal - 0.18 * gal + Math.sin(t * 1.3) * 0.03 + graze * 2.36;
     head.rotation.x = 0.95 + 0.25 * gal - (o.alert || 0) * 0.25 - graze * 1.78;
     head.rotation.y = Math.sin(t * 0.4) * 0.12 * (1 - move) + attention * .23;
+    if(o.snort){
+      neck.rotation.x-=.24*o.snort;
+      head.rotation.x+=.41*o.snort;
+      head.rotation.y-=.34*o.snort;
+      eyes.scale.y*=1-.94*o.snort;
+    }
     tail.rotation.x=.21+gal*.83+trot*.2+.052*Math.sin(t*2.3);
     tail.rotation.z=(.076*Math.sin(t*1.7)+.24*flick*(earSide?1:-1))*(1-gal*.6);
   }};

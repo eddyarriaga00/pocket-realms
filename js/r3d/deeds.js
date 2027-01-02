@@ -229,7 +229,7 @@ export function makeDeeds(scene){
       ahead(hero,0,0,0,c);
       goal.copy(at).sub(c);const gap=goal.length();
       goal.normalize().multiplyScalar(Math.min(.32,gap)).add(c);
-      goal.y+=gentle?.04:.13*(1-strike);
+      goal.y+=gentle?.04:.13*(1-strike)-(done?.21*ease(deed.after,0,1.35):0);
       hand(hero,'R',goal,1,1,.6);
       striker.visible=true;holding(hero,'R',striker.position);
       front.subVectors(at,striker.position).normalize();

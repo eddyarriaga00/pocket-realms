@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {crossingShot,ford} from '../js/eclipse/ford.js';
 import {trail} from '../js/eclipse/forest.js';
 import {postShot} from '../js/eclipse/seventh-mark.js';
-import {arlenShot,walkHome,echoCounter,sillFall,sillWeight,windowImpact,windowRelease,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,lampReplyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot,firstRideShot,firstMount} from '../js/eclipse/director.js';
+import {ferryBeat,arlenShot,walkHome,echoCounter,sillFall,sillWeight,windowImpact,windowRelease,dropShot,signalShot,charcoalProgress,lastSealShot,jarSongShot,jarRhythm,burrShot,chapterShot,gripShot,splintShot,steadyShot,lampReplyShot,laundryShot,wardArrivalShot,westRoadShot,movingShot,springShot,railShot,firstRideShot,firstMount} from '../js/eclipse/director.js';
 
 // The wrist stays in place between taps (including a restored first pull).
 for(const wide of [false,true]){
@@ -192,6 +192,29 @@ assert.equal(springShot(0,1.5,mare,false).dip,1);
 assert.equal(springShot(0,4,mare,true).dip,1);
 assert.equal(springShot(1,0,mare,true).mareYaw,springShot(0,4,mare,false).mareYaw);
 console.log(pages,'trail pages and spring cuts passed');
+// Visit, reply and clock rewind all reuse a shot. Never carry one cue
+// across a caption boundary or replay a twitch in reduced motion.
+{
+  const shot={};
+  ferryBeat(shot,'salt',1.9,false);
+  assert.equal(shot.taste,.96);
+  ferryBeat(shot,'salt',2.58,false);
+  assert.equal(shot.snort,1);
+  ferryBeat(shot,'salt',2.58,true);
+  assert.equal(shot.snort,0);
+  ferryBeat(shot,'salt',8,false);
+  assert.equal(shot.beams,1);
+  ferryBeat(shot,'boat',8,false);
+  assert.equal(shot.beams,0);
+  assert.equal(shot.tar,1);
+  assert.notEqual(shot.rub,0);
+  ferryBeat(shot,'boat',8,true);
+  assert.equal(shot.rub,0);
+  for(const [part,t] of [['ears',8],['salt',0],['salt',10.373],['boat',11]]){
+    ferryBeat(shot,part,t,false);
+    for(const key of ['taste','snort','beams','tar','rub'])assert.equal(shot[key],0);
+  }
+}
 // No camera, pose or gaze reset on Continue, a choice, or restoring the reply.
 for(const wide of [false,true]){
   const rail=[444.7,205.1],heading=1.1;

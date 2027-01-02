@@ -38,7 +38,12 @@ export function workShot(w,{stand:[x,y],at:[u,v,z],haunt},wide,gentle){
   if(step==='lift')return shot(.32,-2.35,.21,(wide?2.18:2.4)-.48*k,.52+.14*k);
   if(step==='shut')return shot(.26,-2.4,.08,wide?1.64:1.72,.69);
   // Leave room above the mask for the subtitle, even in landscape.
-  if(step==='ring')return {...shot(0,-.22,.095,wide?8.55:7.06,wide?2.39:1.8),at:{x:(x+haunt[0])/2,y:(y+haunt[1])/2}};
+  if(step==='ring'){
+    const t=gentle||!w.reading?0:Math.min(1,w.reading.elapsed/w.reading.seconds);
+    const push=t*t*(3-2*t);
+    return {...shot(0,-.22,.095,(wide?8.55:7.06)-.72*push,wide?2.39:1.8),
+      at:{x:(x+haunt[0])/2,y:(y+haunt[1])/2-.6*push}};
+  }
   if(step==='rap')return shot(.62,2.12,.48,wide?2.16:2.4,.39);
   if(step==='pin')return shot(.87,1.84,.46-.08*k,(wide?1.72:1.93)-.18*k,.27);
   return null;

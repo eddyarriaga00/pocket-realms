@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {reach,fist,gripFrame,holdAt,plant} from './pose.js';
+import {reach,fist,gripFrame,holdAt,plant,turnHand} from './pose.js';
 import {palmWorld} from './grip.js';
 import {stableBrush,springPail,pailBail,BAIL} from './handcraft.js';
 
@@ -8,6 +8,35 @@ const mix=(a,b,u)=>a+(b-a)*u;
 // Offsets from Kasumi's mark: beside her muzzle, the set-down, the saddle.
 const FROM={x:-.62,z:1.22},SET={x:-.325,z:.73},SADDLE={x:-.49,z:-.07};
 const PAIL={x:-.032,y:.028,z:.79};
+
+// Pose only the free arm after the riding pose has planted both legs.
+// Aim at the wreck in world space, even if Kumo stopped at a different angle.
+const shoulder=new T.Vector3(),target=new T.Vector3(),down=new T.Vector3(-.28,-1,.37);
+const forefinger=['DEF-f_index01R','DEF-f_index02R','DEF-f_index03R'];
+const along=gripFrame(.81,-.17,.56,-.55,-1,.6),pinch=gripFrame(.2,.92,.32,.58,.2,-.6);
+export function ferryHands(shot,keeper){
+  const arm=keeper?.bones['DEF-upper_armR'];
+  if(!arm)return;
+  arm.getWorldPosition(shoulder);
+  const {beams,tar,rub}=shot,weight=beams||tar;
+  if(beams){
+    target.set(475.6,1,218.6).sub(shoulder).setLength(.54).add(shoulder);
+  }else{
+    target.set(.21+.014*rub,.09+.02*rub,.29).add(shoulder);
+  }
+  reach(keeper,'R',target,weight,down);
+  turnHand(keeper,'R',beams?along:pinch,weight,true);
+  fist(keeper,'R',.24+.52*beams+.32*tar+.08*rub,.5+.18*beams+.35*tar+.12*rub);
+  if(beams){
+    // Extend only his index finger. Force the riding grip to be rebuilt
+    // next frame so repeated holds and interrupted pages cannot leave it out.
+    for(const key of forefinger){
+      const rest=keeper.fingerRest[key];
+      if(rest)keeper.bones[key].quaternion.slerp(rest,beams);
+    }
+    keeper.fistNow.R=null;
+  }
+}
 
 // The child's first bucket for Kasumi, in visible seconds. The world poses the
 // walk clip from this beat and the rail props follow the same clock.

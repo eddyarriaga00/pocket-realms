@@ -899,7 +899,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     d.bladeWork=part===trail[state.step]&&state.edition===1 ? part.lines[state.line][3]||null : null;
     if(d.witness&&!part.gentle)d.classList.add('lampDawn');
     d.coverage=null;d.knocks=0;
-    d.scenePart=part.id;d.hearChain=part.hearChain;
+    d.scenePart=part.id;d.shoreAct=part.shoreAct;
     d.classList.toggle('packingChoices',part.id==='keepsake'&&!!state.pickup);
     d.pickup=state.pickup;
     d.callMare=part.callMare;

@@ -68,7 +68,7 @@ import {yearReply} from './eclipse/years.js';
 import {spokenReply} from './eclipse/hero-reply.js';
 import {MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep} from './eclipse/household.js';
 import {fallingHouseShot,listenAt,noReply,lampArrival,witnessShot} from './eclipse/house-fall.js';
-import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,firstMount,firstRideShot,railShot,frameDrink,gripShot,splintShot,steadyShot,lampReplyShot,lampReturnTime,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
+import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,firstMount,firstRideShot,ferryBeat,railShot,frameDrink,gripShot,splintShot,steadyShot,lampReplyShot,lampReturnTime,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
 import {waitingMare,carryingPail,railMemory} from './eclipse/settlement.js';
 import {fixedSteps, arriveAtGate, keepLive, recordPosition} from './simulation.js';
 import { bindHold } from './hold-input.js';
@@ -15781,7 +15781,7 @@ function arlenSeconds(page){
 }
 // Use the same visible page time for the camera, hand contact and sound.
 function trailSeconds(page){
-  if(page.scenePart==='breakfast'||page.scenePart==='homecoming'){
+  if(page.shoreAct||page.scenePart==='breakfast'||page.scenePart==='homecoming'){
     const t=page.voiceLine?.actionTime;
     if(document.hidden||t==null)return sceneSeconds(page);
     page.lastFrame=performance.now();
@@ -15990,7 +15990,8 @@ function childScene(lines,choices,done,age,id='child',checkpoint='',deeds=null){
     delete c.dialogue;
     paused=overlayOpen();resetTiming();releaseControls();done(page.result);
   },rememberPage,{id,lines,choices,action:'Continue',deeds,
-  hearChain:checkpoint==='shoreReply'&&c.said?.shore==='ears',voice:CH.voice?.scope(childBeat()),
+  shoreAct:checkpoint==='shore'?'salt':checkpoint==='shoreReply'?c.said?.shore:null,
+  voice:CH.voice?.scope(childBeat()),
   fullCaptions:SET.instant||SET.longMessages,
   onDeed:deed=>{
     sfx(DEEDS[deed].sound);buzz(12);
@@ -16287,7 +16288,9 @@ function childEnter(resuming = false, atLandmark = false, carryOn = false){
     CH.el=resumeRide&&!dismounted?(rideCompanion(P.x/T,P.y/T)||CH.el):{x:KUMO_RAIL[0],y:KUMO_RAIL[1]};
   }
   paused=false;resetTiming();save();
-  if(resuming&&b.game==='flint'&&c.lit){
+  if(part==='stoneQuiet'&&b.asElias&&b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c.i===1){
+    workStart('striker',()=>childUse(true),b.pts[1][2],true);
+  }else if(resuming&&b.game==='flint'&&c.lit){
     // Older builds could save the burning lamp before advancing the walk.
     forestPlace(lampExit.x,lampExit.y);
     const reply=flintReply(b.after);childNext();chat('Elias',reply);return;
@@ -16698,13 +16701,14 @@ function childUse(handsDone){
       walkToWork(hands,c,()=>workStart(hands,()=>{
         if(hands==='banner')(c.said??={}).banner='tuck';
         childUse(true);
-      }));
+      },hands==='striker'?p[2]:null));
       return;
     }
     sfx(b.snd||'ui');
     if(home)ride(false);
     const words=b.homeTrail&&index===1?bridgeMemory(f,p[2]):b.homeTrail&&index===2&&!handsDone?bannerMemory(c,p[2]):p[2];
-    const clip=trailReading(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
+    // The milestone's last line has already played over the empty road.
+    const clip=hands==='striker'?null:trailReading(b.who===0?'':b.who||'Elias',words,home?'rideHome':b.who==='You'?'me':b.who===0?'sys':'');
     if(b.homeTrail&&index===1)CH.heel={id:'stamp',t:0,clip};
     const fa=b.faceAt?.[index];
     if(fa){P.angle=Math.atan2(fa[1]*T-P.y,fa[0]*T-P.x);P.face=faceAngle(P.angle);camRecentre()}
@@ -17298,24 +17302,25 @@ function walkToWork(id,c,done){
   }
   beginApproach(c,mark,guide,done);
 }
-function workStart(id,done){
+function workStart(id,done,outro,resume=false){
   if(CH.work)return;
   const h=HANDS[id];
   releaseControls();
   Object.assign(P,{x:h.stand[0]*T,y:h.stand[1]*T,vx:0,vy:0,jz:0,jT:0,dashT:0,stance:'',moving:false,
     angle:Math.atan2(h.face[1]-h.stand[1],h.face[0]-h.stand[0])});
   P.face=faceAngle(P.angle);
-  const w=CH.work={...startWork(id),spot:h,finish:done};
+  const w=CH.work={...startWork(id),spot:h,finish:done,outro};
   w.ui=workControls({
     live:()=>CH.work===w&&!paused&&!w.done,
     press:()=>workSound(w,workPress(w,SET.calm||SET.reduceMotion)),
     release:()=>workSound(w,workRelease(w)),
     back:h.walkAway?()=>{w.leaving=true}:null,
     busy:()=>!!CH.voice?.busy?.(),
-    skip:()=>{if(!CH.voice?.busy?.())workEnd(w)}
+    skip:()=>{if(!w.reading&&!CH.voice?.busy?.())workEnd(w)}
   });
-  workCue(w);
-  if(h.haunt){prepareHunterAudio();import('./r3d/horrors.js').then(m=>m.prepareHunter()).catch(()=>{})}
+  if(resume)workEnd(w,true);
+  else workCue(w);
+  if(h.haunt&&!resume){prepareHunterAudio();import('./r3d/horrors.js').then(m=>m.prepareHunter()).catch(()=>{})}
   paused=false;resetTiming();document.body.classList.add('catching','marking');renderUsePrompt();
 }
 /* What answers from up the road: the Hunter, there only while the brass rings. It is never saved. */
@@ -17351,6 +17356,12 @@ function workRun(dt){
     if(w.leaving||Math.hypot(kx+input.x,ky+input.y)>.2||P.atkT>0||P.dashT>0||P.jT>0){workDrop();renderQuest();renderUsePrompt();return}
   }
   P.x=x*T;P.y=y*T;P.moving=false;P.vx=P.vy=0;
+  if(w.reading){
+    w.after+=dt;
+    w.reading.elapsed+=dt;
+    if(w.reading.elapsed>=w.reading.seconds&&!w.reading.clip?.held())workEnd(w);
+    return;
+  }
   w.ui.hold();
   const event=workTick(w,dt);
   if(event==='stroked'){sfx(handStep(w).stroked||'jarReply');workCue(w,true)}
@@ -17365,8 +17376,25 @@ function workDrop(){
   document.body.classList.remove('catching','marking');
   return true;
 }
-function workEnd(w){
+function workEnd(w,resume=false){
   if(CH.work!==w)return;
+  // Let the narrator finish while the milestone is still in view. Otherwise
+  // the Hunter is already hunting when Elias finally gets to warn us.
+  if(w.outro&&!w.reading){
+    if(!w.done){
+      // Skipping the physical task still lands on the final ringing pose.
+      Object.assign(w,{done:true,step:1,k:1,stroke:0,held:false,omen:null});
+      w.ui.label('',true);
+      if(!resume)sfx('storyStep');
+    }
+    if(!resume){
+      const c=P.stats.lostForest.child;
+      c.dialogue={beat:c.beat,part:'stoneQuiet',line:0};
+      save();
+    }
+    w.reading={elapsed:0,seconds:lineSeconds(w.outro),clip:trailReading('',w.outro,'sys')};
+    return;
+  }
   const skipped=!w.done;
   workDrop();
   if(skipped)sfx('storyStep');
@@ -19526,14 +19554,21 @@ const G3 = {
         return splintShot(page.pageIndex,sceneSeconds(page),this.gentle,innerWidth>gameHeight);
       }
       let cs=page.storyShot;
-      if(page.hearChain&&!page.knocks){
-        // Leave a beat after "pull back" for the knock, then turn Kasumi's ear.
-        // Use the visible scene clock if the line is muted or unavailable.
-        const t=page.voiceLine?.actionTime??trailSeconds(page);
-        if(t>=4.92&&!document.hidden){
+      if(page.shoreAct){
+        const t=trailSeconds(page);
+        // Reframe on rotation without restarting the action or its sound.
+        const wide=innerWidth>gameHeight;
+        if(page.shoreWide!==wide){
+          page.shoreWide=wide;
+          page.coverage=cineShot(k);
+        }
+        cs=page.coverage;
+        if(cs)ferryBeat(cs,page.shoreAct,t,this.gentle);
+        const chain=page.shoreAct==='ears',cue=chain?4.92:page.shoreAct==='salt'?2.46:Infinity;
+        if(!page.knocks&&t>=cue&&!document.hidden){
           page.knocks=1;
-          CH.shoreListen=true;
-          if(t<5.9)sfx('latch');
+          if(chain)CH.shoreListen=true;
+          if(t<cue+.8)sfx(chain?'latch':'mareBreath');
         }
       }
       if(page.scenePart==='rideEnd'||page.scenePart==='firstMare'){
