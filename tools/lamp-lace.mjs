@@ -22,8 +22,13 @@ const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.j
 const {lineSeconds}=await import('../js/line-time.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
 const {makeLace,advanceLace,performLace,tieBoot,LACE_SETTLED,SEAT}=await import('../js/r3d/lamp-lace.js');
-const warn=console.warn;console.warn=()=>{};
-await loadCharacters('models/');console.warn=warn;
+// Exercise the production skeleton and skinned mesh without a browser image decoder.
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+await loadCharacters('models/');
+// Childhood renders the apprentice rig with a smaller world scale.
+// Run with a hero number (1–6) to check each wardrobe and stature.
+const avatar=Number(process.argv[2]||1);
+assert.ok(Number.isInteger(avatar)&&avatar>=1&&avatar<=6);
 
 const PS=.64,v=()=>new T.Vector3(),spot={post:{x:.69,y:.28},elias:{x:.83,y:.45},child:{x:1.21,y:.45},seat:{x:1.43,y:.45}};
 function stage(){
@@ -31,8 +36,8 @@ function stage(){
   scene.add(kit.root);kit.seat.scale.y=SEAT;kit.seat.position.set(s.seat.x,0,s.seat.y);
   const person=(e,look,x,z,yaw,dt,st)=>{
     let ch=rigs.get(e);
-    if(!ch){ch=makeCharacter(e===P?{age:7}:{age:60},true);rigs.set(e,ch);scene.add(ch.root);
-      ch.root.scale.setScalar(PS*(e===P?(1-11*.019)*.8:1.04))}
+    if(!ch){ch=makeCharacter(e===P?{age:12,avatar}:{age:18,avatar:1,relation:'Elias'},true);rigs.set(e,ch);scene.add(ch.root);
+      ch.root.scale.setScalar(PS*(e===P?(1-6*.019)*.8:1.04))}
     ch.root.position.set(x,0,z);
     // Turn the way person() does: by elapsed time unless the pose snaps.
     const turn=Math.atan2(Math.sin(yaw-(ch.yaw??yaw)),Math.cos(yaw-(ch.yaw??yaw)));
@@ -173,7 +178,7 @@ function view(shot,[w,h]){
   camera.lookAt(tgt);camera.updateMatrixWorld(true);
   return {camera,at:point=>{const q=point.clone().project(camera);return [(q.x+1)/2,(1-q.y)/2]}};
 }
-const upright=makeCharacter({age:7},true),grown=makeCharacter({age:60},true);
+const upright=makeCharacter({age:12,avatar},true),grown=makeCharacter({age:18,avatar:1,relation:'Elias'},true);
 const forward=rig=>{
   rig.root.updateMatrixWorld(true);
   return v().set(0,0,1).applyQuaternion(rig.bones['DEF-head'].getWorldQuaternion(new T.Quaternion()).invert());

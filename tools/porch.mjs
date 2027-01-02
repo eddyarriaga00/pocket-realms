@@ -21,8 +21,9 @@ const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.j
 const {makePorch,makeLampMoth,makeReunion}=await import('../js/r3d/porch.js');
 const {porchShot,eveningShot}=await import('../js/eclipse/childhood.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
-const warn=console.warn;console.warn=()=>{};  // The knight portrait needs a DOM.
-await loadCharacters('models/');console.warn=warn;
+// Exercise the production skeleton and skinned mesh without a browser image decoder.
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+await loadCharacters('models/');
 
 const PS=.64,boards=.33;
 const child=makeCharacter({age:7,style:'spiky'},true),elias=makeCharacter({age:18},true);

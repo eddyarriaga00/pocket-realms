@@ -3,7 +3,12 @@ Non-hair vertices have room for a story owner above the six wardrobe bits.
 The owner toggles a garment off when shared, on when exclusive.
 """
 story_switch={i:1 for i,tag in enumerate(panel) if tag==25}
-for owner,items in [(6,('Hood','Hood braid','Face veil','Mask binding','Belt pouch','Catch')),
+# Keep Shibu's loose fringe on the hero and Leo, leaving the cap and
+# underlayers in place beneath the keeper's swept silver part.
+for v in groups['Locks']:
+    if panel[v]>>5==heroes(1):story_switch[v]=1
+for owner,items in [(2,('Tide pin','Tide enamel')),
+                    (6,('Hood','Hood braid','Face veil','Mask binding','Belt pouch','Catch')),
                     (5,('Quiver','Quiver binding','Arrow','Fletching','Sling','Sling rivet',
                         'Laurel','Leaf pin','Collar chain'))]:
     for label in items:

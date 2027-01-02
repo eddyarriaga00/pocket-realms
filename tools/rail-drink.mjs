@@ -24,8 +24,9 @@ const {railAction,drinkBeat}=await import('../js/r3d/rail-action.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
 const {BAIL}=await import('../js/r3d/handcraft.js');
 const {railShot,frameDrink}=await import('../js/eclipse/director.js');
-const warn=console.warn;console.warn=()=>{};  // The knight portrait needs a DOM.
-await loadCharacters('models/');console.warn=warn;
+// Exercise the production skeleton and skinned mesh without a browser image decoder.
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+await loadCharacters('models/');
 
 const PS=.64,HEIGHT=1-6*.019,v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 function stage(){

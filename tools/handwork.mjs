@@ -236,16 +236,23 @@ GLTFLoader.prototype.loadAsync=function(url){
   return new Promise((ok,no)=>this.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',ok,no));
 };
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
-const warn=console.warn;console.warn=()=>{};
-await loadCharacters('models/');console.warn=warn;
+// Exercise the production skeleton and skinned mesh without a browser image decoder.
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+await loadCharacters('models/');
+// Childhood renders the apprentice rig with a smaller world scale.
+// Run with a hero number (1–6) to check each wardrobe and stature.
+const avatar=Number(process.argv[2]||1);
+assert.ok(Number.isInteger(avatar)&&avatar>=1&&avatar<=6);
 const {makeDeeds}=await import('../js/r3d/deeds.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
 const {horse}=await import('../js/r3d/horse.js');
-const hero=makeCharacter({age:18},true),scene=new T.Scene(),deeds=makeDeeds(scene),mount=horse();
+const keeper=makeCharacter({age:18,avatar:1,relation:'Elias'},true);
+const child=makeCharacter({age:12,avatar},true),scene=new T.Scene(),deeds=makeDeeds(scene),mount=horse();
 mount.root.scale.setScalar(.52);
 function pose(id,extra,gentle=false){
   const h=stands[id],[x,y]=h.stand,[fx,fy]=h.face,[u,v,up]=h.at,kneels=['striker','glass','knock'].includes(id);
-  hero.root.scale.setScalar(.64*(kneels?1.04:.8));
+  const hero=kneels?keeper:child;
+  hero.root.scale.setScalar(.64*(kneels?1.04:(1-6*.019)*.8));
   hero.root.position.set(x,0,y);hero.root.rotation.set(0,Math.atan2(fx-x,fy-y),0);
   animate(hero,1/30,{speed:0,directed:true,kneel:kneels?1:0});hero.root.updateMatrixWorld(true);
   if(kneels){
@@ -272,7 +279,7 @@ assert.ok(deeds.tail.visible&&deeds.tailEnd.position.distanceTo(held)>.1,'the ta
 pose('banner',{id:'catch',swing:-1},true);
 assert.ok(deeds.tailEnd.position.distanceTo(held)<.02,'reduced motion hangs it in reach');
 r=pose('banner',{id:'tuck',k:1});
-assert.ok(r.palm.distanceTo(deeds.eye.position)<.14,'hand at the loop '+r.palm.distanceTo(deeds.eye.position).toFixed(3));
+assert.ok(r.palm.distanceTo(deeds.eye.position)<.04,'hand at the loop '+r.palm.distanceTo(deeds.eye.position).toFixed(3));
 r=pose('striker',{id:'press',k:.5});
 assert.ok(r.palm.distanceTo(r.target)<.16,'striker at stone '+r.palm.distanceTo(r.target).toFixed(3));
 assert.ok(deeds.striker.visible&&deeds.breath.every(b=>b.visible));

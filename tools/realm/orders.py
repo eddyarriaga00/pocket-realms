@@ -31,7 +31,7 @@ def sweep(name,guide,radius,joint,kind=7,flat=1,steps=3,n=6):
     # Flatten each lock along the underlying head instead of projecting
     # every cross-section along the same forward axis.
     normal=Vector((0,0,1))
-    if (kind==3 and name=='Locks') or kind==28:
+    if (kind==3 and name=='Locks') or kind==28 or name.startswith('Elias silver'):
         x,h,z=path[len(path)//2]
         normal=Vector((x,max(0,h-1.945),z+.015)).normalized()
     for i,o in enumerate(path):
@@ -140,13 +140,29 @@ def cape(name,length,width,slope,notch):
             crown=1-ease(q/.24)
             h+=crown*(.021-.029*a*a)
             z+=crown*(-.048-.011*a*a+.008*cos(a*7))+.042*max(0,1-17*q)
-        return a*(.209+width*q-gather),h,z,619+12*a,620+300*q
+        # Small diagonal tension folds start below the shoulder seam.
+        # Looser ripples break up the mechanically parallel pleats at rest.
+        free=ease((q-.18)/.48)
+        phase=23*a+q
+        twist=.84*sin(a*7+q*2.4)+.43*sin(4*q-3*a)
+        z+=free*((.015+.018*q)*(cos(phase+twist)-cos(phase))
+                 +.007*cos(2*phase+twist)+.005*sin(3*phase-q*6))
+        x=a*(.209+width*q-gather)+free*(.017*sin(6*q+4*a)+.008*cos(13*a-5*q))
+        return x,h,z,619+12*a,620+300*q
     # Reject folded rows before a malformed cut reaches the shared GLB.
     for i in range(49):
         column=[cut(r,i/48)[1] for r in range(18)]
         if any(upper<=lower for lower,upper in zip(column,column[1:])):
             raise ValueError(f'Inverted pleat on {name} at column {i}')
     grid(name,49,18,cut,drape,1,False)
+    # Turn the two raw sides under a raised binding. Derive all three
+    # rows from the same edge column so they ride on the cloth joints.
+    for side in (0,1):
+        def binding(r,t):
+            x,h,z,*_=cut(round(t*17),side)
+            inset,d=( (0,.001),(.003,.006),(.008,.003) )[r]
+            return x+(1-2*side)*inset,h,z-d,474,192
+        grid('Folded mantle cord',18,3,binding,drape,12,False)
     if name=='Forked mantle':
         def band(r,t):
             x,h,z,u,v=cut(16,t)

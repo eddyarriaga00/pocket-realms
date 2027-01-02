@@ -7,19 +7,12 @@ import {oathBlade} from './oath.js';
 import {loadKnight,knightMaterial} from './knight.js';
 import {ages} from '../eclipse/growth.js';
 // Eclipse cast with Quaternius CC0 motion clips.
-// One shared mesh; each character gets its own colours (painted per vertex by body region), hair and face parts,
-// a toon material, an ink outline, and gear hung on its bones.
+// All ages, saved looks and villagers use the same sculpted cast.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
-import { MeshoptSimplifier as MS } from '../vendor/meshopt_simplifier.module.js';
-
 const bk = n => n.replace(/[.\[\]:/]/g, '');
 let TPL = null, loading = null;
-
-export const HAIR = { short: 1, buzz: 2, high: 3, afro: 4, twists: 5, fade: 6, cornrows: 7, bun: 8, mohawk: 9, locs: 10, curly: 14, ponytail: 15, long: 22, spiky: 34, braids: 35 };
-// the saved hair style names, mapped onto the model's
-const STYLE_MAP = { spiky: 'spiky', long: 'long', short: 'short', pony: 'ponytail', ponytail: 'ponytail', bun: 'bun', twin: 'twin', bob: 'bob', wild: 'wild', messy: 'spiky', hood: 'short', bald: 'buzz' };
 
 export function toonGradient() {
   const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]);
@@ -149,32 +142,21 @@ export function animeMat(color, o = {}, kind = 0) {
   m.customProgramCacheKey = () => 'anime' + kind; AMAT.set(key, m); return m;
 }
 
-// the rig's rest pose, for anything that wants to copy poses off it: bone key -> world quaternion
-
 export function loadCharacters(base = 'models/') {
   if (TPL) return Promise.resolve(TPL);
-  if (!loading) loading = Promise.all([
-    new GLTFLoader().loadAsync(base + 'eclipse/growth.glb'),
-    MS.ready.catch(() => null),
-    loadKnight(base).catch(e=>{console.warn('Knight unavailable',e);return null})
-  ]).then(([gb,,knight]) => (TPL = {...template(gb),knight}));
+  if (loading) return loading;
+  const rig=()=>new GLTFLoader().loadAsync(base + 'eclipse/growth.glb');
+  loading = Promise.all([
+    rig().catch(rig),
+    loadKnight(base)
+  ]).then(([gb,knight]) => (TPL = {...template(gb),knight}))
+    .catch(error=>{loading=null;throw error;});
   return loading;
 }
 
 function template(gb) {
   const scene = gb.scene; scene.updateMatrixWorld(true);
   let mesh = null; scene.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
-  const g = mesh.geometry, col = g.attributes.color, pos = g.attributes.position, ix = g.index.array, n = pos.count;
-  // Blender packs dye and outfit IDs in the two normalized colour channels.
-  const reg=new Uint8Array(n), tvV=new Uint8Array(n);
-  for(let i=0;i<n;i++){
-    reg[i]=Math.round(col.getX(i)*255/16);
-    tvV[i]=Math.round(col.getY(i)*255/16);
-  }
-  // Group triangle indices once. Birthdays only select a different face group.
-  const groups=Array.from({length:7+ages.length},()=>[]);
-  for(let i=0;i<ix.length;i+=3)groups[tvV[ix[i]]].push(ix[i],ix[i+1],ix[i+2]);
-  const sections=groups.map(indices=>new Uint16Array(indices));
   const bb={}, legK=1.16;
   scene.traverse(o=>{if(o.isBone)bb[bk(o.name)]=o});
   const clips = {};
@@ -194,10 +176,9 @@ function template(gb) {
 
   const headInv = bb['DEF-head'].matrixWorld.clone().invert();
 
-  return { scene, mesh, reg, tvV, sections, clips, height: 2.12, sets: {}, headInv, hipsInv: bb['DEF-hips'].matrixWorld.clone().invert(), armInv: bb['DEF-upper_armL'].matrixWorld.clone().invert() };
+  return {scene, mesh, clips, height:2.12, headInv};
 }
 
-const C = h => new T.Color(h);
 const suits = [
   null,
   ['short','#d2dfec','#142842','#27778a','#77f3fc','#e5bc9e',2],
@@ -208,465 +189,7 @@ const suits = [
   ['short','#29172a','#281c30','#a41733','#ff6250','#e4a688',2]
 ].map(s=>s && ({style:s[0],hair:s[1],coat:s[2],trim:s[3],eye:s[4],accent:s[4],
   skin:s[5],face:s[6],legs:'#211e29',boots:'#382327',glove:'#301c22',belt:'#70412a',tails:false}));
-// Cheek width, jaw flare, chin length and bridge projection. Both passes use
-// this deformation so there is no gap between the silhouette and the skin.
-const profiles=[
-  [1,1,0,1],[.94,1.12,.015,1.12],[.99,.91,.002,.85],
-  [.97,1.03,-.002,.92],[.945,.89,.006,.96],[1.02,1.07,.005,1.06],[.925,.93,.011,1.08]
-].map(v=>new T.Vector4(...v));
-function sculpt(shader,id){
-  shader.uniforms.uFace={value:profiles[id]||profiles[0]};
-  shader.vertexShader='uniform vec4 uFace; attribute vec2 part;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-    #include <begin_vertex>
-    if(part.y>6.5){
-      float jaw=1.-smoothstep(1.775,1.912,position.y);
-      float brow=1.-smoothstep(1.92,2.01,position.y);
-      transformed.x*=mix(1.,uFace.x,brow)*mix(1.,uFace.y,jaw);
-      transformed.y-=jaw*jaw*uFace.z;
-      transformed.z+=(uFace.w-1.)*max(0.,position.z-.173);
-    }
-  `);
-}
-const outlines=new Map();
-function characterInk(id){
-  if(outlines.has(id))return outlines.get(id);
-  const ink=inkMaterial(.0055,0x1c1321),base=ink.onBeforeCompile;
-  ink.onBeforeCompile=sh=>{base(sh);sculpt(sh,id)};
-  ink.customProgramCacheKey=()=> 'profileInk';
-  outlines.set(id,ink);
-  return ink;
-}
-
-// A shared painted value map in rest coordinates. The field runs from
-// temple to temple and chin to hairline. White preserves the base skin.
-let complexion;
-function facePaint(){
-  if(complexion)return complexion;
-  const c=document.createElement('canvas');c.width=c.height=512;
-  const x=c.getContext('2d');
-  x.fillStyle='#ffffff';x.fillRect(0,0,512,512);
-  function wash(u,v,w,h,col){
-    x.save();x.translate(u,v);x.scale(w,h);
-    const g=x.createRadialGradient(0,0,0,0,0,1);
-    g.addColorStop(0,col);g.addColorStop(1,'rgba(255,255,255,0)');
-    x.fillStyle=g;x.fillRect(-1,-1,2,2);x.restore();
-  }
-  for(const side of [-1,1]){
-    x.save();x.translate(256,0);x.scale(side,1);
-    wash(99,212,119,76,'rgba(81,40,69,.48)');
-    wash(112,304,92,56,'rgba(219,82,73,.15)');
-    wash(202,308,58,133,'rgba(95,46,68,.34)');
-    wash(23,262,20,77,'rgba(140,53,58,.17)');
-    x.restore();
-  }
-  wash(256,94,362,107,'rgba(46,24,56,.53)');
-  wash(256,365,50,14,'rgba(149,45,49,.17)');
-  wash(256,378,30,9,'rgba(92,32,51,.17)');
-  x.fillStyle='rgba(134,46,46,.24)';
-  x.beginPath();x.moveTo(248,262);x.lineTo(232,308);x.lineTo(255,322);
-  x.lineTo(272,312);x.lineTo(251,312);x.closePath();x.fill();
-  x.fillStyle='rgba(79,32,45,.54)';
-  for(const u of [243,269]){
-    x.beginPath();x.ellipse(u,313,4.8,1.6,u<256?.34:-.34,0,Math.PI*2);x.fill();
-  }
-  complexion=new T.CanvasTexture(c);
-  return complexion;
-}
-function bodyMaterial(look) {
-  const pal = [look.skin || '#f3cfae', look.hair || '#e8e8f0', look.coat || '#1d2740', null, look.trim || '#c23b3b', look.legs || '#2a2f45', look.boots || '#3a2a22', look.belt || '#5a3c24', look.glove || look.boots || '#3a2a22', '#d9a45c', look.shirt || '#f8f1e2', look.accent || look.eye || '#3a7be0','#96adca'].map(c => c && C(c));
-  pal[3] = pal[2].clone().multiplyScalar(0.48);
-  pal.push(pal[0].clone().multiply(new T.Color(.74,.41,.38)));
-  const m = new T.MeshToonMaterial({ gradientMap: GRAD });
-  m.onBeforeCompile=sh=>{
-    sh.uniforms.uPal={value:pal};
-    sh.uniforms.uComplexion={value:facePaint()};
-    sh.vertexShader='varying vec3 vBind; flat varying float vDye; varying float vFold;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vBind=position; vDye=part.x;'+`
-      // Evaluate cloth folds in bind space, before skinning. No texture reads.
-      float drape = smoothstep(.12,.28,length(position.xz));
-      float pleat = .5+.5*cos(8.0*atan(position.x,position.z+.0001)+position.y*1.6);
-      vFold = (.74+.4*smoothstep(.35,1.6,position.y)) * mix(1.,.66+.57*pleat,drape);
-      if(part.x<.5){
-        // Socket, cheek, nose and chin shading stays locked to the rest pose.
-        vec2 p=vec2(abs(position.x),position.y-1.92);
-        vec2 eye=(p-vec2(.074,.019))*vec2(16.,37.);
-        float brow=exp(-dot(eye,eye));
-        vFold=.79+.21*smoothstep(1.77,1.85,position.y)-.21*brow
-           -.23*smoothstep(1.94,2.026,position.y)+.16*smoothstep(.17,.204,position.z);
-        // Retain a narrow cel shadow below the nose even in frontal light.
-        if(position.z>.181 && position.y<1.896 && p.x<.032)
-          vFold*=.71+.29*smoothstep(-.45,.23,normal.y);
-      }
-    `);
-    sculpt(sh,look.avatar);
-    sh.fragmentShader='varying vec3 vBind; uniform sampler2D uComplexion; flat varying float vDye; varying float vFold; uniform vec3 uPal[14];\n'+sh.fragmentShader.replace('#include <color_fragment>', `
-      int dye=int(vDye+0.5);
-      diffuseColor.rgb=uPal[dye];
-      if(dye>=2 && dye<=5)diffuseColor.rgb*=vFold;
-      if(dye==0){
-        gSkin=2.0;
-        diffuseColor.rgb*=vec3(.31+.69*vFold,vFold,vFold);
-        if(vBind.y>1.725 && vBind.z>.035){
-          vec2 uv=(vBind.xy-vec2(-.2,1.72))/.4;
-          // A face can cover less than one fragment quad in a crowd.
-          // Select a stable mip without derivatives inside a divergent branch.
-          float lod=clamp(log2(max(.5,vViewPosition.z*1.35)),0.,7.);
-          vec3 wash=textureLod(uComplexion,uv,lod).rgb;
-          diffuseColor.rgb*=mix(vec3(1),wash*wash,smoothstep(.035,.117,vBind.z));
-          vec2 gleam=(vBind.xy-vec2(.003,1.88))*vec2(167.,270.);
-          diffuseColor.rgb+=.16*max(0.,1.-dot(gleam,gleam));
-        }
-      }
-      if(dye==1)gHair=1.0;
-      if(dye==9||dye==12)gMetal=1.0;
-    `);
-    patchAnime(sh, 1);
-  };
-  m.customProgramCacheKey=()=> 'eclipseFace';
-  return m;
-}
-function geoFor(want) {
-  const key = want.join(','); if (TPL.sets[key]) return TPL.sets[key];
-  const g0=TPL.mesh.geometry;
-  const [suit,face]=want;
-  const parts=[TPL.sections[0],TPL.sections[suit]||[],TPL.sections[face]];
-  if(!suit||suit>6)parts[1]=[];
-  const out=new Uint16Array(parts[0].length+parts[1].length+parts[2].length);
-  let offset=0;
-  for(const part of parts){out.set(part,offset);offset+=part.length;}
-  const geo = new T.BufferGeometry(); for (const a of ['position', 'normal', 'skinIndex', 'skinWeight']) geo.setAttribute(a, g0.attributes[a]);
-  if (!TPL.partAttr) { const n = TPL.reg.length, pa = new Float32Array(n * 2); for (let i = 0; i < n; i++) { pa[i * 2] = TPL.reg[i]; pa[i * 2 + 1] = TPL.tvV[i]; } TPL.partAttr = new T.Float32BufferAttribute(pa, 2); }
-  geo.setAttribute('part', TPL.partAttr); geo.setIndex(new T.BufferAttribute(out,1));
-  geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.1, 0), 1.6); geo.boundingBox = new T.Box3(new T.Vector3(-1, 0, -1), new T.Vector3(1, 2.4, 1));
-  return (TPL.sets[key] = geo);
-}
-// any indexed mesh at a fraction of its triangles (cached)
-const LOG = new WeakMap();
-function loGeo(g, k = 0.3) {
-  if (LOG.has(g)) return LOG.get(g); let lo = null;
-  try { const P = g.attributes.position; if (g.index && P.array instanceof Float32Array && !P.isInterleavedBufferAttribute) { const [ix] = MS.simplify(new Uint32Array(g.index.array), P.array, 3, Math.floor(g.index.count * k / 3) * 3, 0.02, []); if (ix.length > 30) { lo = new T.BufferGeometry(); for(const [name,a] of Object.entries(g.attributes))lo.setAttribute(name,a); lo.setIndex(new T.BufferAttribute(ix, 1)); } } } catch (e) { lo = null; }
-  LOG.set(g, lo); return lo;
-}
-// the same body with about a fifth of the triangles, for anyone a few steps from the camera (phones draw a crowd of these)
-function geoLo(want) {
-  const key = want.join(',') + '|lo'; if (TPL.sets[key] !== undefined) return TPL.sets[key];
-  const hi = geoFor(want); let lo = null;
-  try { const P = hi.attributes.position, pos = P.array instanceof Float32Array && !P.isInterleavedBufferAttribute ? P.array : Float32Array.from({ length: P.count * 3 }, (_, i) => P.getComponent(i / 3 | 0, i % 3));
-    const at=TPL.dyeWeights??=Float32Array.from(TPL.reg,dye=>dye*.25); // keep the edges between skin, cloth and hair
-    const [ix, err] = MS.simplifyWithAttributes(new Uint32Array(hi.index.array), pos, 3, at, 1, [1], null, Math.floor(hi.index.count * 0.2 / 3) * 3, 0.012, []);
-    if (ix.length > 300) { lo = new T.BufferGeometry(); for(const [name,a] of Object.entries(hi.attributes))lo.setAttribute(name,a); lo.setIndex(new T.BufferAttribute(ix, 1)); lo.boundingSphere = hi.boundingSphere; lo.boundingBox = hi.boundingBox; } } catch (e) { lo = null; }
-  return (TPL.sets[key] = lo);
-}
-// The sculpt carries curved eye decals with independent open and closed poses.
-const FACE = { tex: {}, mats: {}, geo: new T.PlaneGeometry(1, 1) };
-const hex = c => '#' + c.getHexString(), mixC = (a, b, k) => hex(C(a).lerp(C(b), k));
-function eyeTex(col, hair, side, shut, id, youth) {
-  // A closed eye has no iris. Reuse the same brow and lashes for every
-  // iris colour, keeping the two orientations and every hair tint distinct.
-  const key = [shut ? '' : col, hair, side, shut, id, youth].join('|'); if (FACE.tex[key]) return FACE.tex[key];
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 176; const x = cv.getContext('2d'), lash = '#2a1a22';
-  x.lineCap = 'round'; x.lineJoin = 'round'; x.save(); if (side > 0) { x.translate(128, 0); x.scale(-1, 1); } // painted as a left eye (outer corner on the left), mirrored for the right
-  const angle=([0,10,-4,3,5,-6,9][id]||0)*(1-youth);
-  const inner=55+angle-youth*26;
-  x.fillStyle=mixC(hair,'#211327',.85);
-  x.beginPath(); x.moveTo(1,44);x.quadraticCurveTo(34,19,51,28);
-  x.lineTo(123,inner);x.lineTo(115,inner+11);x.quadraticCurveTo(41,32,4,44);x.fill();
-  const top=()=>{x.moveTo(7,82);x.bezierCurveTo(34,84-youth*22,82,78-youth*18,117,107-angle*.2);};
-  if (shut) { x.strokeStyle = lash; x.lineWidth = 9; x.beginPath(); x.moveTo(10, 112); x.quadraticCurveTo(64, 138, 118, 108); x.stroke(); x.lineWidth = 5; x.beginPath(); x.moveTo(12, 113); x.lineTo(2, 122); x.moveTo(24, 121); x.lineTo(17, 132); x.stroke(); }
-  else {
-    x.save(); x.beginPath(); top(); x.bezierCurveTo(92, 140+youth*12, 28, 139+youth*9, 7, 82); x.closePath(); x.fillStyle = '#f1f2f8'; x.fill(); x.clip();
-    let g = x.createLinearGradient(0, 62, 0, 120); g.addColorStop(0, 'rgba(70,80,130,.55)'); g.addColorStop(1, 'rgba(70,80,130,0)'); x.fillStyle = g; x.fillRect(0, 50, 128, 80);
-    const cx = 66, cy = 103; g = x.createLinearGradient(0, cy - 46, 0, cy + 44); g.addColorStop(0, mixC(col, '#000010', 0.72)); g.addColorStop(0.45, mixC(col, '#000010', 0.18)); g.addColorStop(0.8, col); g.addColorStop(1, mixC(col, '#ffffff', 0.55));
-    x.beginPath(); x.ellipse(cx, cy, 23+youth*8, 30+youth*8, 0, 0, 7); x.fillStyle = g; x.fill(); x.lineWidth = 4; x.strokeStyle = mixC(col, '#000010', 0.7); x.stroke();
-    // Short radial striations follow the iris, clipped under the lashes.
-    x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=1.5;
-    for(let n=0;n<19;n++){
-      const a=.1+n*.16,c=Math.cos(a),s=Math.sin(a);
-      x.beginPath();x.moveTo(cx+15*c,cy+16*s);
-      x.lineTo(cx+(23+n%3)*c,cy+(25+n%4)*s);x.stroke();
-    }
-    x.beginPath(); x.ellipse(cx, cy - 2, 9+youth*4, 17+youth*5, 0, 0, 7); x.fillStyle = mixC(col, '#000008', 0.86); x.fill();
-    x.beginPath(); x.ellipse(cx, cy + 27, 19, 9, 0, 0, 7); x.fillStyle = mixC(col, '#ffffff', 0.7); x.globalAlpha = 0.75; x.fill(); x.globalAlpha = 1;
-    x.restore();
-    x.strokeStyle = lash; x.lineWidth = 7; x.beginPath(); top(); x.stroke();
-    x.fillStyle=lash;x.beginPath();top();x.quadraticCurveTo(76,59-youth*21,21,76-youth*5);
-    x.lineTo(0,65);x.lineTo(12,93);x.fill(); x.lineWidth = 7; x.beginPath(); x.moveTo(14, 91); x.lineTo(2, 75); x.moveTo(23, 86); x.lineTo(14, 74); x.stroke();
-    x.lineWidth = 2.7; x.globalAlpha = 0.73; x.beginPath(); x.moveTo(24, 126); x.quadraticCurveTo(51, 143, 90, 131); x.stroke(); x.globalAlpha = 1;
-    x.strokeStyle = 'rgba(160,84,74,.55)'; x.lineWidth = 3; x.beginPath(); x.moveTo(22, 70); x.quadraticCurveTo(62, 46, 108, 64); x.stroke();
-  }
-  if(id===3||id===5){
-    x.fillStyle='rgba(103,49,22,.58)';
-    for(const [a,b] of [[28,149],[46,143],[72,151],[56,156],[83,144]]){
-      x.beginPath();x.arc(a,b,2.6,0,Math.PI*2);x.fill();
-    }
-  }else if(id===6 && side===1){
-    x.fillStyle=lash;x.beginPath();x.arc(35,148,4.5,0,Math.PI*2);x.fill();
-  }else if(id===4){
-    x.fillStyle='#822e73';x.beginPath();x.moveTo(28,135);x.lineTo(35,148);x.lineTo(28,162);x.lineTo(21,148);x.fill();
-  }
-  const blush=x.createRadialGradient(35,149,0,35,149,39);
-  blush.addColorStop(0,'rgba(202,72,74,.29)'); blush.addColorStop(1,'rgba(204,62,60,0)');
-  x.fillStyle=blush;x.fillRect(0,118,87,58);
-  x.restore();
-  if (!shut) { const cx = side > 0 ? 62 : 66; x.fillStyle = '#fff'; x.beginPath(); x.ellipse(cx - 12, 94, 6+youth*2, 7+youth*3, -0.3, 0, 7); x.fill(); x.beginPath(); x.ellipse(cx + 15, 120, 5, 5, 0, 0, 7); x.fill(); } // catchlights sit on the same side of both eyes
-  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return (FACE.tex[key] = t);
-}
-function mouthTex(kind) {
-  const key = 'm' + kind; if (FACE.tex[key]) return FACE.tex[key];
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 32; const x = cv.getContext('2d'); x.lineCap = 'round'; x.strokeStyle = '#63373b'; x.lineWidth = 3.4;
-  x.beginPath(); if (kind === 1) { x.moveTo(12, 17); x.quadraticCurveTo(27,12,48,17); } else if (kind === 2) { x.moveTo(18, 12); x.quadraticCurveTo(32, 26, 46, 12); x.closePath(); x.fillStyle = '#b8565a'; x.fill(); } else { x.moveTo(11, 14); x.quadraticCurveTo(31, 22 + kind, 53, 11); } x.stroke();
-  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return (FACE.tex[key] = t);
-}
-const faceMat = map => { const k = map.uuid; return FACE.mats[k] || (FACE.mats[k] = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); };
-// Shared by all speaking rigs. Only the existing mouth plane changes
-// size; the speaker never mutates a material used by another character.
-let speechMaterial;
-function speakingMouth() {
-  if (speechMaterial) return speechMaterial;
-  const canvas = document.createElement('canvas');
-  canvas.width = 128; canvas.height = 64;
-  const x = canvas.getContext('2d');
-  x.scale(2, 2);
-  x.beginPath();
-  x.moveTo(14, 9);
-  x.bezierCurveTo(19, 5, 45, 5, 50, 9);
-  x.bezierCurveTo(46, 34, 18, 34, 14, 9);
-  x.closePath();
-  x.fillStyle = '#632438'; x.fill();
-  x.save(); x.clip();
-  x.fillStyle = '#fff3e9'; x.fillRect(15, 5, 34, 7);
-  x.fillStyle = '#ed8891'; x.beginPath(); x.ellipse(32, 27, 13, 7, 0, 0, Math.PI * 2); x.fill();
-  x.restore();
-  const texture = new T.CanvasTexture(canvas);
-  texture.colorSpace = T.SRGBColorSpace;
-  return (speechMaterial = faceMat(texture));
-}
-
-function animateMouth(ch, dt, talking, level) {
-  const mouth = ch.mouth;
-  if (!mouth || (!talking && !ch.speech)) return;
-  if (!mouth.visible || !ch.root.visible) talking = false;
-  // Uneven syllable spacing with a short pause between groups.
-  const t = ch.t;
-  const target = talking ? level ?? Math.max(0, .39 + .56 * Math.sin(18*t + .8*Math.sin(5*t))) *
-    Math.min(1, Math.max(0, 1.2 + 1.5*Math.sin(3.4*t))) : 0;
-  const previous = ch.speech || 0;
-  const k = previous + (target - previous) * -Math.expm1(-28 * dt);
-  ch.speech = k < .015 ? 0 : k;
-  if (k > .12) {
-    mouth.material = speakingMouth();
-    mouth.scale.set(.056 + .016*k, .012 + .039*k, 1);
-  } else {
-    mouth.material = ch.restMouth;
-    mouth.scale.set(ch.mouthWidth, .035, 1);
-  }
-}
-// Curved decals stay against the temples in three-quarter and profile shots.
-// Coordinates are in bind space, so hair, blink and brows share one transform.
-const eyeCards=new Map();
-function eyeCard(side,youth,expression){
-  const key=[side,youth,expression].join('/');
-  if(eyeCards.has(key))return eyeCards.get(key);
-  const width=.108+.007*youth;
-  const height=(expression===2?.108:.124)+.03*youth;
-  const geo=new T.PlaneGeometry(width,height,10,6);
-  const p=geo.attributes.position;
-  for(let j=0;j<p.count;j++){
-    const x=side*.076+p.getX(j);
-    const y=1.942-.008*youth+p.getY(j)+side*p.getX(j)*(1-youth)*(expression===2?.082:expression===1?-.056:0);
-    const z=.185-1.42*x*x-20*x**4-.01*Math.max(0,(1.911-y)/.058);
-    p.setXYZ(j,x,y,z);
-  }
-  eyeCards.set(key,geo);
-  return geo;
-}
-function makeEyes(ch, look, youth) {
-  const head = ch.bones['DEF-head'], col = look.eye || '#3a7be0', hair = look.hair || '#e8e8f0', eyes = [];
-  const face = new T.Group(); face.applyMatrix4(TPL.headInv); head.add(face); // authored in the body's rest space
-  for (const s of [-1, 1]) {
-    const open = faceMat(eyeTex(col, hair, s, 0,look.avatar,youth)), shut = faceMat(eyeTex(col, hair, s, 1,look.avatar,youth)), e = new T.Mesh(eyeCard(s,youth,look.face),open);
-    e.renderOrder = 2; e.userData = { open, shut }; face.add(e); eyes.push(e);
-  }
-  const m = new T.Mesh(FACE.geo, faceMat(mouthTex([0, 3, 1, 5, 2][(look.face | 0) % 5]))); m.scale.set(.114-.024*youth,.035,1); m.position.set(0,1.827+.014*youth,.18); m.rotation.x = 0.12; m.renderOrder = 2; face.add(m);
-  ch.mouth = m; ch.mouthWidth=m.scale.x; ch.restMouth = m.material;
-  ch.face = face; return eyes;
-}
-
-// Anime hair: over the model's close cap go sculpted locks, each a curved, tapering, flattened horn: a swept fringe,
-// a lock in front of each ear, and a back that depends on the style (spikes, a bob, long hair, a ponytail).
-const HC = new T.Vector3(0, 1.97, 0), HAIRGEO = {};
-const sp = (az, el, r = 1) => new T.Vector3(Math.sin(az) * Math.cos(el) * 0.176 * r, 1.97 + Math.sin(el) * 0.16 * r, Math.cos(az) * Math.cos(el) * 0.186 * r - 0.004);
-function lockGeo(out, p0, pc, p1, w, th) {
-  const SEG = 7, RAD = 6, base = out.pos.length / 3, P = new T.Vector3(), Tn = new T.Vector3(), O = new T.Vector3(), S = new T.Vector3();
-  for (let i = 0; i <= SEG; i++) { const u = i / SEG, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
-    P.set(0, 0, 0).addScaledVector(p0, a).addScaledVector(pc, b).addScaledVector(p1, c); Tn.copy(pc).sub(p0).multiplyScalar(2 * (1 - u)).addScaledVector(new T.Vector3().copy(p1).sub(pc), 2 * u).normalize();
-    O.copy(P).sub(HC); O.addScaledVector(Tn, -O.dot(Tn)).normalize(); S.crossVectors(Tn, O).normalize();
-    const k = Math.pow(1 - u, 0.92) * (0.5 + 0.5 * Math.min(1, u * 5)) + 0.012;
-    for (let j = 0; j < RAD; j++) { const q = j / RAD * Math.PI * 2, cs = Math.cos(q), sn = Math.sin(q); out.pos.push(P.x + S.x * cs * w * k + O.x * sn * th * k, P.y + S.y * cs * w * k + O.y * sn * th * k, P.z + S.z * cs * w * k + O.z * sn * th * k); out.u.push(u);out.ridge.push(cs); } }
-  for (let i = 0; i < SEG; i++) for (let j = 0; j < RAD; j++) { const a = base + i * RAD + j, b = base + i * RAD + (j + 1) % RAD; out.idx.push(a, a + RAD, b, b, a + RAD, b + RAD); }
-}
-function hairGeo(style,id=0) {
-  const key=style+'-'+id;
-  if (HAIRGEO[key]) return HAIRGEO[key];
-  const out = { pos: [], idx: [], u: [], ridge: [] }, L = (a, b, c, w, th = w * 0.42) => lockGeo(out, a, b, c, w, th); let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  // Vary the part and the sweep of the bangs with the hairstyle.
-  const sweep=style==='short'?-.33:style==='bob'?.29:style==='long'?.21:style==='ponytail'?-.24:.09;
-  // A part line anchors each grouping. Angles describe the sweep around
-  // the temples. The second value controls where a lock crosses the brow.
-  const cuts=[
-    null,
-    [[-1.35,-.49],[-1.08,-.29],[-.92,.05],[-.71,.19],[-.44,.24],[-.12,-.04],[.11,-.25],[.29,.03],[.56,.28],[.85,.14],[1.16,-.31]],
-    [[-1.23,-.43],[-.99,-.13],[-.77,.16],[-.5,.14],[-.23,.04],[.07,-.21],[.28,.03],[.57,.21],[.74,.25],[1.03,-.22]],
-    [[-1.25,-.36],[-.95,.06],[-.73,.21],[-.33,.24],[-.09,.09],[.09,-.18],[.5,.07],[.77,.17],[1.09,-.21]],
-    [[-1.4,-.49],[-1.1,-.31],[-.89,-.11],[-.66,.22],[-.32,.24],[.18,.19],[.54,.27],[.79,.09],[1.07,-.51]],
-    [[-1.25,-.48],[-1.01,-.22],[-.84,.15],[-.55,.27],[-.26,.35],[.12,.31],[.46,.22],[.84,.06],[1.13,-.37]],
-    [[-1.21,-.28],[-1.08,-.07],[-.84,.11],[-.49,.24],[-.29,.16],[-.14,-.17],[.1,.14],[.34,.27],[.71,.1],[1.15,-.38]]
-  ];
-  const part=[0,.42,-.62,-.34,.04,-.48,.29][id];
-  if(cuts[id]){
-    for(const [az,el] of cuts[id]){
-      const sign=az<part?-1:1;
-      const root=sp(part+.39*(az-part),1.14,1.23);
-      const arc=sp(az*.73+part*.27+sign*.25,.72,1.48+r()*.14);
-      const tip=sp(az,el,1.18);
-      L(root,arc,tip,.051+r()*.014,.028);
-      // Fine split tips, with a different curve from the primary mass.
-      L(root,sp(az+sign*.13,.56,1.39),sp(az+.081,el-.065,1.16),.014,.008);
-    }
-    if(id===1){
-      // Wind-swept crest, alternating long points and shorter slips.
-      for(let j=0;j<11;j++){
-        const a=1.09+j*.41;
-        const t=j%2?.13:.04;
-        L(sp(a,.96),sp(a+.03,1.22,1.48),sp(a+.44,.73+t+r()*.4,1.62+t),.054,.027);
-      }
-    }
-    if(id===3){
-      for(let j=-3;j<=3;j++){
-        L(new T.Vector3(j*.047,2.082,.117),
-          new T.Vector3(j*.062,2.256,.032),
-          new T.Vector3(j*.029,2.102,-.224),.066,.025);
-      }
-    }
-    if(id===4||id===5){
-      for(const side of [-1,1])for(let i=0;i<3;i++){
-        const a=side*(1.03+i*.15);
-        L(sp(a*.46,1,1.16),sp(a,.41,1.63),sp(a+.12*side,-.47-i*.08,1.22),.041,.016);
-      }
-    }
-  }else{
-  // the fringe, swept a little to one side, longer towards the temples
-  for (const az of [-0.92, -0.62, -0.33, -0.05, 0.24, 0.52, 0.8, 1.02]) { const side = Math.abs(az + 0.05), el = .16 + Math.abs(az+sweep)*.09 - side * .51 - r() * 0.06; L(sp(az*.7-sweep, 1.12,1.23), sp(az*.95, .67, 1.39), sp(az+sweep,el,1.13), 0.062 + r() * 0.014, 0.024); }
-  }
-  for (const s of [-1, 1]) { L(sp(s * 1.15, 0.85), sp(s * 1.3, 0.1, 1.22), new T.Vector3(s * 0.168, 1.775, 0.1), 0.05, 0.022); L(sp(s * 1.5, 0.9), sp(s * 1.55, 0.1, 1.2), new T.Vector3(s * 0.185, 1.83, 0.02), 0.06, 0.024); }
-  // Thin, off-centre strands break the outline of the broad locks.
-  if(!id)for(const az of [-.89,-.6,-.29,.12,.46,.8]){
-    const a=az+sweep*.7;
-    L(sp(az-sweep,.95,1.22),sp(a,.53,1.38),
-      sp(a+.13,.095-.43*Math.abs(az)+r()*.12,1.16),.019,.009);
-  }
-  // a second, shorter layer under the fringe so the brow reads as a full mass of hair, and one stray lock standing up on top
-  for (const az of [-0.78, -0.48, -0.19, 0.1, 0.38, 0.66, 0.92]) L(sp(az * 0.7, 1.05), sp(az * 0.95, 0.78, 1.2), sp(az + 0.06, 0.36 - Math.abs(az) * 0.3, 1.06), 0.075, 0.02);
-  if (!id && PROC_HAIR[style] && style !== 'short') L(new T.Vector3(0, 2.12, 0.03), new T.Vector3(0.02, 2.27, 0.07), new T.Vector3(0.11, 2.2, 0.12), 0.034, 0.02);
-  if (style === 'long' || style === 'twin' || style === 'ponytail' || style === 'wild') for (const s2 of [-1, 1]) { L(sp(s2 * 1.05, 0.8), new T.Vector3(s2 * 0.235, 1.86, 0.14), new T.Vector3(s2 * 0.15, 1.5, 0.15), 0.05, 0.02); L(sp(s2 * 1.25, 0.75), new T.Vector3(s2 * 0.25, 1.8, 0.08), new T.Vector3(s2 * 0.19, 1.58, 0.1), 0.04, 0.018); }
-  for (const az of [-2.6, -1.9, -1.2, 1.2, 1.9, 2.6, 3.14]) L(new T.Vector3(Math.sin(az) * 0.03, 2.125, Math.cos(az) * 0.03 - 0.02), sp(az, 0.95, 1.16), sp(az + 0.15, 0.35, 1.1), 0.1, 0.03);
-  // Two staggered layers sweep over the crown and taper at the nape.
-  // The back of the head fills the centre of the normal play camera.
-  if(!['buzz','fade','cornrows'].includes(style)){
-    const crop=style==='short'||style==='bob';
-    for(let i=0;i<15;i++){
-      const a=1.32+i*.26;
-      const dx=Math.sin(a),dz=Math.cos(a);
-      L(new T.Vector3(-.035,2.133,-.012),sp(a-.14,.83,1.59),
-        sp(a+.18,.12+r()*.26,1.14),.078,.034);
-      L(sp(a,.76,1.07),sp(a+.11,.04,1.45),
-        new T.Vector3(dx*.176+.018,1.716+r()*.092+(crop?.02:0),dz*.23-.033),.061,.028);
-    }
-  }
-  const backs = [-1.95, -2.4, -2.85, 3.14, 2.85, 2.4, 1.95];
-  if (style === 'spiky') {
-    for (const az of [1.2, 1.75, 2.3, 2.85, -2.85, -2.3, -1.75, -1.2]) for (const el of [0.25, 0.85]) { const a = az + (r() - 0.5) * 0.3, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.1).add(new T.Vector3(0, 0.05, 0)), root.clone().addScaledVector(o, 0.19 + r() * 0.05).add(new T.Vector3(0, -0.03 + el * 0.07, -0.03)), 0.085, 0.045); }
-    for (const [x, z] of [[-0.07, 0.03], [0.06, -0.02], [0, -0.09], [0.02, 0.09]]) L(new T.Vector3(x, 2.1, z), new T.Vector3(x * 1.6, 2.22, z * 1.5), new T.Vector3(x * 2.4 + 0.02, 2.25 + r() * 0.03, z * 2.6), 0.075, 0.04);
-    for (const az of backs) L(sp(az, 0.2), sp(az, -0.5, 1.2), sp(az, -0.95, 1.12), 0.08, 0.03);
-  } else if (style === 'long') {
-    for (const az of [-1.7, ...backs, 1.7]) { const x = Math.sin(az) * 0.19, z = Math.cos(az) * 0.2; L(sp(az, 0.55), sp(az, -0.45, 1.45), new T.Vector3(x * 0.95, 1.36 + r() * 0.07, z - 0.05), 0.105, 0.04); }
-    for (const s of [-1, 1]) L(sp(s * 1.3, 0.7), sp(s * 1.4, -0.3, 1.25), new T.Vector3(s * 0.16, 1.5, 0.11), 0.055, 0.024);
-  } else if (style === 'ponytail') {
-    for (const az of backs) L(sp(az, 0.5), sp(az, 0.1, 1.2), sp(az * 0.6 + (az > 0 ? 1.25 : -1.25), 0.42, 1.0).setZ(-0.19), 0.085, 0.03);
-    // the tail: a bundle of strands from one tie, full at the top, fanning a little and tapering to points at different lengths
-    for (const [dx, dz, len, w] of [[0, 0, 0, 0.12], [-0.045, 0.01, 0.08, 0.085], [0.045, 0.01, 0.05, 0.085], [-0.02, -0.04, 0.12, 0.075], [0.025, -0.035, 0.1, 0.075], [0, 0.03, 0.16, 0.07]])
-      L(new T.Vector3(dx * 0.4, 2.07, -0.15 + dz * 0.3), new T.Vector3(dx * 1.6, 2.17, -0.5 + dz), new T.Vector3(dx * 2.2 + (r() - 0.5) * 0.03, 1.5 + len, -0.36 + dz * 1.5), w, w * 0.7);
-  } else if (style === 'twin') { // two long tails tied high at the sides, swinging out and down past the shoulders
-    for (const az of backs) L(sp(az, 0.5), sp(az, -0.2, 1.2), sp(az, -0.75, 1.08), 0.09, 0.03);
-    for (const s of [-1, 1]) { L(sp(s * 1.75, 0.72), new T.Vector3(s * 0.42, 2.06, -0.1), new T.Vector3(s * 0.33, 1.38, -0.04), 0.11, 0.08); L(sp(s * 1.9, 0.66), new T.Vector3(s * 0.46, 1.96, -0.16), new T.Vector3(s * 0.4, 1.5, -0.12), 0.075, 0.055); L(sp(s * 1.6, 0.7), new T.Vector3(s * 0.36, 2.0, 0.0), new T.Vector3(s * 0.27, 1.47, 0.04), 0.06, 0.045); }
-  } else if (style === 'bob') { // a rounded bell to the jaw, the ends curling in
-    for (const az of [-1.45, -1.7, ...backs, 1.7, 1.45]) { const x = Math.sin(az), z = Math.cos(az); L(sp(az, 0.6), sp(az, -0.25, 1.48), new T.Vector3(x * 0.15, 1.77 + r() * 0.02, z * 0.155 - 0.005), 0.115, 0.045); }
-    for (const s of [-1, 1]) L(sp(s * 1.2, 0.75), sp(s * 1.3, -0.1, 1.36), new T.Vector3(s * 0.135, 1.75, 0.11), 0.075, 0.03);
-  } else if (style === 'wild') { // a mane: long spikes thrown back off the crown, and hair down to the shoulder blades
-    for (const az of [1.1, 1.6, 2.1, 2.6, 3.1, -2.6, -2.1, -1.6, -1.1]) for (const el of [0.2, 0.7, 1.1]) { const a = az + (r() - 0.5) * 0.35, root = sp(a, el, 0.9), o = root.clone().sub(HC).normalize(); L(root, root.clone().addScaledVector(o, 0.16).add(new T.Vector3(0, 0.06, -0.03)), root.clone().addScaledVector(o, 0.3 + r() * 0.08).add(new T.Vector3(0, -0.07 + el * 0.06, -0.1)), 0.09, 0.05); }
-    for (const az of backs) { const x = Math.sin(az) * 0.2, z = Math.cos(az) * 0.2; L(sp(az, 0.3), sp(az, -0.5, 1.5), new T.Vector3(x * 1.1, 1.5 + r() * 0.1, z - 0.1), 0.1, 0.04); }
-  } else if (style !== 'fringe') for (const az of backs) L(sp(az, 0.5), sp(az, -0.35, 1.22), sp(az, -0.9, 1.1), 0.095, 0.032);
-  // Older saves name styles whose geometry used to live on the retired body.
-  // Build the silhouettes once per style and share them across residents.
-  const v=(x,y,z)=>new T.Vector3(x,y,z);
-  if(style==='high'||style==='mohawk'||style==='bun'){
-    for(let j=0;j<12;j++){
-      const a=Math.PI*j/6,x=Math.sin(a),z=Math.cos(a);
-      if(style==='bun')L(v(x*.06,2.08,z*.05-.12),v(x*.22,2.24,z*.21-.13),v(0,2.26,-.12),.085,.065);
-      else if(style==='high')L(sp(a,.94),v(x*.19,2.32,z*.17),v(x*.12,2.32,z*.12),.083,.065);
-      else L(v(0,2.09,(j-6)*.026),v(.04,2.24,(j-6)*.036),v(0,2.32-Math.abs(j-6)*.021,(j-6)*.049),.058,.036);
-    }
-  }else if(style==='afro'||style==='curly'){
-    const size=style==='afro'?1.54:1.28;
-    for(let i=0;i<35;i++){
-      const a=i*2.4,e=.02+1.35*i/35;
-      L(sp(a,e,.89),sp(a+.26,e,size+.25),sp(a+.46,e-.12,size-.15),.092,.08);
-    }
-  }else if(['locs','twists','braids'].includes(style)){
-    for(let i=0;i<13;i++){
-      const a=1.23+i*.32,len=style==='twists'?.25:style==='braids'?.61:.45;
-      const x=Math.sin(a)*.215,z=Math.cos(a)*.21;
-      L(sp(a,.84),sp(a,-.08,1.28),v(x,1.98-len+r()*.08,z),.046,.038);
-      if(style==='braids')L(sp(a+.13,.61),v(x-.06,1.72,z),v(x+.04,1.39,z),.031,.027);
-    }
-  }else if(style==='cornrows'||style==='fade'||style==='buzz'){
-    for(let j=-4;j<=4;j++){
-      const x=j*.039,h=style==='buzz'?2.2:style==='fade'?2.29:2.33;
-      L(v(x,2.03,.16),v(x,h-.007*j*j,0),v(x,2,-.18),style==='cornrows'?.018:.042,.024);
-    }
-  }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out.pos, 3)); g.setAttribute('ridge',new T.Float32BufferAttribute(out.ridge,1)); g.setAttribute('lockU', new T.Float32BufferAttribute(out.u, 1)); g.setIndex(out.idx); g.computeVertexNormals(); return (HAIRGEO[key] = g);
-}
-const PROC_HAIR = { spiky: 1, long: 1, short: 1, ponytail: 1, twin: 1, bob: 1, wild: 1 }, hairInk = inkMaterial(0.007, 0x241a26), lockInk = new T.MeshBasicMaterial({ color: 0x241a26, side: T.BackSide });
-lockInk.onBeforeCompile = sh => { swayPatch(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * 0.0045;'); }; lockInk.customProgramCacheKey = () => 'lockink';
-const HMAT = new Map();
-function hairMat(color, tip) { // locks run darker at the root and melt into a second colour at the tip
-  const key = color + tip; let m = HMAT.get(key); if (m) return m;
-  // jet black reads as a hole in the picture: anime black hair is a deep ink blue that still shows its locks and shine
-  const hc = C(color), hl = hc.r * 0.3 + hc.g * 0.59 + hc.b * 0.11; if (hl < 0.03) hc.lerp(C('#2a3052'), 0.7);
-  m = new T.MeshToonMaterial({ color: hc, gradientMap: GRAD }); const tc = C(tip);
-  m.onBeforeCompile = sh => { patchAnime(sh, 1); swayPatch(sh); sh.uniforms.uTip = { value: tc };
-    sh.vertexShader = 'attribute float lockU; attribute float ridge; varying float vLU; varying float vRidge;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLU = lockU; vRidge=ridge;');
-    sh.fragmentShader='uniform vec3 uTip; varying float vLU; varying float vRidge;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      gHair=1.;
-      float across=abs(vRidge);
-      float core=1.-smoothstep(.45,1.,across);
-      float sheen=1.-smoothstep(.035,.085,abs(vLU-.54+.07*vRidge));
-      float streak=smoothstep(.972,1.,cos(16.*vRidge+vLU*2.));
-      diffuseColor.rgb*=mix(.48,1.04,core)*mix(.72,1.,smoothstep(.1,.38,vLU));
-      diffuseColor.rgb=mix(diffuseColor.rgb,uTip,smoothstep(.55,1.,vLU)*.41);
-      diffuseColor.rgb+=vec3(.065,.069,.09)*(sheen*.57+streak*.15)*core;
-    `);
-  };
-  m.customProgramCacheKey = () => 'hairtip'; HMAT.set(key, m); return m;
-}
-function makeHair(ch, look, style) {
-  const hc = look.hair || '#e8e8f0', tip = look.tip || hex(C(hc).lerp(C(look.accent || look.eye || '#8fd3ff'), 0.42).lerp(C('#ffffff'), 0.22));
-  const g = hairGeo(style,look.modern?0:look.avatar), m = new T.Mesh(g, hairMat(hc, tip)); m.castShadow = true; const ink = new T.Mesh(g, lockInk); ch.face.add(m, ink); ch.gear.hair = m; ch.gear.hairInk = ink;
-}
-
 const _d = new T.Vector3(), _up = new T.Vector3(0, 1, 0), _q1 = new T.Quaternion(), _q2 = new T.Quaternion(), _q3 = new T.Quaternion();
-// look: { skin, hair, style, coat, trim, legs, boots, eye, face (0-7), scarf, cape, sword, height }
 // guns and a bat, in the sword's frame: the grip in the fist, the barrel along +y (down the arm when aiming), the grip down -z
 const _gm = {}; let GUNS = null; const GR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('gr') || '0,3.1416,1.5708').split(',').map(Number); // the hand frame: barrel down the arm, grip down
 function gunModels() {
@@ -784,28 +307,42 @@ function fieldSplint(){
 // Only the player's Shibu can resolve to the first knight wardrobe.
 // Elias and Leo have dedicated story meshes with their own garments.
 export function nonPlayerLook(look){
-  if(look.avatar!==1||look.modern||look.relation==='Elias'||look.relation==='Leo')return look;
+  if(+look.avatar!==1||look.relation==='Elias'||look.relation==='Leo')return look;
   return {...look,avatar:6};
 }
+// Older saves and ambient actors can supply only a hair style and dyes.
+// Resolve those records once, without changing the saved look or hero identity.
+const styleWardrobe=new Map([
+  ['bob',2],['twin',3],['ponytail',3],['pony',3],['long',4],['bun',4],
+  ['braids',5],['afro',5],['twists',5],['curly',5],['locs',5],['cornrows',5],
+  ['short',6],['spiky',6],['hood',6]
+]);
 export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) {
   if(look.relation)look=nonPlayerLook(look);
-  if (look.avatar && !look.modern) look={...look,...suits[look.avatar]};
+  let avatar=+look.avatar;
+  const legacy=!!look.modern||!suits[avatar];
+  if(legacy){
+    const role=look.relation && TPL.knight.findIndex(k=>k?.stories?.[look.relation]);
+    if(role>0)avatar=role;
+    else if(!suits[avatar])avatar=styleWardrobe.get(look.style) || 2+Math.abs(look.face|0)%5;
+  }
+  const dyes=legacy&&!look.relation ? {cloth:look.coat,hair:look.hair,trim:look.trim,iris:look.eye} : null;
+  look={...look,...suits[avatar],avatar,modern:false};
   const root = new T.Group(), body = skClone(TPL.scene); root.add(body);
   let mesh = null; body.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; });
-  const style = (PROC_HAIR[look.style] || HAIR[look.style]) ? look.style : STYLE_MAP[look.style] || 'spiky';
   const age=ages.includes(look.age)?look.age:18;
   const youth=(18-age)/6;
-  // The common body, one costume and one facial sculpt share a single draw.
-  const want = [suits[look.avatar]?look.avatar:0,7+ages.indexOf(age)];
-  const order=!look.modern && TPL.knight?.[look.avatar];
+  const order=TPL.knight[avatar];
   const knight=order?.stories?.[look.relation]?.() ||
     (!look.relation && age===18 && order?.college?.()) ||
     (age===12 && order?.apprentice) || order;
-  const geo = knight ? (look.sword===false?(knight.empty||(look.unarmedScene&&knight.unarmed)||knight.sheathed):knight.geometry) : geoFor(want), lo = !knight && lazyActions && MS.supported ? geoLo(want) : null;
-  mesh.geometry = geo; mesh.material = knight ? knightMaterial(knight,youth,look.avatar,look.relation,look.stitch,look.wool) : bodyMaterial(look); mesh.castShadow = true; mesh.frustumCulled = false;
-  // Story companions use the embroidered costume shader instead of
-  // patchAnime. Only their free-camera view may veil a foreground body.
-  if(knight&&look.relation){
+  const unarmed=look.unarmedScene||legacy;
+  const geo=look.sword===false ? knight.empty || (unarmed && knight.unarmed) || knight.sheathed : knight.geometry;
+  mesh.geometry=geo;
+  mesh.material=knightMaterial(knight,youth,avatar,look.relation,look.stitch,look.wool,{moonlit:MOONLIT,scenic:SCENIC,dyes});
+  mesh.castShadow=true;
+  mesh.frustumCulled=false;
+  if(look.relation||legacy){
     const costume=mesh.material.onBeforeCompile;
     mesh.material.onBeforeCompile=(shader,renderer)=>{
       costume(shader,renderer);
@@ -814,68 +351,47 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
     };
     mesh.material.customProgramCacheKey=()=>'embroidered-companion';
   }
-  const ink = knight ? null : new T.SkinnedMesh(geo, characterInk(look.avatar));
-  if(ink){ink.bind(mesh.skeleton, mesh.bindMatrix); ink.frustumCulled = false; mesh.parent.add(ink);}
-  // Even with frustum culling off, Three sorts a SkinnedMesh by its own
-  // sphere. A null sphere skins every vertex on the CPU on first sight,
-  // once for the body and again for the outline. Both share the same
-  // authored sort center. Keep the spheres independent of the template.
-  // Draw outlines after opaque surfaces even if a moving limb shifts the
-  // computed sort centre. This also keeps close facial contours stable.
-  if(ink)ink.renderOrder=1;
-  mesh.boundingSphere = geo.boundingSphere.clone();
-  if(ink)ink.boundingSphere = geo.boundingSphere.clone();
+  // Avoid skinning every vertex on the CPU for the initial sort.
+  mesh.boundingSphere=geo.boundingSphere.clone();
   const bones = {}; mesh.skeleton.bones.forEach(b => { bones[bk(b.name)] = b; });
   const k = (look.height || 1.78) / (TPL.height + 0.14); body.scale.setScalar(k);
   // Grow the legs and reach independently. Compensate at the hips so
   // the soles stay on the ground, and at the head to preserve face width.
   const LEG=look.leg||1.19-.235*youth;
-  const width=(knight?[0,1.075,.927,.964,.932,1.004,1.036][look.avatar]:1.035)-.147*youth,head=look.head||(knight ? (look.avatar===1 ? .646+.227*youth : .699+.174*youth) : .77+.242*youth);
+  const width=[0,1.075,.927,.964,.932,1.004,1.036][avatar]-.147*youth;
+  const head=look.head||(avatar===1 ? .646+.227*youth : .699+.174*youth);
   body.scale.x*=width;
-  const stature=knight?[0,1,.951,.981,1.012,.993,1][look.avatar]:1;
+  const stature=[0,1,.951,.981,1.012,.993,1][avatar];
   body.scale.multiplyScalar(stature);
-  const skullWidth=head*(knight&&look.avatar===1?1-.053*(1-youth):1);
+  const skullWidth=head*(avatar===1?1-.053*(1-youth):1);
   bones['DEF-head'].scale.set(skullWidth/width,head,head);
   for (const sd of ['L','R']){
     bones['DEF-thigh'+sd].scale.set(.96,LEG,.96);
     bones['DEF-foot'+sd].scale.set(.9/.96,.9/LEG,.9/.96);
-    const tailored=knight && look.avatar>=2 && look.avatar<=5;
+    const tailored=avatar>=2 && avatar<=5;
     // A child's palm should still reach below the belt. Distribute the
     // reach between arm and forearm and keep the glove large enough to grip.
-    const palm=knight ? (tailored ? .91 : .98)-.05*youth : .92-.072*youth;
+    const palm=(tailored ? .91 : .98)-.05*youth;
     bones['DEF-hand'+sd].scale.setScalar(palm);
-    const reach=knight?1.109-.095*youth:1.055-.125*youth;
+    const reach=1.109-.095*youth;
     bones['DEF-upper_arm'+sd].scale.set(.965-.055*youth,reach,.965-.055*youth);
-    if(knight)bones['DEF-forearm'+sd].scale.y=1.054;
+    bones['DEF-forearm'+sd].scale.y=1.054;
   }
   body.position.y=.96*(LEG-1)*body.scale.y;
   const mixer = new T.AnimationMixer(body), acts = {};
   const ch = { root, body, mesh, bones, mixer, acts, cur: null, w: {}, look, gear: {}, blinkT: 2 + Math.random() * 3, swingT: 0, swingK: 0, t: Math.random() * 10 };
   if (!lazyActions) for (const name of Object.keys(TPL.clips)) action(ch, name);
-  // Track only per-rig allocations at creation. Body and hair geometry,
-  // face textures and toon materials are shared, as are some attachments.
+  // Geometry and texture atlases are shared.
   // Traversing the rig at removal would also catch borrowed scene objects.
   const owned = [mesh.skeleton, mesh.material];
-  const own = resource => { owned.push(resource); return resource; };
   ch.dispose = (retainMaterial = null) => {
     for (const resource of owned) if (resource !== retainMaterial) resource.dispose();
     owned.length = 0;
   };
-  ch.hairStyle = style;
+  ch.hairStyle = look.style;
   // A full-model studio portrait only needs this skeleton for retargeting.
   if (poseOnly) { ch.blinkT = Infinity; return ch; }
-  const toon = (color, o = {}, kind = 0) => animeMat(color, o, kind);
   const hang = (bone, m) => { bones[bone].add(m); return m; };
-  if (!knight && look.scarf) { // a scarf round the neck, its tail down the back
-    const s = new T.Group(), m = toon(look.scarf, { side: T.DoubleSide });
-    const ring = new T.Mesh((gearGeo.scarf ??= new T.TorusGeometry(0.105, 0.05, 8, 16)), m); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 1.15, 0.8); s.add(ring);
-    const tail = new T.Mesh((gearGeo.scarfTail ??= new T.BoxGeometry(0.09, 0.42, 0.03).translate(0, -0.21, 0)), m); tail.position.set(0.07, -0.02, -0.11); tail.rotation.x = 0.25; s.add(tail); ch.gear.tail = tail;
-    s.position.y = 0.03; hang('DEF-neck', s); ch.gear.scarf = s;
-  }
-  if (!knight && look.cape) { // a short cape off the shoulders, in panels so it can sway
-    const m = toon(look.cape, { side: T.DoubleSide }), cg = own(new T.PlaneGeometry(0.5, 0.8, 4, 6)); cg.translate(0, -0.4, 0);
-    const cape = new T.Mesh(cg, m); cape.position.set(0, 0.16, -0.13); cape.rotation.x = 0.16; hang('DEF-spine003', cape); ch.gear.cape = cape; cape.castShadow = true;
-  }
   if (look.sword !== false) { // a blade for the right hand
     const sw = new T.Group(), bladeG = weaponModel('blade',look.blade);
     sw.add(bladeG);
@@ -903,46 +419,30 @@ export function makeCharacter(look = {}, poseOnly = false, lazyActions = false) 
       /* the short sword of a pair, in the left hand */
       const off = weaponModel('blade', look.blade); off.visible = false; off.scale.setScalar(.78); off.position.set(.026, .098, .004); off.quaternion.copy(HILT_L); hang('DEF-handL', off); ch.offBlade = off; }
   }
-  if(knight){
-    ch.stature=stature;
-    ch.helmet=knight.helmet;
-    if(ch.setWep){
-      const equip=ch.setWep;
-      ch.setWep=(id,step=3,unarmedScene=false)=>{
-        const beforeBlade=knight.empty&&step<3;
-        equip(beforeBlade||unarmedScene?'fist':id);
-        // The hilt and scabbard are part of the body mesh, independent of the hand prop.
-        mesh.geometry=beforeBlade?(step===0?knight.empty:knight.bell)
-          :unarmedScene?(knight.bell||knight.unarmed||knight.geometry)
-          :ch.wep==='blade'||ch.wep==='twin'?knight.geometry:knight.sheathed;
-      };
-    }
-    ch.face=new T.Group();
-    ch.face.applyMatrix4(TPL.headInv);
-    bones['DEF-head'].add(ch.face);
-    if(look.relation==='Nettle')ch.face.add(nettleComb());
-    if(look.relation==='Pell')ch.face.add(pellFrames());
-    if(look.relation==='Bram')ch.face.add(bramCap());
-    if(look.relation==='Ilsa')ch.face.add(registrarHat());
-    ch.mantle=mesh.material.userData.motion;
-    ch.gaze=mesh.material.userData.gaze;
-    ch.mantleStride=mesh.material.userData.stride;
-    ch.setEyes=closed=>{ch.mantle.z=Number(closed)};
-    return ch;
+  ch.stature=stature;
+  ch.helmet=knight.helmet;
+  if(ch.setWep){
+    const equip=ch.setWep;
+    ch.setWep=(id,step=3,unarmedScene=false)=>{
+      const beforeBlade=knight.empty&&step<3;
+      equip(beforeBlade||unarmedScene?'fist':id);
+      // The hilt and scabbard are part of the body mesh, independent of the hand prop.
+      mesh.geometry=beforeBlade?(step===0?knight.empty:knight.bell)
+        :unarmedScene?(knight.bell||knight.unarmed||knight.geometry)
+        :ch.wep==='blade'||ch.wep==='twin'?knight.geometry:knight.sheathed;
+    };
   }
-  ch.eyes = makeEyes(ch, look, youth); makeHair(ch, look, style);
-
-  if (look.tails !== false && !lazyActions) { // the coat's skirts: open at the front, flaring to the knee, trimmed at the hem; they stream back as you run
-    const AZ = 16, YS = 12, pos = [], col = [], idx = [], cg2 = C('#cfc4ff'), cc = C(look.coat || '#1d2740'), ct = C(look.trim || '#c23b3b'), cd = cc.clone().multiplyScalar(0.8);
-    for (let i = 0; i <= AZ; i++) { const az = 0.42 + (i / AZ) * (Math.PI * 2 - 0.84); for (let j = 0; j <= YS; j++) { const d = j / YS, fl = 1.02 + d * 0.42 + Math.sin(az * 4) * 0.03 * d; pos.push(Math.sin(az) * 0.215 * fl, 1.125 - d * (0.5 + 0.06 * Math.cos(az)), -0.01 + Math.cos(az) * 0.135 * fl); const c = j === YS ? ct : j === YS - 1 ? cg2 : (i % 4 === 0 ? cd : cc); col.push(c.r, c.g, c.b); } }
-    for (let i = 0; i < AZ; i++) for (let j = 0; j < YS; j++) { const a = i * (YS + 1) + j, b = a + YS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const g = own(new T.BufferGeometry()); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const tails = new T.Mesh(g, animeMat('#ffffff', { vertexColors: true, side: T.DoubleSide })); tails.castShadow = true; tails.userData.base = Float32Array.from(pos);
-    const hold = new T.Group(); hold.applyMatrix4(TPL.hipsInv); hold.add(tails, new T.Mesh(g, hairInk)); bones['DEF-hips'].add(hold); ch.gear.tails = tails;
-  }
-  ch.setEyes = shutNow => { for (const e of ch.eyes) e.material = shutNow ? e.userData.shut : e.userData.open; };
-  ch.lodLo = false; const hair = ch.gear.hair, hairHi = hair && hair.geometry, hairLo = lazyActions && hair && MS.supported ? loGeo(hairHi) : null;
-  ch.lod = far => { if (far === ch.lodLo) return; ch.lodLo = far; if (lo) mesh.geometry = ink.geometry = far ? lo : geo; if (hairLo) hair.geometry = far ? hairLo : hairHi; if (ch.gear.hairInk) ch.gear.hairInk.visible = !far; };
+  ch.face=new T.Group();
+  ch.face.applyMatrix4(TPL.headInv);
+  bones['DEF-head'].add(ch.face);
+  if(look.relation==='Nettle')ch.face.add(nettleComb());
+  if(look.relation==='Pell')ch.face.add(pellFrames());
+  if(look.relation==='Bram')ch.face.add(bramCap());
+  if(look.relation==='Ilsa')ch.face.add(registrarHat());
+  ch.mantle=mesh.material.userData.motion;
+  ch.gaze=mesh.material.userData.gaze;
+  ch.mantleStride=mesh.material.userData.stride;
+  ch.setEyes=closed=>{ch.mantle.z=Number(closed)};
   return ch;
 }
 
@@ -2019,25 +1519,6 @@ export function animate(ch, dt, st = {}) {
       speech=phrase*Math.max(0,.43+.38*Math.sin(19*t)+.18*Math.sin(31*t));
     }
     ch.mantle.w+=(speech-ch.mantle.w)*(1-Math.exp(-dt*26));
-  }
-  if (ch.gear.cape) { const pa = ch.gear.cape.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const y = -pa.getY(i); pa.setZ(i, -y * (0.12 + Math.min(0.6, sp * 0.1)) + Math.sin(ch.t * 3 + y * 5 + pa.getX(i) * 3) * 0.035 * y * (1 + sp * 0.3)); } pa.needsUpdate = true; ch.gear.cape.geometry.computeVertexNormals(); }
-  if (ch.gear.tails && (sp > 0.05 || ch.tailsMoved || (ch.tailF = (ch.tailF | 0) + 1) % 3 === 0)) { const g = ch.gear.tails.geometry, pa = g.attributes.position.array, b = ch.gear.tails.userData.base, back = Math.min(0.22, sp * 0.034);
-    for (let i = 0; i < pa.length; i += 3) { const d = (1.125 - b[i + 1]) * 2, w = Math.sin(ch.t * (2.2 + sp * 0.8) + b[i] * 9 + b[i + 2] * 7) * (0.012 + Math.min(0.03, sp * 0.006)) * d; pa[i] = b[i] * (1 + w); pa[i + 2] = b[i + 2] * (1 + w) - d * d * back; pa[i + 1] = b[i + 1] + d * d * back * 0.35; }
-    g.attributes.position.needsUpdate = true; ch.tailsMoved = sp > 0.05; }
-  if (ch.gear.tail) ch.gear.tail.rotation.x = 0.25 + Math.min(0.9, sp * 0.16) + Math.sin(ch.t * 4) * 0.08;
-  if (st.talk || ch.speech) animateMouth(ch, dt, st.talk && !st.gentle, st.perform ? st.voiceLevel : null);
-  // Tighten the eyes through a cut, then relax back into the idle pose.
-  // Keep the eye centre fixed and leave shared materials untouched.
-  if(ch.eyes && !ch.lodLo){
-    const target=st.gentle?0:ch.swingT>0||st.cast||st.aim?1:0;
-    if(target || ch.focus){
-      ch.focus=(ch.focus||0)+(target-(ch.focus||0))*(-Math.expm1(-dt*(target?23:10)));
-      if(ch.focus<.002)ch.focus=0;
-      for(const eye of ch.eyes){
-        eye.scale.y=1-.165*ch.focus;
-        eye.position.y=1.925*(1-eye.scale.y);
-      }
-    }
   }
   if(st.vigil){
     const shut=st.vigil.shut;

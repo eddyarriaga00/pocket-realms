@@ -278,6 +278,14 @@ def check_spectacles(actor):
     hair=BVHTree.FromPolygons(coords,[p.vertices[:] for p in mesh.polygons if p.material_index==3])
     if min(hair.find_nearest(v)[3] for v in wire)<.004:
         raise ValueError('Hair crosses glasses on '+actor.name)
+    if (actor.vertex_groups.get('Tide pin') is not None)!=(actor.name=='Shino'):
+        raise ValueError('Silver blossom on the wrong costume for '+actor.name)
+    if actor.name=='Shino':
+        pin=points('Tide pin')
+        if min(hair.find_nearest(v)[3] for v in pin)>.004:
+            raise ValueError('Blossom does not meet the temple hair')
+        if min((v-w).length for v in pin for w in wire)<.008:
+            raise ValueError('Silver drops cross the spectacles')
     if actor.name=='Amelia':
         slide=points('Ribbon slide')
         if min(hair.find_nearest(v)[3] for v in slide)>.004:

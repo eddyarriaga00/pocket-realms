@@ -4,7 +4,7 @@ import {kilnBuilding,kilnLamp} from './cinderfall.js';
 import {glassbackRig} from './glassback.js';
 import {companionModel,fieldHare} from './companions.js';
 export {horse} from './horse.js';
-import {boar,revenant} from './predators.js';
+import {boar,revenant,weathered} from './predators.js';
 import {maw} from './maw.js';
 // PocketRealms 3D: everything that is not a person. Trees, rocks, buildings and creatures are built in code from
 // simple shapes, painted per vertex and shaded in flat toon bands so they sit with the anime characters.
@@ -581,6 +581,7 @@ export const CREATURE = {
   /* The red oni: twice a man's height, horned and tusked, in an indigo wrap, with an iron-studded club. */
   oni() {
     const k = kit(), sk = k.c('#5a1e1b'), lt = k.c('#74312a'), dk = k.c('#220909'), cloth = k.c('#14131b'), bone = k.c('#b5a995'), rope = k.c('#4a4136'), paper = k.c('#a39a8b', { side: T.DoubleSide }), hair = k.c('#1d1620'), iron = k.c('#3a3d48'), wood = k.c('#4a3328');
+    for(const m of [sk,lt,cloth,bone,hair,wood])weathered(m);
     const mkLeg = s => { const g = grp(ink(cyl(0.21, 0.17, 0.6, sk, 0, -0.3, 0, 9)), ink(cyl(0.17, 0.13, 0.55, sk, 0, -0.84, 0, 9)), ink(scl(sph(0.17, dk, 0, -1.1, 0.1, 8, 6), 1.05, 0.6, 1.7)), cyl(0.18, 0.18, 0.08, iron, 0, -0.98, 0, 9)); g.position.set(s * 0.27, 1.2, 0); return g; };
     const legL = mkLeg(1), legR = mkLeg(-1);
     const mkArm = s => { const fore = grp(ink(cyl(0.16, 0.2, 0.56, sk, 0, -0.28, 0, 9)), ink(sph(0.21, sk, 0, -0.62, 0, 9, 7)), cyl(0.21, 0.21, 0.1, iron, 0, -0.42, 0, 9)); fore.position.y = -0.62;

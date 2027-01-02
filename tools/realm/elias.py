@@ -49,13 +49,13 @@ for side in (-1,1):
         # Silver waves reach over the rolled collar. Vary length and curl
         # within each tuft to keep the two sides from meeting in a point.
         wave=sin(8*t+side*.57)
-        low=1.485+.191*t**1.18+.02*wave+.028*sin(4*j+side)
+        low=1.563+.119*t**1.32+.012*wave+.017*sin(4*j+side)
         reach=.258-.093*t*t
         sweep('Elias beard',[(x,h+.005,d-.009),(x,h-.017,d+.012),
              (.95*x,h-.052,max(d+.019,.197-.079*t*t)),
              (.91*x+.014*wave,1.696+.056*t,.221-.064*t*t),
-             (.58*x+.022*wave,(1.684+low)*.5,reach+.007*sin(j)),
-             (.45*x+.009*side+.023*sin(6*t+side),low,reach-.018+.018*sin(3*j))],
+             (.71*x+.019*wave,(1.684+low)*.5,reach+.014*sin(j)),
+             (.56*x+.006*side+.019*sin(6*t+side),low,reach-.032+.016*sin(3*j))],
              lambda u:.013*(.018+sin(pi*u)**.89),keeper_chin,25,.69,2,5)
     # Curl a second layer across the gap between the cheek and the chin.
     for j in range(13):
@@ -84,8 +84,8 @@ for side in (-1,1):
         sweep('Elias curls',[(x,1.774+.048*t,.174-.027*t),
               (x+.008*sin(j),1.733+.035*t,.211-.041*t),
               (x*.72,1.685+.027*t,.24-.048*t),
-              (x*.81+.012*sin(7*t),1.612+.072*t,.269-.064*t),
-              (x*.49+.033*cos(6*t),1.465+.174*t+.033*sin(j*2),.254-.048*t+.017*wave)],
+              (x*.81+.012*sin(7*t),1.636+.06*t,.269-.064*t),
+              (x*.49+.033*cos(6*t),1.55+.11*t+.021*sin(j*2),.254-.048*t+.017*wave)],
               lambda u:.0045*(.03+sin(pi*u)**.8),keeper_chin,25,.67,2,3)
     # Longer hair in the height-chart illustration falls over the nape.
     # Transfer weight to the neck below the ear so it clears the mantle.
@@ -102,9 +102,10 @@ for side in (-1,1):
               ((.187+layer)*s,1.97,-(.182+layer)*c-.012),
               ((.184+layer+.017*wave)*s,1.848+.023*wave,-(.201+layer)*c-.027+.02*drift),
               ((.161+layer+.026*drift)*s+.023*wave,1.737,-(.193+layer)*c-.032-.014*wave),
-              ((.19+layer)*s-.026*wave,1.639+.033*wave,-(.215+layer)*c-.058+.027*drift),
-              (.166*s+.053*wave,1.452+.114*sin(a)+.081*cos(j*3+side),-.248*c-.079+.035*wave)],
-              lambda u:(.008 if fine else .026)*(.016+sin(pi*u)**.82),nape,25,.58,2,3 if fine else 5)
+              ((.188+layer)*s-.018*wave,1.645+.033*wave+.076*sin(a)**4,-(.218+layer)*c-.074+.023*drift),
+              ((.201+.02*drift)*s,1.551+.153*sin(a)**4+.033*wave,-.256*c-.085+.022*wave),
+              (.177*s+.036*wave,1.464+.216*sin(a)**4+.039*cos(j*3+side),-.267*c-.144+.048*wave)],
+              lambda u:(.008 if fine else .026)*(.016+sin(pi*u)**.91),nape,25,.58,2,3 if fine else 5)
     # Diagonal outer locks continue the crown around the occiput.
     for j in range(9):
         t=j/8
@@ -115,8 +116,76 @@ for side in (-1,1):
         sweep('Elias cascade',[arc(a+.33,2.096,.11),arc(a+.24,2.027+.016*w,.193),
               arc(a+.08,1.952,.224),arc(a-.15,1.883+.023*w,.232),
               arc(a-.18,1.799,.211+.016*w),arc(a+.07,1.703+.056*w,.247),
-              arc(a-.03,1.582+.08*w,.286)],
+              arc(a-.03,1.584+.054*w+.111*t,.289-.071*t**4)],
               lambda u:(.013+.006*w)*(.02+sin(pi*u)**.8),nape,25,.49,2,4)
+    # High off-centre part. The near locks turn away from the brow,
+    # the long outer layers fold back into the cascade behind the ear.
+    for j in range(15):
+        t=j/14
+        v=sin(4.7*j+side)
+        lift=.011*v+.011*side
+        part=-.022+.014*t
+        guide=[(part,2.122,.082-.16*t),
+               (part+.045*side,2.183+lift,.124-.205*t),
+               (side*(.099+.012*t),2.155+lift,.179-.291*t),
+               (side*(.157+.019*t),2.085+lift+.024*t,.165-.324*t),
+               (side*(.191+.014*v),2.022+.027*t,.109-.278*t),
+               (side*(.205+.013*v),1.982+.049*t+.019*v,.018-.21*t),
+               (side*(.173+.04*t),1.929+.024*v,-.086-.154*t)]
+        sweep('Elias silver part',guide,lambda u:(.026+.006*v)*(.012+sin(pi*u)**.87),
+              6,25,.54,2,5)
+        if not j%2:
+            fine=[(x+.012*side*sin(pi*k/6),h+.016*sin(k*.78+t),z+.012*cos(t*4+k*.4))
+                  for k,(x,h,z) in enumerate(guide)]
+            sweep('Elias silver wisps',fine,lambda u:.004*(.02+sin(pi*u)**.76),6,25,.6,2,3)
+    # Bridge the part to the roots. Grow diagonal wisps from the
+    # hairline so the smooth inner cap never ends in a straight band.
+    for j in range(14):
+        t=j/13
+        v=sin(3.65*j+side)
+        x=side*(.003+.126*t)-.009
+        z=.166-.048*t*t
+        h=2.029-.032*t*t+.006*v-.009*cos(8*t)
+        sweep('Elias silver roots',[(x,h,z-.058),
+              (x+.002*side,h+.019,z+.018),
+              (x+.029*side,2.111-.051*t+.009*v,z+.016),
+              (x+.064*side,2.136-.094*t+.012*v,z-.034),
+              (side*(.14+.05*t),2.132-.087*t,.08-.074*t),
+              (side*(.18+.02*t),2.066-.045*t,-.033-.031*t)],
+              lambda u:(.016+.005*v)*(.02+sin(pi*u)**.72),6,25,.47,2,5)
+    # Overlap the upper edge with small locks from behind the part.
+    # These narrower ends break up the regular contour over each temple.
+    for j in range(11):
+        t=j/10
+        v=sin(5.2*j+side)
+        x=side*(.016+.128*t)-.013
+        z=.183-.044*t*t
+        h=2.033-.043*t*t+.016*v
+        sweep('Elias silver fringe',[(-.012+side*.049*t,2.119,.081),
+              (x*.59,2.139-.022*t,z-.012),
+              (x+.017*side,2.099-.019*t,z+.016),
+              (x+.024*side,2.066-.032*t+.006*v,z+.009),
+              (x+.012*side,h,z-.002+.012*v),
+              (x+.021*side,h-.018,z-.031)],
+              lambda u:(.006+.004*v)*(.016+sin(pi*u)**.9),6,25,.52,2,4)
+    # Loosen a couple of locks just above the brow, keeping eyes clear.
+    for j in range(5):
+        t=j/4
+        sweep('Elias brow',[(-.028,2.128,.101),(.009*side-.022,2.122,.157),
+              (side*(.057+.054*t),2.093+.012*side,.201-.026*t),
+              (side*(.104+.037*t),2.047+.019*t,.187-.023*t),
+              (side*(.128+.037*t),1.992+.011*sin(j*4),.154-.017*t),
+              (side*(.145+.026*t),1.907+.086*t+.016*side,.105-.074*t)],
+              lambda u:(.005+.01*t)*(.025+sin(pi*u)**.85),6,25,.47,3,5)
+    if side==1:
+        # A couple of uneven curls ride over the part instead of sitting
+        # in the same row as the main sweep.
+        for j in range(4):
+            t=j/3
+            sweep('Elias silver wisp',[(-.04,2.111,.103),(-.018,2.152,.158),
+              (.033+.029*t,2.115+.013*t,.207),(.061+.027*t,2.064,.209-.018*t),
+              (.093+.025*t,2.019+.024*t,.173),(.075+.068*t,1.977+.047*t,.163-.026*t)],
+              lambda u:(.007+.004*cos(j*5))*(.01+sin(pi*u)**.92),6,25,.5,2,4)
     # Connect the swept temple hair to the nape with overlapping waves.
     for j in range(8):
         t=j/7
@@ -126,8 +195,17 @@ for side in (-1,1):
               (side*(.181+.03*t),1.954+.023*v,.074-.183*t),
               (side*(.173+.026*v),1.862+.037*t,.068-.184*t),
               (side*(.19+.024*v),1.786+.038*v,.015-.16*t),
-              (side*(.151+.036*v),1.664+.105*t+.042*v,.042-.16*t)],
+              (side*(.151+.036*v),1.703+.059*t+.027*v,.042-.16*t)],
               lambda u:(.008+.006*cos(5*j))*(.02+sin(pi*u)**.8),nape,25,.57,2,4)
+    # Short, curled hairs blend the moustache into the cheek.
+    for j in range(9):
+        t=j/8
+        x=side*(.053+.057*t)
+        z=.146-.043*t
+        sweep('Elias stubble',[(x,1.838+.027*t,z-.023),
+              (x,1.828+.025*t,z+.003),(.92*x,1.804+.022*t,z+.014),
+              (.89*x,1.78+.018*t+.009*sin(j),z+.031)],
+              lambda u:.008*(.01+sin(pi*u)**.63),6,25,.56,2,4)
     for j in range(9):
         t=j/8
         h=1.853-.014*t+.0025*sin(5*j+side)

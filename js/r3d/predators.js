@@ -1,6 +1,42 @@
 // Cross sections along a curved centreline. Batch by moving joint, not by colour.
 import * as T from 'three';
 
+// Apply wear in each moving piece's own coordinates. The same finish works
+// on the carved masks without UVs and on the hand-built creature rigs.
+// Emissive cues and the void behind the eyes are separate materials.
+export function weathered(material){
+  material.onBeforeCompile=shader=>{
+    const varying='varying vec3 vCarving;\n';
+    shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vCarving=position;');
+    shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 piece=vCarving;
+      float span=length(fwidth(piece));
+      float closeup=1.-smoothstep(.003,.014,span);
+      if(closeup>0.){
+        float pale=smoothstep(.06,.29,dot(diffuseColor.rgb,vec3(.25,.62,.13)));
+        vec2 grainUV=piece.xy+piece.z*vec2(.67,.36);
+        vec3 cloud=fract(floor(piece*225.)*vec3(.1031,.11369,.13787));
+        cloud+=dot(cloud,cloud.yzx+17.17);
+        float grit=fract((cloud.x+cloud.y)*cloud.z);
+        float patina=sin(dot(grainUV,vec2(38.,17.))+sin(grainUV.y*62.));
+        // Fine branching stains in ivory. Dark robes carry a streaked nap.
+        float vein=abs(sin(dot(grainUV,vec2(43.,-26.))+patina*.91+.12*grit));
+        float crack=(1.-smoothstep(.012,.11,vein))*smoothstep(-.34,.73,patina);
+        float pits=smoothstep(.94,.99,grit);
+        float ribs=sin(grainUV.x*238.+patina*1.5+grainUV.y*11.);
+        float micro=1.-smoothstep(.0016,.005,span);
+        vec3 glaze=vec3(.91,.88,.83)+vec3(.09,.11,.14)*patina;
+        glaze-=micro*(.35*crack+.28*pits+.12*(grit-.5));
+        vec3 nap=vec3(.96,.98,1.06)*(.96+.15*patina+micro*(.13*ribs+.24*(grit-.5)));
+        diffuseColor.rgb*=mix(vec3(1.),mix(nap,glaze,pale),closeup);
+      }
+    `);
+  };
+  return material;
+}
+
 export function sculpt(){
   const p=[],colors=[],indices=[],uv=[];
   function sweep(color,rings,n=8){
@@ -53,7 +89,12 @@ export function surface(fur){
       if(noise()<.14)strand=noise();
       const k=fur?165+68*strand+22*noise():noise()<.036?126:204+51*noise();
       const i=(y*128+x)*4;
-      pixels[i]=pixels[i+1]=pixels[i+2]=k;
+      // Periodic slate veins across scales, with a warm mineral edge.
+      const phase=2*Math.PI/128;
+      const seam=fur?0:Math.max(0,Math.cos((3*x+2*y)*phase+1.2*Math.sin(5*y*phase))-.8)*.94;
+      pixels[i]=k*(1-.72*seam);
+      pixels[i+1]=k*(1-.9*seam);
+      pixels[i+2]=k*(1-seam);
       pixels[i+3]=255;
     }
   }
@@ -159,7 +200,7 @@ function lantern(){
 let lanternParts;
 export function revenant(tint){
   const [mask,teeth,coals,ash]=lanternParts??=lantern();
-  const bone=new T.MeshStandardMaterial({vertexColors:true,map:surface(false),roughness:.73});
+  const bone=weathered(new T.MeshStandardMaterial({vertexColors:true,map:surface(false),roughness:.73}));
   const glow=fire(tint||0xff4711);
   const root=new T.Group(),head=new T.Mesh(mask,bone),jaw=new T.Mesh(teeth,bone);
   const veil=new T.Mesh(ash,bone);

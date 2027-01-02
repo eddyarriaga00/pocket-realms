@@ -228,6 +228,14 @@ def scholar_wrap(r,t):
     # Lift the silver rim at each arm opening.
     rise+=.062*side**3*q**4
     back=max(0,-cos(2*pi*t))
+    # Unfold the wave over the shoulder instead of pinching a frontal
+    # projection at the deltoid. Use the blue panel to the right of
+    # the painted collar, clear of the chin, brooch and inner shirt.
+    arc=1-abs(1-4*min(t,1-t))
+    u=241+arc*(19+31*q+32*q**4)
+    # The shoulder rolls up before turning down to the hem. Keep
+    # that roll on plain wool and unfold the crest below the turn.
+    v=208+12*arc+q*6+(q**4)*(18+95*arc-51*arc*arc)
     return x,h+rise,z-.039*back*sin(q*pi),u,v
 
 def rolled_trim(name,surface):
@@ -239,6 +247,27 @@ def rolled_trim(name,surface):
     grid(name,56,7,edge,4,7)
 grid('Wave capelet',56,10,scholar_wrap,4,18)
 rolled_trim('Silver shore',scholar_wrap)
+
+# Shino's silver blossom above the temple, with two enamel drops. The
+# pin runs through the bob and sits well outside the hinge of the glasses.
+sweep('Tide pin',[(-.121,2.011,.061),(-.147,2.012,.092),(-.18,2.018,.114)],
+      .005,6,7,steps=2,n=6)
+for k in range(5):
+    def blossom(row,t):
+        u=row/5
+        a=2*pi*k/5+.22
+        d=2*t-1
+        w=.012*d*(.08+sin(pi*u**1.45)**.74)
+        r=.036*u-.004*ease((u-.8)/.2)*(1-d*d)
+        x=r*sin(a)+w*cos(a)
+        z=.009*u*u+.005*abs(d)*sin(pi*u)
+        return -.179+.76*x-.65*z,2.018+r*cos(a)-w*sin(a),.114+.65*x+.76*z,474+7*d,192-8*u
+    grid('Tide pin',5,6,blossom,6,7,False)
+sphere('Tide enamel',(-.184,2.027,.121),(.01,.01,.01),6,13,8)
+for x,low in [(-.192,1.89),(-.204,1.926)]:
+    sweep('Tide pin',[(-.182,2.016,.113),(x,1.984,.105),
+          (x-.002,low+.024,.094),(x,low,.094)],.0024,6,7,steps=2,n=4)
+    sphere('Tide enamel',(x,low,.094),(.006,.014,.006),6,13,6)
 jewel(0,1.612,.213,.022,4)
 wear=heroes(3)
 # Wind a single bias-cut strip around the neck. Keep a deep front
@@ -331,6 +360,17 @@ for side in (-1,1):
             x,h,z,*_=scholar_wrap(.45+1.32*u+.4*sin(u*pi*2),a/(2*pi))
             guide.append((x+.002*sin(a),h+.002,z+.002*cos(a)))
         sweep('Tide silverwork',guide,lambda u:.0037*(.23+sin(pi*u)),4,7,steps=2)
+    # Curl the end of the silver braid into a breaking wave over each
+    # shoulder. Use the very same surface as the painted embroidery.
+    guide=[]
+    for k in range(19):
+        f=k/18
+        a=7.65*f
+        angle=side*(.973-(.35-.29*f)*cos(a))
+        r=1.43+(.93-.77*f)*sin(a)
+        x,h,z,*_=scholar_wrap(r,angle/(2*pi))
+        guide.append((x+.003*sin(angle),h+.003,z+.003*cos(angle)))
+    sweep('Wave curl',guide,lambda u:.0036*(.29+sin(pi*u)**.71),4,7,steps=1,n=5)
 wear=heroes(4)
 for side in (-1,1):
     for k in range(4):

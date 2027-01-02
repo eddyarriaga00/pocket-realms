@@ -5,7 +5,7 @@ import * as T from 'three';
 import {workshop} from './handcraft.js';
 import {plant,gripFrame,holdAt,reach} from './pose.js';
 
-export const LACE_SETTLED=4.2,SEAT=.27;
+export const LACE_SETTLED=4.2,SEAT=.22;
 const TIED=3.4;
 const ease=T.MathUtils.smoothstep,mix=T.MathUtils.lerp,UP=new T.Vector3(0,1,0),X=new T.Vector3(1,0,0);
 const gripL=gripFrame(.8,-.6,0,0,-.5,1),gripR=gripFrame(.8,-.6,0,0,-.5,-1);
@@ -125,7 +125,7 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
     }
   }
   // The shared gaze stops short of a grown man's eyes; lift the chin the rest of the way.
-  if(!free)B['DEF-head'].quaternion.multiply(spin.setFromAxisAngle(X,-.3*listen*(1-kneel)));
+  if(!free)B['DEF-head'].quaternion.multiply(spin.setFromAxisAngle(X,-.39*listen*(1-kneel)));
   if(free&&s.knot)knot.copy(s.knot);
   else{bootKnot(B,scale);s.knot=(s.knot||new T.Vector3()).copy(knot)}
 
@@ -145,7 +145,7 @@ export function performLace(kit,s,person,P,look,keeperActor,dt,tile,ground,gentl
     keeper.root.position.y+=kneel*(ground(at.x,at.z)+.056-at.y);
     keeper.root.position.x+=kneel*(knot.x-.13-at.x);
     for(const bone of ['DEF-spine001','DEF-spine002'])
-      K[bone]?.quaternion.multiply(spin.setFromAxisAngle(X,(.6-.36*listen)*kneel));
+      K[bone]?.quaternion.multiply(spin.setFromAxisAngle(X,(.665-.425*listen)*kneel));
     // Head down to the work: from the log you see the crown of it.
     K["DEF-neck"]?.quaternion.multiply(spin.setFromAxisAngle(X,-.32*listen*kneel));
     K["DEF-head"]?.quaternion.multiply(spin.setFromAxisAngle(X,(.45-.69*listen)*kneel));

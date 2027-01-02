@@ -60,8 +60,15 @@ async function loadBeast(wolf){
         '#include <color_fragment>',`#include <color_fragment>
           vec2 p=vec2(coatPos.x+coatPos.z*.46,coatPos.y);
           float fibre=p.x*239.+19.*sin(p.y*6.+p.x*3.)+4.*sin(p.x*74.+p.y*18.);
-          float weight=1.-smoothstep(.9,3.,fwidth(fibre));
-          float stroke=sin(fibre)+.5*sin(1.94*fibre+5.*p.y);
+          // Group short fibres in broader locks and filter the fine
+          // strands independently when the animal moves away.
+          float footprint=fwidth(fibre);
+          float weight=1.-smoothstep(.9,3.,footprint);
+          float wisps=1.-smoothstep(.46,1.55,footprint);
+          float stroke=sin(fibre)+.55*wisps*sin(1.94*fibre+5.*p.y);
+          float lock=sin(.18*fibre+1.9*cos(8.*p.y));
+          float tuft=(1.-smoothstep(2.,8.,footprint))*lock;
+          diffuseColor.rgb*=vec3(1.)+vec3(.14,.16,.19)*tuft;
           float gloss=smoothstep(.055,.165,diffuseColor.b);
           diffuseColor.rgb*=1.+weight*.19*stroke*(1.-gloss);
           diffuseColor.rgb+=gloss*vec3(.018,.02,.046);

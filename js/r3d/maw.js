@@ -1,5 +1,6 @@
 // Shared sculpt. Keep the throat independent so its light can signal a bite.
 import * as T from 'three';
+import {weathered} from './predators.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 let sculpt;
@@ -59,6 +60,7 @@ export function maw(tint='#77a7b2'){
   const root=new T.Group();
   const mats=sculpt.map((geo,i)=>{
     const m=new T.MeshStandardMaterial({vertexColors:true,roughness:i===0?.38:.62});
+    if(i!==2)weathered(m);
     if(!i)m.color.lerp(new T.Color(tint),.56);
     if(i===2){m.userData.ember=true;m.emissive.set(0xff4517)}
     root.add(new T.Mesh(geo,m));

@@ -18,14 +18,15 @@ GLTFLoader.prototype.loadAsync=function(url){
   return new Promise((ok,no)=>this.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',ok,no));
 };
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
-const warn=console.warn;console.warn=()=>{};  // The knight portrait needs a DOM.
-await loadCharacters('models/');console.warn=warn;
+// Exercise the production skeleton and skinned mesh without a browser image decoder.
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+await loadCharacters('models/');
 const {makeDeeds}=await import('../js/r3d/deeds.js');
 const {palmWorld}=await import('../js/r3d/grip.js');
 const {DEEDS,deedKneel,deedPose,graveState}=await import('../js/eclipse/deeds.js');
 const {CHILD}=await import('../js/eclipse/childhood.js');
 const {passage,lampPaving}=await import('../js/eclipse/passage.js');
-console.warn=warn;
+
 
 // The story beats that offer an action, and the line each one belongs to.
 const crossing=CHILD.find(b=>b.cast&&b.deeds);

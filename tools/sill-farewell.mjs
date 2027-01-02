@@ -20,8 +20,9 @@ GLTFLoader.prototype.loadAsync=function(url){
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
 const {sill,ledge,sillHands,knockLift,keeperReply,keeperHands}=await import('../js/r3d/sill-farewell.js');
 const {farewellShot}=await import('../js/eclipse/sill-shot.js');
-const warn=console.warn;console.warn=()=>{};  // The knight portrait needs a DOM.
-await loadCharacters('models/');console.warn=warn;
+// Exercise the production skeleton and skinned mesh without a browser image decoder.
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+await loadCharacters('models/');
 
 const v=new T.Vector3();
 function skin(ch){

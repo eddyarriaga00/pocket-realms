@@ -54,6 +54,19 @@ for side in (-1,1):
                   (-.126-.036*t,2.015+.039*t,.136-.072*t),
                   (-.142-.033*t,1.966+.028*t+drift,.1-.089*t)]
         lock(path,.023+.004*sin(t*7),.4,3)
+    # Loose copper ringlets frame the cheek without crossing the eye.
+    # Stagger the two sides and keep the lowest turns above the scarf.
+    for j in range(4):
+        t=j/3
+        a=.014*t+.009*side
+        lock([(side*.084,2.087,.082),(side*.129,2.058,.143),
+              (side*(.151+.011*t),2.012+a,.12-.023*t),
+              (side*(.133+.016*t),1.956,.131-.018*t),
+              (side*(.159+.02*t),1.886+a,.12-.017*t),
+              (side*(.174+.009*t),1.846+a,.081-.014*t),
+              (side*(.134+.021*t),1.785+.025*t+a,.092+.025*t),
+              (side*.157,1.758+.054*t+a,.119-.044*t)],
+             .006+.005*sin(t*pi),.57,3)
     # Short curved temple pieces turn up into the knot behind the ear.
     for j in range(8):
         t=j/7

@@ -284,6 +284,17 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
           throw Error('Stationer lost his frames');
         guest.dispose();
       }
+      function hairCount(g){
+        const {start,count}=g.drawRange;
+        let shared=0,part=0;
+        for(let i=start;i<start+count;i+=3){
+          const v=g.index.getX(i),tag=g.attributes._panel.getX(v);
+          if(tag===3)shared++;
+          if(tag===25&&g.attributes.position.getY(v)>2.08)part++;
+        }
+        return {shared,part};
+      }
+      const heroCut=hairCount(player.mesh.geometry);
       player.dispose();
       const keeper=makeCharacter({avatar:1,age:18,sword:false,relation:'Elias'});
       const keeperMesh=keeper.mesh.geometry;
@@ -292,6 +303,9 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
       for(let i=from;i<from+count;i+=3)tags.add(keeperMesh.attributes._panel.getX(keeperMesh.index.getX(i)));
       if(!tags.has(25)||tags.has(4)||tags.has(5)||keeper.helmet)throw Error('Wrong keeper outfit');
       if(!tags.has(31)||tags.has(23)||tags.has(24))throw Error('Keeper robe or shoulder layer incorrect');
+      const silver=hairCount(keeperMesh);
+      if(!silver.shared||!silver.part||heroCut.part||silver.shared>=heroCut.shared)
+        throw Error('Elias must share the hair cap without wearing the hero fringe');
       const clothBones=new Set();
       for(let i=from;i<from+count;i++){
         const v=keeperMesh.index.getX(i),a=keeperMesh.attributes;
@@ -331,6 +345,8 @@ const base=process.argv[2]||'http://127.0.0.1:8175';
         const actor=makeCharacter(look);
         const g=actor.mesh.geometry;
         const again=makeCharacter(look);
+        if(relation==='Leo'&&hairCount(g).shared!==heroCut.shared)
+          throw Error('Keeper haircut leaked into the apprentice wardrobe');
         if(g!==again.mesh.geometry || g.attributes.position!==keeperMesh.attributes.position)
           throw Error('Story geometry not reused for '+relation);
         const tags=new Set();

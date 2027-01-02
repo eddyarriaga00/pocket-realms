@@ -2,7 +2,7 @@
 
 The head topology in `heist-head.json` comes from [Realistic Human Base, Project Heist, Blender Studio](https://studio.blender.org/training/realistic-human-research/use-of-base-meshes/), published by Julien Kaspar under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). [Original Blender file](https://studio.blender.org/download-source/files/eb/ebd2128a8f2d5c7e625f6ed6ffb32ebf/ebd2128a8f2d5c7e625f6ed6ffb32ebf.blend).
 
-Pocket Realms extracted the head region from GEO-body, reshaped its skull, eyes, nose, jaw and facial features, fitted the five ages to the game skeleton, smoothed and simplified the surface and added character-specific deformation and shading. These changes are included in growth.blend and growth.glb. The six heads in knight.blend and knight.glb use the same licensed source, refitted by anatomy.py with closed sockets, individual proportions and portrait UVs. Blender Studio does not endorse this adaptation.
+Pocket Realms extracted the head region from GEO-body, reshaped its skull, eyes, nose, jaw and facial features, fitted the five ages to the game skeleton, smoothed and simplified the surface and added character-specific deformation and shading. The growth files now contain only the motion rig and its clips. The six heads in knight.blend and knight.glb use the same licensed source, refitted by anatomy.py with closed sockets, individual proportions and portrait UVs. Blender Studio does not endorse this adaptation.
 
 The motion tracks use Quaternius CC0 mannequin animations. The wardrobe, hair, colouring and accessories are original Pocket Realms designs.
 

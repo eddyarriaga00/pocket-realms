@@ -377,7 +377,10 @@ for face in loops:
         raise ValueError('Mixed wardrobe triangle at '+str(face))
 del membership
 packed_panels=panel.copy()
-for vertex,owner in story_switch.items():packed_panels[vertex]|=owner<<11
+for vertex,owner in story_switch.items():
+    if panel[vertex]%32==3:
+        assert owner==1 and vertex in flow_codes
+    else:packed_panels[vertex]|=owner<<11
 for vertex,direction in flow_codes.items():
     packed_panels[vertex]|=direction<<11
 # Reuse the six spare tangent bits on sword parts. 0 is static,
@@ -387,6 +390,12 @@ for v,layer in enumerate(layers):
         assert packed_panels[v]<1<<11
         packed_panels[v]|=(2+round(61*hanger_weight.get(v,1)))<<18
 packed_rig=[code|(layer<<19) for code,layer in zip(rig,layers,strict=True)]
+# Hair uses the whole tangent field. An exact quarter above the integer
+# rig code keeps equipment layers intact even for a cached older loader.
+for v in story_switch:
+    if panel[v]%32==3:
+        assert packed_rig[v]<1<<21
+        packed_rig[v]+=.25
 for name,values in [('_rig',packed_rig),('_panel',packed_panels)]:
     attr=mesh.attributes.new(name,'FLOAT','POINT')
     attr.data.foreach_set('value',values)

@@ -270,3 +270,9 @@ Run `node tools/beard-clearance.cjs "$base"` after changes to the face, beard, s
 Elias’s wool is panel 31 in arlens.py. The story switch hides the arm plates, links, chest engraving, cuirass and tassets together. The keeper keeps his field boots, gauntlets, greaves and belt. In the editable scene, inspect the sleeve, shoulder, doublet and skirt groups in the Elias collection. The bell cuffs fold back to a narrow wrist, and the two skirt panels follow different thigh joints. The seam has two coincident columns so the stitched pattern can wrap without interpolating across a whole repeat.
 
 The gold stems and leaves come from keeperBorder in knight.js. The sleeve repeats six times around the arm, the doublet runs its design along the centre opening and the cape reads the existing hem coordinates. Blender clay shows the cloth shapes. Check the embroidery and how it recedes at normal viewing distance in WebKit. The inspector checks seam positions, weights and removal of the old fittings. The knight test checks wardrobe isolation and attachment to the forearms and thighs after compression.
+
+## Silver and Thread
+
+Elias uses Shibu’s hair cap under his own swept locks. In the exported `_rig` attribute, bits 19–21 select the equipment layer. A fractional quarter marks loose strands to omit when building the keeper’s index buffer. Use an integer for the shared cap and keep the full tangent in `_flow`. Shibu and Leo still need the fringe. Run `node tools/knight.cjs "$base"` to check those three cuts together.
+
+After edits to the eyes, hair or trim, run `node tools/hero-finish.cjs "$base"` and inspect moving close-ups at dusk and indoors. Check Shino’s flower against her glasses from both sides and follow the silver border across her shoulders. Rebuild the dialogue, face and outfit portraits after changing the exported mesh or materials, then refresh the offline manifest.

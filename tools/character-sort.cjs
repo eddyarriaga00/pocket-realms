@@ -11,7 +11,7 @@ const {webkit}=require('playwright');
       const response=await route.fetch();
       await route.fulfill({response,body:(await response.text()).replace('window.__ready = true;', 'window.fixture={r,sc,cam};window.__ready=true;')});
     });
-    await p.goto('http://127.0.0.1:8175/tools/char3d.html?cz=11');
+    await p.goto((process.argv[2]||'http://127.0.0.1:8175')+'/tools/char3d.html?cz=11');
     await p.waitForFunction(()=>window.__ready);
     const results=await p.evaluate(()=>{
       const {r,sc,cam}=fixture;
@@ -25,7 +25,7 @@ const {webkit}=require('playwright');
       const actors=[];
       sc.traverse(o=>{if(o.isSkinnedMesh)actors.push(o)});
       const authored=actors.map(o=>o.boundingSphere);
-      if(actors.length!==10 || actors.some(o=>!o.boundingSphere || o.frustumCulled))throw Error('Unexpected body or outline');
+      if(actors.length!==__chars.length || actors.some(o=>!o.boundingSphere || o.frustumCulled))throw Error('Expected one skinned body per actor');
       return [0,1.1,-1.4].map(yaw=>{
         __chars.forEach(c=>c.root.rotation.y=yaw);
         const after=capture();

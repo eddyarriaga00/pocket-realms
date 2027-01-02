@@ -3673,7 +3673,7 @@ export async function createR3D(G) {
     return viewFrustum.intersectsBox(actorBox);
   }
   // Three releases a program with its last material. Keep one compiled
-  // classic body material so leaving the city doesn't make the next crowd
+  // cast material so returning to a village doesn't make the next crowd
   // link the same shader synchronously. No rig or bone texture is retained.
   let warmBody = null;
   cv.addEventListener('webglcontextlost', () => {
@@ -3858,7 +3858,7 @@ export async function createR3D(G) {
       return null;
     }
     const key=appearanceKey(c,look);
-    if (!c || c.key !== key) { if (c) retirePerson(c); c = { ch: makeCharacter(hero?look:nonPlayerLook(look), false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0, fresh: true }; snapshotAppearance(c,look); c.ink = c.ch.mesh.parent.children.find(o => o.isSkinnedMesh && o !== c.ch.mesh); scene.add(c.ch.root); chars.set(e, c); }
+    if (!c || c.key !== key) { if (c) retirePerson(c); c = { ch: makeCharacter(hero?look:nonPlayerLook(look), false, !hero), key, px: x, py: y, sp: 0, yaw, atk: 0, fresh: true }; snapshotAppearance(c,look); scene.add(c.ch.root); chars.set(e, c); }
     // While culled, position samples keep updating but the mixer sleeps.
     // Resume from the latest velocity after a turn, without replaying old
     // steps or feeding a long frame into cloth and facial animation.
@@ -3877,7 +3877,7 @@ export async function createR3D(G) {
     c.px=x; c.py=y; c.wasStill=!!st.still;
     const speed=Math.min(v,14);
     c.sp=reset || resume ? speed : c.sp+(speed-c.sp)*(-Math.expm1(-11*dt));
-    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); if (c.ink) c.ink.visible = cd < actors.outline; c.ch.mesh.castShadow = cd < actors.shadow; if (c.ch.lod) c.ch.lod(e !== G.P && cd > actors.detail);
+    const cd = Math.hypot(x / TS - camera.position.x, y / TS - camera.position.z); c.ch.mesh.castShadow = cd < actors.shadow;
     if(c.superior&&(dP>=4*TS||warp||G.time-c.noticedAt>.65))c.superior=null;
     const elapsed=G.time-c.saluteAt;
     const salute=c.superior&&elapsed>=0&&elapsed<1.45&&dP<4*TS&&c.sp<.35&&

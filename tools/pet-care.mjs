@@ -18,8 +18,9 @@ GLTFLoader.prototype.loadAsync=function(url){
   return new Promise((ok,no)=>this.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',ok,no));
 };
 const {loadCharacters,makeCharacter,animate}=await import('../js/r3d/character.js');
-const warn=console.warn;console.warn=()=>{};  // The knight portrait needs a DOM.
-await loadCharacters('models/');console.warn=warn;
+// Exercise the production skeleton and skinned mesh without a browser image decoder.
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+await loadCharacters('models/');
 const {companionModel}=await import('../js/r3d/companions.js');
 const {createPetCare,startCare,stepCare,careReach}=await import('../js/r3d/pet-care.js');
 const {palmWorld}=await import('../js/r3d/grip.js');

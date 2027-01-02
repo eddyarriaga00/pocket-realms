@@ -15863,7 +15863,7 @@ function firstEvening(page,k){
     const yaw=step===1?.36:speaker==='You'?-.6:reply?.44:.56;
     return {action:'lace',hold:true,step,...cue,
       at:{x:lace.seat.x-mix(.35,.24),y:lace.seat.y},yaw,pitch:mix(.16,.2),
-      dist:mix(wide?1.95:2.05,wide?1.6:1.75)-.1*ease,y:mix(wide?1.16:1.035,wide?.79:.64),snap:true};
+      dist:mix(wide?1.95:2.05,wide?1.6:1.75)-.1*ease,y:mix(wide?1.12:.99,wide?.76:.61),snap:true};
   }
   if(!base||!CH.el||k!=='boots')return base;
   // Keep both speakers on the same side of the axis as the lamp.
@@ -17266,7 +17266,7 @@ function childConversation(b,c,part=''){
    performed: the child's spot, what he faces, and where the hands go. */
 const HANDS={
   kasumi:{stand:[443.64,205.73],face:MARE,at:[MARE[0]-.52,MARE[1]+.31,.66],mareYaw:-1.03,sound:'rustle',finish:'jarReply'},
-  banner:{stand:[441.45,216.72],face:[441.75,216.5],at:[441.68,216.57,.92],sound:'rustle',finish:'cord'},
+  banner:{stand:[441.45,216.72],face:[441.75,216.5],at:[441.59,216.64,.58],sound:'rustle',finish:'cord'},
   striker:{stand:[439.65,230.04],face:ROADSIDE.stone,at:[439.49,229.76,.36],sound:'lastBreath',finish:'hunterRetreat',haunt:[439.15,225.6]},
   glass:{stand:[446.2,289.22],face:ROADSIDE.lantern,at:[...ROADSIDE.lantern,.16],sound:'lastBreath',finish:'latch'},
   knock:{stand:CHILD.find(b=>b.repairs).stands[2],face:CHILD.find(b=>b.repairs).pts[2],at:[...CHILD.find(b=>b.repairs).pts[2].slice(0,2),.05],sound:'rustle',finish:'latch',walkAway:true}

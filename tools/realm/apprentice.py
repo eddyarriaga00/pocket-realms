@@ -178,6 +178,20 @@ for side,wear in [(-1,heroes(1,3,5)),(1,heroes(2,4,6))]:
         radius=(.022 if round(t*12)%2==0 else .01) if r==0 else .001
         return setting(sin(a)*radius,cos(a)*radius,.007+.003*r)
     grid('Forest enamel',12,2,star,4,13)
+    # A hand-bound double cord passes beneath the pin and folds over the
+    # scarf. The two tails hang at different lengths against the jerkin.
+    for tail in (-1,1):
+        x=cx+side*tail*.014
+        low=1.422+.029*tail
+        cord=[(cx,1.6,.137),(x,1.575,.159),
+              (x+side*.006,1.534,.159-.009*tail),
+              (x+side*(.004+.011*tail),1.49,.139-.008*tail),
+              (x+side*.017*tail,low,.119-.009*tail)]
+        sweep('Keeper knot',cord,.0055,4,15,.91,3,5)
+        # Bind the worn ends in brass with a bead of the hero's enamel.
+        ex,h,z=cord[-1]
+        sphere('Cord binding',(ex,h+.004,z),(.008,.012,.008),4,7,7)
+        sphere('Cord bead',(ex,h-.009,z),(.006,.008,.006),4,13,6)
 
 wear=ALL
 loft('Trail belt',[(1.03,.201,.168,471,308,446),(1.045,.203,.166,465,326,461),

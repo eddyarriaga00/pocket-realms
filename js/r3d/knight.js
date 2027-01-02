@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 // Keep only the small accessory lists at startup. Build a character's
 // index buffer on first appearance, reusing the existing body vertices.
-function storyWardrobe(base,owner,extra,textures){
+function storyWardrobe(base,owner,extra,textures,fringe){
   let cached;
   return ()=>{
     if(cached)return cached;
@@ -15,7 +15,7 @@ function storyWardrobe(base,owner,extra,textures){
     let at=0;
     for(let i=start;i<start+count;i+=3){
       const v=src[i];
-      if(panel[v]!==3 && flow[v*2]===owner)continue;
+      if(panel[v]===3 ? fringe && (fringe[v]&64) : flow[v*2]===owner)continue;
       indices[at++]=v;indices[at++]=src[i+1];indices[at++]=src[i+2];
     }
     indices.set(extra,at);
@@ -27,6 +27,12 @@ function storyWardrobe(base,owner,extra,textures){
     cached={...textures,geometry:body,sheathed:body,helmet:null};
     return cached;
   };
+}
+
+// Retry just the failed resource. Never silently swap the entire cast
+// or download the other atlases twice when one file is interrupted.
+async function retryAsset(load){
+  try{return await load()}catch{return load()}
 }
 
 export async function loadKnight(base){
@@ -46,21 +52,23 @@ export async function loadKnight(base){
     return new T.TextureLoader().loadAsync(url);
   }
   const [asset,map,faces,tailoring,childhood]=await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base+'eclipse/knight.glb'),
-    ...['shibu.jpg','faces.webp','tailoring.webp'].map(portrait),
+    retryAsset(()=>new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base+'eclipse/knight.glb')),
+    ...['shibu.jpg','faces.webp','tailoring.webp'].map(name=>retryAsset(()=>portrait(name))),
     portrait('childhood.webp').catch(()=>null)
   ]);
   for(const texture of [map,faces,tailoring,childhood]){
     if(!texture)continue;
     texture.flipY=false;
     texture.colorSpace=T.SRGBColorSpace;
+    // Keep lashes and stitching legible on turned faces and moving cloth.
+    texture.anisotropy=4;
   }
   const geometry=asset.scene.children[0].geometry;
   const rig=geometry.attributes._rig;
   const layers=new Uint8Array(rig.count);
   const joints=new Uint8Array(rig.count*4),weights=new Float32Array(rig.count*4);
   for(let i=0;i<rig.count;i++){
-    const code=rig.getX(i), w=(code%128)*.01;
+    const code=Math.trunc(rig.getX(i)), w=(code%128)*.01;
     layers[i]=code>>19;
     joints[4*i]=(code>>13)&63;
     joints[4*i+1]=(code>>7)&63;
@@ -77,7 +85,10 @@ export async function loadKnight(base){
   const panel=new Uint8Array(encoded.length),flow=new Uint8Array(encoded.length*2);
   const masks=new Uint8Array(panel.length);
   for(let i=0;i<panel.length;i++){
-    masks[i]=(encoded[i]>>5)&63;
+    // The keeper omits loose hero locks marked by an exact quarter
+    // above the rig integer. Old models have integer codes throughout.
+    const packed=rig.getX(i);
+    masks[i]=((encoded[i]>>5)&63)|(packed!==Math.trunc(packed)?64:0);
     panel[i]=encoded[i]&31;
     flow[i*2]=(encoded[i]>>11)&127;
     // The bell has its own equipment layer. Reuse the unused second
@@ -156,7 +167,7 @@ export async function loadKnight(base){
     }
     if(id===4)stories.Wren=stories.Ilsa;
     if(id===3)stories.Vara=stories.Nettle;
-    if(name)stories[name]=storyWardrobe(range(start[common],start[scabbard]),id,extras[id],textures);
+    if(name)stories[name]=storyWardrobe(range(start[common],start[scabbard]),id,extras[id],textures,id===1?masks:null);
     if(id===6)stories.Pell=stories.Bram=stories.Daniel;
     if(apprentice && id===1)stories.Leo=storyWardrobe(apprentice.empty,7,extras[7],textures);
     if(apprentice && id===4)stories.Lily=storyWardrobe(apprentice.empty,8,extras[8],textures);
@@ -230,7 +241,7 @@ const household={
   Lily:['#386253','#4e3023','#cca265','#affddd','#fbd8be','#554320'],
   Sen:['#20283c','#d6ccc5','#c8a56f','#9ccfff','#e6c4ab','#564d47']
 };
-export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,stitch,wool){
+export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,stitch,wool,{moonlit={value:0},scenic={value:0},dyes=null}={}){
   const material=new T.MeshPhongMaterial({map,side:T.DoubleSide,shininess:38,specular:0x373338});
   // Seconds, running blend, eyelid closure and jaw opening.
   // Vector4 defaults w to 1. A newly streamed face should start with
@@ -247,6 +258,8 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
   material.onBeforeCompile=shader=>{
     const [cloth,hair,trim,gem,skin,iris]=household[role]?.map(hex=>new T.Color(hex))||palettes[id];
     shader.uniforms.fieldDye={value:fieldDye};
+    shader.uniforms.uMoonlit=moonlit;
+    shader.uniforms.uScenic=scenic;
     shader.uniforms.order={value:id};
     shader.uniforms.keeper={value:keeperId[role]||0};
     shader.uniforms.features={value:features[id]};
@@ -257,6 +270,11 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
     shader.uniforms.earlyWeight={value:childhood?youth*youth*(3-2*youth):0};
     shader.uniforms.tailoring={value:tailoring};
     for(const [name,value] of Object.entries({cloth,hair,trim,gem,skin,iris}))shader.uniforms[name]={value};
+    // Tint only this instance. The swatches and texture atlases are shared.
+    if(dyes)for(const [name,color] of Object.entries(dyes)){
+      if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color))
+        shader.uniforms[name].value=shader.uniforms[name].value.clone().lerp(new T.Color(color),.48);
+    }
     // Each hero owns these colours. Never dye the shared palette or a relative.
     if(stitch&&!role){
       const thread=new T.Color(stitch==='blue'?0x74bce0:0x91be8f);
@@ -672,6 +690,18 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
     `);
     shader.fragmentShader=common+'uniform vec2 weathering;\n'+`
       uniform vec3 fieldDye;
+      uniform float uMoonlit, uScenic;
+      float eyeGlint=0.;
+      // Uneven locks in bind space, so the variation rides with the hair.
+      float hairClump(vec3 p){
+        float around=atan(p.x,p.z+.01);
+        // Fade each band by its own size on screen so moving hair cannot
+        // shimmer. Measured from position: atan jumps behind the head.
+        float turn=length(fwidth(p))/max(length(p.xz),.06);
+        float locks=sin(around*23.+1.3*sin(p.y*11.))*(1.-smoothstep(.35,1.1,turn*23.));
+        float fine=sin(around*61.+p.y*17.+2.*sin(around*7.))*(1.-smoothstep(.35,1.1,turn*61.));
+        return locks*(.65+.35*sin(around*9.-p.y*4.))+.3*fine;
+      }
       uniform sampler2D faces, tailoring, childhood;
       uniform vec4 features, early;
       uniform vec2 nose, gaze;
@@ -791,6 +821,15 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float glint=1.-smoothstep(.72,2.9,length(shine));
         albedo*=1.+visible*(.06+.28*light-.36*ring-.24*(1.-light));
         albedo+=visible*(iris*glow*.74+vec3(.68,.81,.91)*glint);
+        // Richer iris pigment, a lid shadow across the top of the eye and a
+        // second, smaller reflection opposite the catchlight.
+        float pigmented=visible*(1.-smoothstep(.8,1.05,r));
+        float grey=dot(albedo,vec3(.27,.61,.12));
+        albedo=mix(albedo,max(vec3(grey)+(albedo-grey)*1.3,0.),pigmented);
+        albedo*=1.-.17*visible*(1.-smoothstep(-9.,-2.,eye.y));
+        float spark=1.-smoothstep(.4,2.1,length(sight-vec2(sideSign*3.,3.5)));
+        albedo+=visible*spark*vec3(.15,.2,.26);
+        eyeGlint=visible*(glint+.4*spark);
         if(keeper==0.){
           float socket=(1.-smoothstep(.6,1.5,length(eye/vec2(34.,18.))))*smoothstep(.09,.13,rest.z);
           float bounce=order==6. ? .19 : order==5. ? .12 : (order==1. && youth<.1 ? .23 : .07);
@@ -811,7 +850,13 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
                st.x<.6?vec3(.349,.192,.081):st.x<.8?vec3(.024,.013,.021):vec3(.27,.74,.79);
       }else if(panel==3.)albedo=hair;
       else if(panel==20.)albedo=trim;
-      else if(panel==18.||panel==19.)albedo=texture2D(tailoring,st).rgb;
+      else if(panel==18.||panel==19.){
+        albedo=texture2D(tailoring,st).rgb;
+        // Lift embroidery from its weave by comparing with a coarser mip.
+        vec3 luma=vec3(.28,.58,.14);
+        float around=dot(texture2D(tailoring,st,2.).rgb,luma);
+        albedo*=clamp(1.+.3*(dot(albedo,luma)-around)/(around+.03),.8,1.28);
+      }
       else albedo=texture2D(map,st).rgb;
       // Object-space grain fades out at distance to avoid sparkling in motion.
       vec3 cell=fract(floor(rest*612.)*vec3(.1031,.11369,.13787));
@@ -846,7 +891,10 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         // Scale by local pigment so the effect follows each complexion.
         vec2 blush=(vec2(abs(rest.x),rest.y)-vec2(.083,1.874))/vec2(.058,.041);
         float flush=max(0.,1.-dot(blush,blush))*smoothstep(.061,.116,rest.z);
-        albedo*=vec3(1.)+vec3(.073,-.011,-.016)*flush;
+        albedo*=vec3(1.)+vec3(.103,-.017,-.024)*flush;
+        // The cheek catches warm light; leave a cooler hollow under it.
+        float hollowCheek=max(0.,1.-dot(blush+vec2(-.35,.84),blush+vec2(-.35,.84)));
+        albedo*=1.-hollowCheek*vec3(.085,.075,.045)*smoothstep(.056,.105,rest.z)*(1.-.62*youth);
         albedo*=1.+.2*side*(1.-neck);
         if(order==1.){
           // Short beard shadow around the mandible, kept off the lips.
@@ -992,10 +1040,17 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float nape=1.-smoothstep(.05,.14,rest.z);
         if(keeper==1.){
           float silver=smoothstep(.14,.95,tuft+.24*fibre);
-          lock+=.12*silver+.09*(1.-fall);
+          // Slate beneath silver tips. Carve out the split between
+          // the two sides of the beard, without darkening the lip.
+          float chin=smoothstep(.121,.219,rest.z)*(1.-smoothstep(1.68,1.77,rest.y));
+          float part=1.-smoothstep(.0,.033,abs(rest.x+.006*tuft));
+          lock*=1.-.35*chin*part;
+          lock+=.1*silver+.05*(1.-fall);
         }
         lock*=mix(.85,.92,nape)+.16*tuft*detail+.18*nape*(1.-along);
         albedo=hair*lock*(1.+.35*grain*detail+.23*fibre+.14*sin(across*.7));
+        albedo*=1.+.19*hairClump(rest)*detail;
+        if(keeper==1.)albedo*=vec3(.91,.945,1.)*(.79+.18*along+.09*tuft*detail);
       }else if(panel==24.){
         vec2 p=vec2(rest.z+(rest.y-1.59)*.65,abs(rest.x))*vec2(70.,87.);
         p.x+=mod(floor(p.y),2.)*.5;
@@ -1099,6 +1154,16 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
             albedo+=vec3(.013,.009,.007)*(.55+grain)*detail;
           }
         }
+        // The lower border follows the cut of the cloth even where the
+        // two corners have different lengths. Leave the keeper's long
+        // travelling coat and the knight's frayed edge to their own cuts.
+        if(panel==1. && (order!=1. || youth>.75)){
+          vec2 hem=vec2((853.*st.x-619.)*.25,(920.-1280.*st.y)*.032-.61);
+          float aa=max(.006,length(fwidth(hem))*.43);
+          float pattern=keeperBorder(hem,aa);
+          vec3 silk=mix(trim,vec3(.7,.51,.29),.25);
+          albedo=mix(albedo,silk*(.82+.24*grain*detail),.8*pattern);
+        }
         // A matching hearth mark on the child's cape and Elias's mantle.
         // Work in rest space so the stitching follows the animated folds.
         if(panel==1. && rest.z<0. && (keeper==1. || (keeper==0. && youth>.75))){
@@ -1162,13 +1227,13 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float du=fwidth(u);
         float coarse=cos(14.*u+1.4*sin(u*3.))*(1.-smoothstep(.05,.175,du));
         float fine=sin(58.*u+1.9*sin(27.*u))*(1.-smoothstep(.014,.052,du));
-        float strands=.19*coarse+.23*fine+.13*grain*detail;
+        float strands=.17*coarse+.17*fine+.08*grain*detail;
         // A continuous highlight follows the fitted guide through the skin.
         vec3 view=normalize(vViewPosition);
         vec3 halfLight=normalize(view+vec3(.44,.77,.47));
         float incidence=abs(dot(normalize(axis),halfLight));
         float band=incidence-.105+.033*coarse;
-        float sheen=exp(-band*band*39.);
+        float sheen=exp(-band*band*32.)*.91;
         float root=smoothstep(2.023,2.174,rest.y);
         float inward=1.-smoothstep(.115,.192,length(rest.xz));
         float under=(1.-smoothstep(1.805,2.03,rest.y))*inward;
@@ -1220,13 +1285,22 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
             albedo+=vec3(.012,.011,.01)*sheen*(1.+.76*ribbon+.23*fine);
           }
         }
-        albedo+=sqrt(hair)*(.011+.085*rim*rim+(.085+.04*fine)*sheen);
+        albedo+=sqrt(hair)*(.011+.063*rim*rim+(.07+.025*fine)*sheen);
         if(keeper>=2.){
           float temple=smoothstep(.108,.168,abs(rest.x))*smoothstep(1.79,1.93,rest.y)
                       *(1.-smoothstep(1.94,2.12,rest.y));
           albedo=mix(albedo,vec3(.28,.25,.22),temple*(.24+.13*coarse+.09*fine));
         }
         albedo*=1.-.71*under;
+        // Separate the locks, then add a second narrow reflection. Dark hair
+        // answers in ink blue; pale hair keeps cool shadow between strands.
+        float clump=hairClump(rest)*detail*.83;
+        float pale=smoothstep(.12,.4,dot(hair,vec3(.27,.61,.12)));
+        albedo*=max(.5,1.+clump*mix(.32,.14,pale));
+        albedo*=mix(vec3(1.),vec3(.8,.77,.9),pale*clamp(-clump,0.,1.));
+        float second=incidence-.34+.06*clump;
+        albedo+=(sqrt(hair)*mix(.068,.04,pale)+vec3(.009,.017,.046)*(1.-pale))
+                *exp(-second*second*30.)*max(0.,1.+.6*clump)*(1.-under);
       }
       else if(panel==11.){
         albedo=cloth*(.46+albedo.r*19.);
@@ -1251,7 +1325,14 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
           albedo+=trim*detail*outer*cord*(.049+.26*running);
         }
       }
-      else if(panel==13.)albedo=gem*1.7;
+      else if(panel==13.){
+        // A deep coloured core and a reflected window move across the
+        // enamel when a character turns. All light comes from the scene.
+        vec3 ray=reflect(-normalize(vViewPosition),normalize(vNormal))*mat3(viewMatrix);
+        float pane=smoothstep(.72,.975,dot(ray,vec3(-.48,.77,.42)));
+        float edge=1.-abs(dot(normalize(vViewPosition),normalize(vNormal)));
+        albedo=gem*(1.28+.53*edge+.37*ray.y)+vec3(.56,.66,.75)*pane;
+      }
       else if(panel==14.)albedo=vec3(.69,.56,.38);
       else if(panel==15.){
         albedo=albedo*vec3(.74,.45,.35);
@@ -1354,7 +1435,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float edge=1.-abs(dot(normalize(vViewPosition),normalize(vNormal)));
         float steel=smoothstep(.023,.185,dot(albedo,vec3(.28,.57,.15)));
         diffuseColor.rgb+=vec3(.068,.077,.094)*edge*edge*(.4+steel);
-        if(order==1. || (order==3. && panel==16.) || panel==5.){
+        if(order==1. || panel==7. || panel==16. || panel==5.){
           // A cool broad reflection and narrow warm horizon following
           // the normals of the plate. No environment texture or extra pass.
           // Rotate the reflected ray back into the world. The sky stays
@@ -1376,7 +1457,7 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         diffuseColor.rgb+=albedo*vec3(.21,.109,.072)*skinEdge;
         polish=(order==1. && keeper==0. && youth<.1) ? .105 : .18;
       }else if(panel==25.&&keeper!=0.)polish=.24;
-      else if(panel==3.)polish=keeper==1.?.16:.28;
+      else if(panel==3.)polish=keeper==1.?.13:.21;
       else if(panel==18.)polish=.24+.43*smoothstep(.06,.3,albedo.r);
       specularStrength*=polish;
     `).replace('#include <opaque_fragment>',`
@@ -1420,6 +1501,27 @@ export function knightMaterial({map,faces,tailoring,childhood},youth,id,role,sti
         float nap=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
         vec3 fill=reflectedLight.indirectDiffuse;
         outgoingLight+=fill*(.12+.44*nap*nap)+vec3(.038,.049,.073)*nap*nap*sqrt(max(fill,vec3(0.)));
+      }
+      // Separate the silhouette from dusk and foliage. Every term follows the
+      // scene lights or the outdoor-only uniforms, so dark rooms stay dark.
+      {
+        vec3 luma=vec3(.27,.62,.11);
+        float base=max(dot(diffuseColor.rgb,luma),.05);
+        float ambient=clamp(dot(reflectedLight.indirectDiffuse,luma)/base,0.,1.);
+        float turned=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        // A broad falloff, held back on skin and thin hair cards, so the
+        // edge does not sparkle as the hero runs.
+        float weight=panel==2. ? .25 : (panel==3. || panel==25.) ? .15 : .85;
+        float rim=smoothstep(.1,.95,turned*turned)*weight*(.24+.76*smoothstep(.04,.32,base));
+        // Ease the blue edge down in dim light on fine, moving strands.
+        outgoingLight+=vec3(.036,.056,.105)*ambient*rim;
+        #if NUM_DIR_LIGHTS > 0
+          float sunSide=smoothstep(-.15,.5,dot(normal,directionalLights[0].direction));
+          float lit=smoothstep(.02,.18,dot(reflectedLight.directDiffuse,luma)/base);
+          outgoingLight+=rim*sunSide*lit*(vec3(.15,.1,.04)*uScenic+vec3(.033,.053,.099)*uMoonlit);
+          outgoingLight+=rim*(1.-sunSide)*ambient*vec3(.05,.095,.19)*uScenic;
+        #endif
+        outgoingLight+=eyeGlint*sqrt(ambient)*vec3(.22,.27,.32);
       }
       #include <opaque_fragment>
     `);

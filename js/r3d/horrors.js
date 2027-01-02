@@ -1,4 +1,4 @@
-import {sculpt} from './predators.js';
+import {sculpt,weathered} from './predators.js';
 // The things that come out of the breach. Built to be read from behind a small screen at night: a wrong outline first,
 // then one cold light where a face should be. They replace the older, friendlier builders in CREATURE.
 import * as T from 'three';
@@ -44,6 +44,7 @@ export function prepareHunter(){
 
 function hunter() {
   const k = kit(), cloth = k.c('#0c0b11', { side: T.DoubleSide }), rag = k.c('#17151d', { side: T.DoubleSide }), bone = k.c('#c9c0ae', { roughness: 0.7 }), boneD = k.c('#7d7566'), cold = k.glow('#bfe4ff', 1.8), bell = k.c('#3f4640', { roughness: 0.5, metalness: 0.4 });
+  for(const m of [cloth,rag,bone,boneD])weathered(m);
   const robe = mesh(lathe([[0.02, 3.0], [0.2, 2.98], [0.36, 2.8], [0.33, 2.5], [0.2, 2.2], [0.24, 1.9], [0.3, 1.3], [0.42, 0.7], [0.66, 0.1]], 12, 0.2), cloth);
   /* the open chest: a hollow, ribs across it, the light behind them */
   const chest = grp(at(scl(sph(0.24, VOID, 0, 0, 0, 10, 8), 1, 1.25, 0.7), 0, 2.44, 0.16), at(sph(0.09, cold, 0, 0, 0, 8, 6), 0, 2.46, 0.2));
@@ -297,6 +298,7 @@ function buildPilgrim(){
 function pilgrim(tint='#86c5ff'){
   const parts=pilgrimParts??=buildPilgrim();
   const cloth=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:7,specular:0x14101a});
+  weathered(cloth);
   cloth.forceSinglePass=true;
   const core=new T.MeshBasicMaterial({color:tint,vertexColors:true});
   core.userData.ember=true;
