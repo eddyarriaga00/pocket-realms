@@ -52,6 +52,7 @@ export const replyLine=label=>names.get(label)??(spoken.has(label)?label:null);
 // selected portrait's own words are shown and sent to the voice player.
 const replies = {
   common: {
+    "I was scared too.": "I know that feeling.",
     "At the third bell": "Three.",
     "At the second bell": "Two.",
     "Two on the wall": "Two.",
@@ -96,11 +97,19 @@ const replies = {
     "I’ll let you work.": "See you around."
   },
   4: {
+    "Can you show me the way?": "I think I missed a turn. Can you help me find it on the map?",
     "Any word from the road?": "Any advice?",
     "I’ll let you work.": "See you around.",
     "I’ll remember that.": "Got it."
   },
   6: {
+    "Tell me about the lamps.": "How do you keep track of all those lamps?",
+    "Not much.": "That first night? It’s all a blur.",
+    "Can I ask something else?": "There’s something else I wanted to ask.",
+    "Can you show me the way?": "Could you have a look at my map?",
+    "Never mind, thanks.": "Actually, I know the way. Thanks.",
+    "I’ll let you work.": "I’d better let you get back to it.",
+    "See you around.": "See you next time.",
     "Tell me about the animals.": "How did you make friends with that hound?",
     "Which is your favourite?": "Be honest. Which one’s your favorite?",
     "You really love them.": "You’d do anything for them, wouldn’t you?",

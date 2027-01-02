@@ -37,7 +37,7 @@ const debate=watch=>stop('debate',414.5,196.5,'Talk','What leaving costs',
       : watch!=='rope'?'Daniel has left the door open. “I counted every person through that gate. I had to go back and count again before I saw you.”'
       : 'Daniel works a knot out of the wet rope. “The driver told me how close you got to that branch. I wish he hadn’t.”'],
     ['table','Elena','“Daniel, you nearly ran out there yourself.” Elena takes his hands. “You saw what that blade can do. Who here can teach someone to use it safely?”'],
-    ['table','Daniel','Daniel can still hear that bench splitting. He turns your scarred hand over. “Tell me when you need to stop.” He asks who you’ll tell if you go away to school.']
+    ['table','Daniel','Daniel can still hear that bench splitting. He turns your scarred hand over. “Tell me when you need to stop.” He asks who you’ll tell if you go away to school. Then he admits how scared he was when you didn’t come straight home.']
   ],[['limits','I’ll ask for a spotter.'],['stay','What if I stay?'],['fear','I was scared too.']]);
 const answer=stop('promiseHome',415.4,205.5,'Promise','Down by the well',
   'Follow Daniel south to the well. Decide how you’ll stay in touch.',[
@@ -184,7 +184,7 @@ export function examStop(f){
     if(stage==='debate'){
       const stop=debate(m.watch);
       if(advice(f,'Elena')?.choice===0)stop.lines[1]=['table','Elena','You told Elena to give the child a key without asking questions. She did. “The scrap came back tied in a bow. Someone slept indoors because you let them keep their name.” Now she wants to find someone who can teach you to use that blade safely.'];
-      if(advice(f,'Daniel')?.choice===1)stop.lines[2]=['table','Daniel','Daniel was waiting for your step on the landing, but all he heard was that bench splitting. “I know every foot in this house by weight. Yours always hesitates at the top.” He wants to know who’ll hear you coming in at Aetheris.'];
+      if(advice(f,'Daniel')?.choice===1)stop.lines[2]=['table','Daniel','Daniel was waiting for your step on the landing, but all he heard was that bench splitting. “I know every foot in this house by weight. Yours always hesitates at the top.” He wants to know who’ll hear you coming in at Aetheris. Then he admits how scared he was when you didn’t come straight home.'];
       return stop;
     }
     if(stage==='promiseHome')return {...answer,lines:[['river','Daniel',{

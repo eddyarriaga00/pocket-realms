@@ -12,7 +12,7 @@ export const narrated = (route, text) => readings.get(text)?.route === route;
 // authored line under that heading, never chat, player input or another scene.
 const pageVoices = new Map();
 for (const cue of Object.values(CAST_CUES)) {
-  if (cue.heading) pageVoices.set(cue.heading + '\n' + cue.text, cue.speaker);
+  if (cue.heading) for (const text of [cue.text, ...(cue.scenes || [])]) pageVoices.set(cue.heading + '\n' + text, cue.speaker);
 }
 export function pageReader(heading, text) {
   if (narrated('story-page', text)) return 'Narrator';
@@ -452,7 +452,7 @@ export function createVoice(output, load = fetchVoice,
   function subtitle(speaker, text, row, ambient = false, elias = false, turn = false) {
     // A reused row starts readable, whether or not this line gets a voice.
     const words = row?.querySelector?.('span');
-    if (words) veils.get(words)?.release();
+    if (words) for (const node of [words, ...words.querySelectorAll?.('.callWords') || []]) veils.get(node)?.release();
     if (!row?.isConnected || !find(speaker, text, elias) || !output()) return;
     if (!queue.length && !taken(ambient)) return say(speaker, text, row, ambient, elias);
     if (!ambient && (turn || waits())) return wait(speaker, text, row, elias);
@@ -512,7 +512,21 @@ export function createVoice(output, load = fetchVoice,
     clip.ambient = ambient;
     const words = tone && row.querySelector?.('.callWords');
     if (words) clip.cover(words, words.textContent);
-    else clip.cover?.(row.querySelector?.('span'));
+    else {
+      const line = row.querySelector?.('span');
+      if (clip.quotesOnly && line?.textContent === text && line.replaceChildren) {
+        // The narration around a take carries the directions, so veil only the speech.
+        const parts = text.split(/(“[^”]+”)/g).map((words, i) => {
+          if (i % 2 === 0) return words;
+          const span = document.createElement('span');
+          span.className = 'callWords';
+          span.textContent = words;
+          return span;
+        });
+        line.replaceChildren(...parts);
+        for (const part of parts) if (typeof part !== 'string') clip.cover(part, part.textContent);
+      } else clip.cover?.(line);
+    }
     // Compact layouts keep the row being spoken on screen.
     row.classList?.add('speaking');
     requestAnimationFrame(function frame() {

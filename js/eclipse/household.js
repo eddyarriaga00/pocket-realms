@@ -590,7 +590,7 @@ export function interact(L,f,action){
   }
   if(action.job==='firstPull'){
     h.drill=2;h.pullAt=h.time;
-    line('Elias','One pull means “wait.” Two means “I’m safe.” Give it one more tug.');return;
+    line('Elias','One pull means wait. Two means safe. Give it one more tug. “I waxed the thread so it won’t swell in the wet. Here, pull against my hand.”');return;
   }
   if(action.job==='replyPull'){
     h.drill=3;h.pullAt=h.time;m.practiced=true;

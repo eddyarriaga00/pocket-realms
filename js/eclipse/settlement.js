@@ -8,10 +8,25 @@ import {yearStop,finishYear,nextMilestone,restoreFamily,restoreYears} from './ye
 const stop=(id,x,z,verb,title,hint,lines,choices,action='Continue')=>({
   id,x:x*16,y:z*16,verb,title,hint,lines,choices,action
 });
+// Resolve at display time, when the active save's portrait is known.
+const springWords={
+  light:'Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”',
+  mare:'Two knocks. You almost tug the thread on your wrist. Then the mare snorts. “Coming, Kasumi.”',
+  older:'Two knocks. For a moment you’re back at the birches. Then the mare snorts. “Coming, Kasumi.”',
+  wick:'Two knocks. You look up at the white flame in the lamp. “Elias?” Then Kasumi snorts and rattles the rail again.',
+  wrist:'Two knocks. “Elias?” You almost tug the thread on your wrist. Then Kasumi snorts and rattles the rail again.',
+  first:'Two knocks. “Elias?” For a moment you’re back at the birches. Then Kasumi snorts and rattles the rail again.'
+};
+export function springReply(f,portrait){
+  const memory=f.seen?.farewell;
+  if(portrait==null||Number(portrait)===2||Number(portrait)===3)
+    return memory==='wick'?springWords.light:memory==='wrist'?springWords.mare:springWords.older;
+  return memory==='wick'?springWords.wick:memory==='wrist'?springWords.wrist:springWords.first;
+}
 const spring=stop('mareWater',443.4,213.2,'Fill','First frost',
   'Fill Kasumi’s bucket at the spring east of the lamp.',[
     ['river','A place to stand','By the first frost, you know every nick in the practice post. Today you break the thin ice at the spring and fill Kasumi’s bucket. Across the clearing a mare knocks twice against her rail.'],
-    ['bank','You','You almost tug the thread to answer the two knocks. Then the mare snorts. “Coming, Kasumi.”']
+    ['bank','You',springWords.mare]
   ],null,'Carry the water');
 const rail=stop('mareCare',444.7,205.1,'Tend','Kasumi · The near side',
   'Carry the water to the rail east of the cottage. Choose Tend before you ride.',[
@@ -214,19 +229,13 @@ export function settlementStop(f){
         return {...ferry,lines:[['river','The far bank',detail+' Below the post, the tide uncovers a stone step. Then another.'],ferry.lines[1]]};
       }
       if(stage===spring&&f.campaign&&f.edition===1&&f.mode!=='hardcore'&&f.age===12){
-        // Older slots may have reached the spring before the farewell choice existed.
-        const reply=f.seen?.farewell==='wrist'
-          ? 'Your fingers close around the thread on your wrist. For a moment you almost tug back. Kasumi snorts. “I hear you. I’m coming.”'
-          : f.seen?.farewell==='wick'
-            ? 'Two taps. You look up at the lamp. The white flame is still burning. Kasumi snorts. “Coming.”'
-            : 'Two taps. For a moment you’re back at the birches, waiting for an answer. Kasumi snorts. “I hear you. I’m coming.”';
         return {...spring,lines:[
           ['river','A place to stand','By the first frost, you know every nick in the practice post. You break the thin ice to fill Kasumi’s bucket. She stamps twice by the rail.'],
-          ['bank','You',reply]
+          ['bank','You',springReply(f)]
         ]};
       }
-      if(stage===spring&&f.seen?.farewell==='wick')return {...spring,lines:[spring.lines[0],
-        ['bank','You','Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”']
+      if(stage===spring)return {...spring,lines:[spring.lines[0],
+        ['bank','You',springReply(f)]
       ]};
       if(stage===leave){
         const done=winterComplete(f),memory=packingMemory(f);

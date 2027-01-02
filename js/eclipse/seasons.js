@@ -7,9 +7,9 @@ const beat=(id,x,z,verb,title,hint,lines,choices,action)=>({
 });
 const bench=beat('bench',418.2,196.5,'Test','Summer · The first load',
   'Meet Daniel at the red post. Use Eclipse to cut a cord holding down a bent branch.',[
-    ['desk','Daniel','“Cut a pear and it sits there. Cut this cord and the branch springs back. Stand to one side.” You draw your blade.'],
+    ['desk','Daniel','Cutting a pear leaves it sitting there, Daniel says. Cut this cord and the branch springs back, so stand to one side. “Tell me when you need to stop.” You draw your blade.'],
     ['slash','The recoil','The branch snaps up. Your hand jerks with it and your blade slices through the workbench. Daniel catches the vise just above your foot.'],
-    ['desk','Daniel','Your scar burns all the way to your elbow. Daniel sets the vise down. “Can you open your hand?” It takes two tries.']
+    ['desk','Daniel','Your scar burns all the way to your elbow. Daniel sets the vise down and has you try to open your hand. It takes two tries. “Rest a minute. That’s my excuse for sitting down too.”']
   ],[['rest','Show him the tremor'],['ask','Ask how to brace the wood']]);
 const brace=beat('brace',414.5,196.5,'Brace','A splint for the bench',
   'Choose Brace at the washhouse door. Lily will hold the board steady.',[
@@ -24,7 +24,7 @@ const shaving=beat('shaving',418.2,196.5,'Shave','One curl of pine',
 const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
   'Rinse your hands at the well to start the spring term.',[
     ['river','Amelia','You rinse off the pine dust. “Lily finished your coat. Check the pocket. She hid something in there.”'],
-    ['study','The school roll','Your name sits beside Amelia’s on the school roll. “First lesson on your sixteenth birthday. I’ve been saving you half my desk.”']
+    ['study','The school roll','Your name sits beside Amelia’s on the school roll. Your first lesson is on your sixteenth birthday, and she has been saving you half her desk. “Pull up a stool. If we share the candle, we can both read.”']
   ],null,'Begin spring term · Age 16');
 const span=beat('span',416.6,199.7,'Lay out','Autumn · The ward survey',
   'Choose Lay out in the lane. Measure the distance between the first and last ward posts.',[
@@ -50,7 +50,7 @@ const remedy=beat('remedy',418.5,202.5,'Fetch','A measured dose',
 const vigil=beat('vigil',414.5,196.5,'Sit','The third bell',
   'Sit with Leo at the washhouse until the bell.',[
     ['tea','Lily','“Third bell. I’ll mark the hour.” She draws a line on the doorframe. You steady the spoon and Leo swallows.'],
-    ['siblings','Three mornings later','A crust flies across the kitchen and hits you on the ear. “Missed,” Leo says. Lily has to sit down, she’s laughing so hard.']
+    ['siblings','Three mornings later','A crust flies across the kitchen and hits you on the ear. Leo looks far too pleased with his aim. Lily has to sit down, she’s laughing so hard. “It was a perfectly good crust. I was saving it for you.”']
   ],null,'Return to the winter rota');
 // Homework, the night shift and the fee also exist on the earlier route.
 // Keep those checkpoints distinct from evidence of the longer school years.
@@ -109,8 +109,8 @@ export function seasonStop(f){
   const m=f.seen||{};
   const lines=s.lines.slice();
   if(s===bench){
-    if(m.handle==='pair')lines[0]=['desk','Daniel','“You carved Leo a safe place for his hands. Where will yours go when the branch springs back? Stand to one side.”'];
-    if(m.handle==='wrap')lines[0]=['desk','Daniel','“Same knot we used on the pail. This time there’s a bent branch pulling against it. Stand to one side when you cut.”'];
+    if(m.handle==='pair')lines[0]=['desk','Daniel','Leo has a safe place for his hands on the handle you carved. Daniel asks where yours will go when the branch springs back. Stand to one side. “Tell me when you need to stop.”'];
+    if(m.handle==='wrap')lines[0]=['desk','Daniel','Daniel points to the cord. Same knot you tied on the pail, but this time it holds back a bent branch. Stand to one side when you cut. “Tell me when you need to stop.”'];
   }
   if(s===shaving&&m.bench==='rest')lines[0]=['desk','Daniel','You told Daniel when your hand shook, so he waits until you’re ready. He rests his thumb on the split and shows you where the pale pine meets the dark oak. “Tell me when you need to stop.”'];
   if(s===span){
@@ -139,16 +139,16 @@ export function seasonLine(f){
     (f.family==='time'?'Elena leaves the form in the drawer. ':f.family==='elias'?'Three names dry on the page. ':f.family==='accept'?'Two thumbprints dry side by side. ':'Elena stacks the bowls. ')+
     'A branch creaks outside. Daniel looks up. “Hear that? Come see what I’ve set up for you in the yard.”'];
   if(f.step===15&&f.line===1){
-    const lead=m.homework==='six'?'“See how close the first knot is?” ':m.homework==='seven'?'“Both ends, just like you said.” ':'';
-    const tip=f.dawn?.lessons?.pear===1?'Remember that curl of pear skin? Do it again.':
+    const lead=m.homework==='six'?'Amelia shows you how close the first knot is. ':m.homework==='seven'?'Both ends are marked, just like you said. ':'';
+    const tip=f.dawn?.lessons?.pear===1?'She wants the same care you took with that curl of pear skin.':
       f.dawn?.lessons?.pear>1?'Like the pear. Ease the edge back before it bites.':
-      m.shaving&&!(f.beganAt>=16)?'Same as the join you repaired. Stop at the seam.':'Make two cuts. Stop at the knot.';
-    return ['binding','Amelia',lead+'She pulls the thread taut. “'+tip+' Cut both red ribbons. Leave the blue knot intact.”'];
+      m.shaving&&!(f.beganAt>=16)?'As with the join you repaired, stop at the seam.':'Make two cuts and stop at the knot.';
+    return ['binding','Amelia',lead+'She pulls the thread taut. '+tip+' Cut both red ribbons. Leave the blue knot intact. “Two cuts. Stop at the blue knot. We can’t afford a third ribbon.”'];
   }
   if(f.step===16){
     const note=m.correction==='rope'?'You can still see your first answer under the correction. Leo has added a footnote in big letters. “I held the string.”':
       m.correction==='seven'?'You draw Leo’s boots under the first of the eight posts. He gives the post a very serious face.':
-      m.span==='28'?'Amelia taps the last dot on your drawing. “When we put the real posts in this spring, I want you measuring the far end.”':
+      m.span==='28'?'Amelia taps the last dot on your drawing. When the real posts go in this spring, she wants you measuring the far end. “The ward shifts a little every winter. I’m making a new survey. Want the other end of my string?”':
       'Amelia opens the school register to your last paper. Outside, snow settles on the posts.';
     return [
       ['study','First snow in Arlen',note],

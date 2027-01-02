@@ -16,7 +16,7 @@ export const familyLines = {
 };
 
 const responses = {
-  help:['Daniel','Take my wedge. Red thread’s on the desk.','wedge'],
+  help:['Daniel','Daniel gives you his wedge. Red thread’s on the desk. “You can hold a door for a hundred people with a scrap that size.”','wedge'],
   warn:['Elena','Lily, take Leo. Daniel, the south door. Here, tie my scarf round that knee.','scarf'],
   search:['Amelia','Under the ledger! This brass pin fits the cellar hinge.','pin'],
   freeze:['Lily','Take my mitten. Step with me. One, two.','mitten']

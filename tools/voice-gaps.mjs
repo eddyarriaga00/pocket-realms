@@ -17,30 +17,19 @@ import {VOICE_LINES,narrated} from '../js/eclipse/voice.js';
 const KNOWN={
  'cellar.js':[
   "Amelia | Under the ledger! This brass pin fits the cellar hinge.",
-  "Daniel | Take my wedge. Red thread’s on the desk.",
   "Elena | Lily, take Leo. Daniel, the south door. Here, tie my scarf round that knee.",
   "Lily | Take my mitten. Step with me. One, two.",
  ],
  'exam.js':[],
- 'forest.js':[
-  "You | Elias?",
- ],
  'game.js':[
- ],
- 'household.js':[
-  "Elias | One pull means “wait.” Two means “I’m safe.” Give it one more tug.",
  ],
  'hunt.js':[
   "Elias | Knock twice if you can hear me!",
  ],
- 'seasons.js':[
-  "Daniel | “Cut a pear and it sits there. Cut this cord and the branch springs back. Stand to one side.” You draw your blade.",
- ],
+ 'seasons.js':[],
  'settlement.js':[
   "Amelia | “Clean sheets for the infirmary. Take that side of the basket. I’ll take this one.”",
   "Leo | “It sticks there. Put your hand next to mine. Now push!”",
-  "You | Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”",
-  "You | You almost tug the thread to answer the two knocks. Then the mare snorts. “Coming, Kasumi.”",
   "You | “Where do I sleep?” The question comes out small. You try again. “I can take the floor.”",
  ],
  'years.js':[],
@@ -83,18 +72,9 @@ const HERO_GAPS={
     "Who is already inside?",
     "May I see the duty roster?",
     "I’ll ask for a spotter.",
-    "What if I stay?",
-    "I was scared too."
+    "What if I stay?"
   ],
-  "6": [
-    "I’ll let you work.",
-    "Never mind, thanks.",
-    "See you around.",
-    "Can I ask something else?",
-    "Tell me about the lamps.",
-    "Not much."
-  ],
-  "146": [
+  "1": [
     "Can you show me the way?"
   ]
 };
@@ -123,7 +103,7 @@ const {trail}=await import('../js/eclipse/forest.js');
 const {examStop,examLine}=await import('../js/eclipse/exam.js');
 const {seasonStop,seasonLine}=await import('../js/eclipse/seasons.js');
 const {yearStop,familyLine}=await import('../js/eclipse/years.js');
-const {roadLine,settlementStop}=await import('../js/eclipse/settlement.js');
+const {roadLine,settlementStop,springReply}=await import('../js/eclipse/settlement.js');
 const {chooseResponse}=await import('../js/eclipse/cellar.js');
 const {winterLine}=await import('../js/eclipse/winter-memories.js');
 const {DEEDS}=await import('../js/eclipse/deeds.js');
@@ -167,7 +147,7 @@ shows('exam.js',examStop({...exam,seen:{review:true}}),'award',[null,null]);
 for(const id of ['promiseHome','award'])
   shows('exam.js',examStop({...exam,seen:{},interlude:true,dialogueStop:id}),id,[null,null]);
 for(const fever of [undefined,'watch','cover'])for(const remedy of ['second','third'])
-  shows('seasons.js',seasonStop({seasons:true,dawn:{},step:16,seen:{fever,remedy}}),'vigil',['cast/passing-lily-5.mp3',null]);
+  shows('seasons.js',seasonStop({seasons:true,dawn:{},step:16,seen:{fever,remedy}}),'vigil',['cast/passing-lily-5.mp3','cast/meadow-503.mp3']);
 for(const cuffs of [undefined,'green','blue'])
   shows('years.js',yearStop({dawn:{},step:13,age:15,seen:{safeRoad:true,cuffs,handle:'pair',shadowMark:'leo'}}),
     'place',[null,'cast/meadow-296.mp3','cast/meadow-297.mp3']);
@@ -179,12 +159,12 @@ for(let avatar=1;avatar<=6;avatar++)assert(Object.values(CAST_CUES).some(c=>
 const branchTakes=new Map();
 const pages=cue=>[...(cue.quotesOnly?[cue.text,...(cue.variants||[])]:[]),...(cue.scenes||[])];
 for(const [stem,cue] of Object.entries(CAST_CUES))
-  for(const text of pages(cue))branchTakes.set(cue.speaker+' | '+text+' | '+(cue.avatar||''),stem);
+  for(const text of pages(cue))branchTakes.set((cue.heading||cue.speaker)+' | '+text+' | '+(cue.avatar||''),stem);
 const reached=new Set();
 const proved=new Set();
 const gap=(file,row)=>{
   const [speaker,text]=row.slice(-2),id=speaker+' | '+text;
-  const missing=KNOWN[file].includes(id);
+  const missing=!!KNOWN[file]?.includes(id);
   for(let a=1;a<=(speaker==='You'?6:1);a++){
     const stem=branchTakes.get(id+' | '+(speaker==='You'?a:''));
     if(!missing&&!stem)continue;
@@ -213,14 +193,37 @@ gaps('seasons.js',seasonStop({seasons:true,step:16,seen:{},dawn:{}}));
 gap('seasons.js',seasonLine({seasons:true,step:16,line:2,seen:{}}));
 for(const fever of [undefined,'watch','cover'])for(const remedy of ['second','third'])
   gaps('seasons.js',seasonStop({seasons:true,step:16,seen:{fever,remedy},dawn:{}}));
+// Story pages voiced around a complete take, on every route that words them.
+for(const handle of [undefined,'pair','wrap'])
+  gaps('seasons.js',seasonStop({seasons:true,step:14,seen:{handle},dawn:{}}));
+for(const homework of [undefined,'six','seven'])
+  for(const [lessons,shaving] of [[{pear:1}],[{pear:2}],[{},true],[{}]])
+    gap('seasons.js',seasonLine({seasons:true,step:15,line:1,seen:{homework,shaving},dawn:{lessons}}));
+gaps('seasons.js',seasonStop({seasons:true,step:14,seen:{bench:'rest',brace:true,shaving:true},dawn:{}}));
+gap('seasons.js',seasonLine({seasons:true,step:16,line:0,seen:{span:'28'},dawn:{}}));
 for(const [step,line] of [[9,2],[10,2],[12,0],[13,1]]){
   const row=roadLine({dawn:{},age:12,step,line,seen:{safeRoad:true}});
   if(row)gap('settlement.js',row);
 }
-// The two mare replies are for Hardcore and older saves.
-for(const farewell of [undefined,'wick'])
-  gaps('settlement.js',settlementStop({dawn:{},campaign:true,edition:1,mode:'hardcore',age:12,step:5,cuts:3,
-    interlude:true,dialogueStop:'mareWater',seen:{farewell}}));
+// Every portrait answers both the severed thread and the echo at the spring.
+for(let a=1;a<=6;a++){
+  const call='cast/birches-call-'+a+'.mp3';
+  assert.equal(recording('You','Elias?',a),call);
+  for(const mode of ['standard','hardcore'])for(const farewell of [undefined,'wick','wrist']){
+    const f={dawn:{},campaign:true,edition:1,mode,age:12,step:5,cuts:3,
+      interlude:true,dialogueStop:'mareWater',seen:{farewell}};
+    const stage=settlementStop(f);
+    assert.equal(stage.id,'mareWater');
+    assert.equal(stage.lines[1][1],'You');
+    const text=springReply(f,String(a));
+    assert.equal(text.includes('thread on your wrist'),farewell==='wrist');
+    assert.equal(text.includes('white flame'),farewell==='wick');
+    assert.equal(text.includes('birches'),!farewell);
+    const expected=a===2||a===3?'cast/arrival-'+a+'-'+(farewell==='wick'?23:24)+'.mp3':call;
+    assert.equal(recording('You',text,a),expected);
+    reached.add('You | '+text+' | '+a);
+  }
+}
 for(const age of [12,15])gaps('years.js',yearStop({dawn:{},step:13,age,
   seen:age===12?{safeRoad:true}:{safeRoad:true,cuffs:'blue',handle:'pair',shadowMark:'leo'}}));
 for(const [step,line,shadowMark] of [[14,1],[15,0],[15,0,'chalk'],[15,0,'leo']]){
@@ -232,6 +235,11 @@ for(const result of [undefined,'held','covered'])
     roadWatch:result&&{iron:{cart:{result}}}}));
 for(const choice of ['help','warn','search','freeze'])
   gap('cellar.js',chooseResponse({mem:{}},{dawn:{}},choice));
+// The first practice pull is a resident subtitle, not a story page.
+const {interact}=await import('../js/eclipse/household.js');
+const house={mem:{},time:0,people:[{name:'Elias'}]};
+interact({house},{},{job:'firstPull'});
+gap('household.js',[house.speaker,house.text]);
 for(const file of ['cellar.js','exam.js','seasons.js','settlement.js','years.js'])
   for(const id of KNOWN[file])assert(proved.has(id),'not shown by any fixture: '+id);
 
@@ -250,7 +258,7 @@ for(const [stem,cue] of Object.entries(CAST_CUES)){
   const speech=cue.text.startsWith('“')?cue.text:'“'+cue.text+'”';
   for(const text of cue.scenes||[]){
     assert.deepEqual(quotes(text),quotes(speech),stem+' changed spoken words');
-    assert.equal(recording(cue.speaker,text,cue.avatar),'cast/'+stem+'.mp3',text);
+    assert.equal(recording(cue.heading||cue.speaker,text,cue.avatar),'cast/'+stem+'.mp3',text);
   }
   for(const text of [cue.text,...(cue.variants||[])]){
     if(cue.quotesOnly){

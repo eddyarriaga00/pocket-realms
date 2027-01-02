@@ -72,6 +72,25 @@ for(const [words,quoted] of [[scene,true],['Check your boots.',false]]){
 }
 assert.equal(r.voice.play('Leo',scene),null);
 await tick();assert.deepEqual(r.urls,['cast/boots.mp3']);
+// A subtitle row veils only the speech, so its directions stay readable.
+cues.boots={speaker:'Lily',text:'Check your boots.',scenes:[scene]};
+{
+  const plain=globalThis.document.createElement;
+  const node=(textContent='')=>{
+    const names=new Set();
+    return {textContent,names,classList:{add:n=>names.add(n),remove:n=>names.delete(n),
+      toggle:(n,on)=>on?names.add(n):names.delete(n)}};
+  };
+  globalThis.document.createElement=()=>node();
+  const line=node(scene);
+  line.replaceChildren=(...parts)=>line.parts=parts;
+  const row={...node(),isConnected:true,querySelector:q=>q==='span'?line:null};
+  const clip=rig().voice.subtitle('Lily',scene,row);
+  assert.deepEqual(line.parts.map(part=>part.textContent??part),['Lily points. ','“Check your boots.”',' A copper falls out.']);
+  assert(line.parts[1].names.has('voiceSpoken')&&!line.names.has('voiceSpoken'));
+  clip.stop();assert(!line.parts[1].names.has('voiceSpoken'),'a cut line shows its words again');
+  globalThis.document.createElement=plain;
+}
 delete cues.boots;
 // Same words, different people. Narration, part of a page and other speakers stay silent.
 r=rig();

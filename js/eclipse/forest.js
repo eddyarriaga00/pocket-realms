@@ -19,7 +19,7 @@ import {hallHint} from './first-class.js';
 import {examLine,examResult,resultsStage,wellDark} from './exam.js';
 import {seasonLine} from './seasons.js';
 import {familyLine,replies} from './years.js';
-import {roadLine} from './settlement.js';
+import {roadLine,springReply} from './settlement.js';
 import {aftershock,decisionHint,witnessFor,restoreBreach} from './cellar.js';
 import {practiceCut} from './precision.js';
 import { bellWarning, lampLines } from './prologue.js';
@@ -874,6 +874,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     }
     const revision=part===trail[state.step]&&(examLine(state)||seasonLine(state)||familyLine(state)||roadLine(state));
     if(revision)[image,title,line]=revision;
+    if(part.id==='mareWater'&&state.line===1&&title==='You')line=springReply(state.winterStory||state,avatar);
     // The road and family scenes can replace both the speaker and their line.
     // Interludes have a separate page cursor and read the original slot here.
     const memoryId=part===trail[8]?'rescueHome':part===trail[10]?'supper':part.id;

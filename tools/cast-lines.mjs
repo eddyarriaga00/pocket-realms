@@ -250,11 +250,22 @@ lampLines.forEach((r,n)=>add({segment:'ages 12-18',chapter:null,scene:'step 1 da
 // These are independent fixtures, never changes to a player's checkpoint.
 const {passage}=await import('../js/eclipse/passage.js');
 const {familyLine,yearReply,replies}=await import('../js/eclipse/years.js');
-const {roadLine,settle}=await import('../js/eclipse/settlement.js');
+const {roadLine,settle,springReply}=await import('../js/eclipse/settlement.js');
 const {seasonLine}=await import('../js/eclipse/seasons.js');
 const {examLine}=await import('../js/eclipse/exam.js');
 const {hallScene}=await import('../js/eclipse/first-class.js');
 const storyFiles=['years','seasons','settlement','passage','exam','first-class','hunt','forest'].map(n=>'js/eclipse/'+n+'.js');
+// The first frost echo has different words for two of the portraits.
+for(const farewell of [undefined,'wick','wrist']){
+  const groups=new Map();
+  for(let avatar=1;avatar<=6;avatar++){
+    const text=springReply({seen:{farewell}},avatar);
+    if(!groups.has(text))groups.set(text,[]);
+    groups.get(text).push(avatar);
+  }
+  for(const [text,heroes] of groups)add({segment:'ages 12-18',chapter:null,scene:'First frost',
+    branch:farewell||'older save',speaker:'You',text,heroes,route:'story-page',files:['js/eclipse/settlement.js']});
+}
 const readings=new Set();
 function reading(scene,row,branch){
   if(!row?.[2])return;
@@ -282,7 +293,7 @@ for(const [family] of replies)for(const index of [0,1]){
       if(!stop||visited.has(stop.id))break;
       visited.add(stop.id);
       const title=stop.title||stop.id;
-      for(const row of stop.lines||[])reading(title,row,branch);
+      for(const row of stop.lines||[])if(stop.id!=='mareWater'||row[1]!=='You')reading(title,row,branch);
       for(const [answer,label] of stop.choices||[])reading(title,yearReply(stop.id,answer),label);
       const answer=stop.choices?.[index]?.[0]||true;
       settle(f,stop.id,answer);
@@ -809,7 +820,7 @@ for (const [stem, cue] of Object.entries(CAST_CUES)) {
     const words=row.segment==='hero replies'?spokenReply(row.text,cue.avatar):row.text;
     if (words!==cue.text && !cue.variants?.includes(row.text) && !cue.scenes?.includes(row.text)) continue;
     // Direct spoken calls in the collapse and at the banners are outside the page tables.
-    if (row.segment.startsWith('inline') && !row.dynamic && row.speaker==='Elias' && cue.route===row.route &&
+    if (row.segment.startsWith('inline') && !row.dynamic && (row.speaker==='Elias'||row.speaker==='You') && cue.route===row.route &&
         (row.scene==='forest.js' && row.route==='story-page' || row.scene==='hunt.js' && row.route==='subtitle'))
       row.routed=true;
     // The Arlen page selectors are exercised by the voice gap fixtures.
