@@ -45,8 +45,11 @@ function indexCast(cues) {
   const found = new Map();
   for (const [stem, cue] of Object.entries(cues)) {
     if (!validCast(stem, cue)) continue;
-    found.set(castKey(cue.speaker, cue.text, cue.avatar),
-      {path: 'cast/' + stem, first: cue.first, breaks: Array.isArray(cue.breaks) ? cue.breaks : null});
+    const line = {path: 'cast/' + stem, first: cue.first, quotesOnly: cue.quotesOnly,
+      breaks: Array.isArray(cue.breaks) ? cue.breaks : null};
+    found.set(castKey(cue.speaker, cue.text, cue.avatar), line);
+    // An earlier choice may change the action around the exact same speech.
+    for (const text of cue.variants || []) found.set(castKey(cue.speaker, text, cue.avatar), line);
   }
   return found;
 }
@@ -308,7 +311,11 @@ export function createVoice(output, load = fetchVoice,
       if (!node?.classList || done) return;
       const handle = veil(node, words);
       covered.push(handle);
-      if (covered.length > 1) return;
+      if (covered.length > 1) {
+        // All spans on this page share one recording and start together.
+        handle.set(ctx.state === 'running');
+        return;
+      }
       // Suppress a one-frame subtitle flash on cached clips. If the clock
       // doesn't start promptly, show the text while the recording loads.
       const grace = performance.now() + 140;
@@ -403,7 +410,7 @@ export function createVoice(output, load = fetchVoice,
       }
       return !done;
     }
-    const clip = current = {held, stop, motion, leave, cover,
+    const clip = current = {held, stop, motion, leave, cover, quotesOnly: line.quotesOnly,
       restore: () => label?.restore(),
       // Scene actions use the same clock as the speaker changes, in studio seconds.
       narrationAt: line.first === 'Narrator' ? 0 : line.breaks?.find(cue => cue[2] === 'Narrator')?.[0],

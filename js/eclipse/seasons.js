@@ -23,7 +23,7 @@ const shaving=beat('shaving',418.2,196.5,'Shave','One curl of pine',
   ],null,'Trim the pine');
 const thaw=beat('thaw',415,205.5,'Rinse','Winter · A steady hand',
   'Rinse your hands at the well to start the spring term.',[
-    ['river','Amelia','You rinse off the pine dust. “Lily finished your coat,” Amelia says. “Check the pocket. She hid something in there.”'],
+    ['river','Amelia','You rinse off the pine dust. “Lily finished your coat. Check the pocket. She hid something in there.”'],
     ['study','The school roll','Your name sits beside Amelia’s on the school roll. “First lesson on your sixteenth birthday. I’ve been saving you half my desk.”']
   ],null,'Begin spring term · Age 16');
 const span=beat('span',416.6,199.7,'Lay out','Autumn · The ward survey',
@@ -115,11 +115,11 @@ export function seasonStop(f){
   if(s===shaving&&m.bench==='rest')lines[0]=['desk','Daniel','“You told me when your hand shook. Tell me when you’re ready.” He rests his thumb on the split. “Cut the pale pine. Stop at the dark oak.”'];
   if(s===span){
     const amelia=helpFrom(f,'Amelia');
-    if(amelia==='study')lines[0]=['model','Amelia','She slides a bead along your string. “One bead for each gap, remember? Eight posts, four paces apart. How far from the first post to the last?”'];
-    if(amelia==='race')lines[0]=['model','Amelia','Amelia covers her answer. “No ties this time. Eight posts, four paces apart. How far from the first to the last?”'];
+    if(amelia==='study')lines[0]=['model','Amelia','Amelia slides a bead along the string for each gap between posts. “We’ve got eight posts, four paces apart. If I start at the first post, how many paces do I walk to reach the last one?”'];
+    if(amelia==='race')lines[0]=['model','Amelia','Amelia covers her answer with her sleeve. This time she wants a clear winner. “We’ve got eight posts, four paces apart. If I start at the first post, how many paces do I walk to reach the last one?”'];
   }
   if(s===brace&&m.bench==='ask')lines[0]=['knot','Lily','“Daniel sent the clamp. He said to tell you the wood should be doing the shaking.” She wraps your palm before handing it over.'];
-  if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','“I saw the bench. Can’t even feel the join.” Amelia waits while you rinse off the dust. “Lily left something in your coat pocket.”'];
+  if(s===thaw&&f.dawn.lessons?.shaving>1)lines[0]=['river','Amelia','You can barely feel the join in the bench. You rinse off the pine dust. “Lily finished your coat. Check the pocket. She hid something in there.”'];
   if(s===vigil){
     const first=m.fever==='cover'?'“Thanks for changing the sheets.”':m.fever==='watch'?'Leo wakes at the sound of your boots.':'Lily makes room on the edge of the bed.';
     const second=m.remedy==='second'?'At the second bell Lily stops you. “That’s only one bell since his first dose. Wait for one more.”':'At the second bell you both wait.';

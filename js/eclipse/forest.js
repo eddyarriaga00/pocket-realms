@@ -494,9 +494,18 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     // Keep the scene heading while the actor follows the recorded reader.
     const reader=pageReader(speaker,text);
     const clip=d.voiceLine=(part.voice||sceneVoice())?.play(reader,text,caption,el('h2'));
-    // The pitcher take ends at Leo's question. In Voices only, the
-    // answer and action must remain readable even while he speaks.
-    if(clip && reader==='Leo' && text===trail[12].lines[1][2]&&text.startsWith(pitcherQuestion)){
+    // Keep the actions readable in Voices Only, even with speech on both sides.
+    if(clip?.quotesOnly && text===el('p').textContent){
+      const parts=text.split(/(“[^”]+”)/g).map((words,i)=>{
+        if(i%2===0)return words;
+        const span=document.createElement('span');
+        span.className='callWords';
+        span.textContent=words;
+        return span;
+      });
+      el('p').replaceChildren(...parts);
+      for(const part of parts)if(typeof part!=='string')clip.cover(part,part.textContent);
+    }else if(clip && reader==='Leo' && text===trail[12].lines[1][2]&&text.startsWith(pitcherQuestion)){
       const question=document.createElement('span');
       question.className='callWords';
       question.textContent=pitcherQuestion;
@@ -995,7 +1004,9 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     }else if(part.id==='farewell'&&state.response&&state.line<2){
       farewellShot();
     }else if(part.id==='board'){
-      button('Count the wardens',()=>muster(value=>{state.result=value;advance()}));
+      // The close-up takes the answer, then the hero says it like any other choice.
+      button('Count the wardens',()=>muster(value=>answerAloud(part.choices.find(c=>c[0]===value)[1],
+        ()=>{state.result=value;advance()})));
     }else if(part.id==='aligned'&&state.hall){
       button(state.hall.pins===3?'Read the thread':'Align the rings',()=>brassSun(state.hall,save,advance));
     }else if(part.choices&&state.line===part.lines.length-1){

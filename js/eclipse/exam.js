@@ -68,7 +68,7 @@ function clinicKeepsake(f,lines){
 const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
   'Choose Share at the washhouse door to read your letter over supper.',[
     ['table','Lily','By supper Lily knows your letter by heart. “You missed the best bit.” She turns it over. All five Arlens have signed the back.'],
-    ['table','Leo','“I left room for yours.” There’s a spot of gravy exactly where you’re meant to sign.'],
+    ['table','Leo','“There’s room for yours.” There’s a spot of gravy exactly where you’re meant to sign.'],
     ['table','You','Five names around an empty space. You take the pen.']
   ],[['name','Add your name to theirs'],['draw','Draw the six bowls']]);
 const walk=stop('walk',416.6,199.7,'Pack','Half a desk',

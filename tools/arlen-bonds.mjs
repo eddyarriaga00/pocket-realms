@@ -83,7 +83,13 @@ for(const [name,options] of Object.entries(paths))for(const [i,[path,callback]] 
   assert.ok(!stops(f).some(v=>v.owner===name));
   assert.ok(memories(f).includes(name+' · '));
   assert.equal(conversation(f,name)().text,greeting(f,name));
-  if(name==='Amelia')assert.match(seasonStop(f).lines[0][2],i?/ties/:/bead/);
+  if(name==='Amelia'){
+    const [,speaker,text]=seasonStop(f).lines[0];
+    assert.equal(speaker,'Amelia');
+    // Her reaction remembers the choice, then she asks the same recorded question.
+    assert.match(text,path==='race'?/covers her answer.*clear winner/:/slides a bead.*each gap/);
+    assert.match(text,/“We’ve got eight posts, four paces apart.*last one\?”$/);
+  }
   Object.assign(f,{age:18,step:20,publicExam:true});
   Object.assign(f.seen,{award:true,debate:true,promiseHome:'letters'});
   if(name==='Daniel')assert.match(termChapters(f).s7.beat,i?/old knot/:/grip/);

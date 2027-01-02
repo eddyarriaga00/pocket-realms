@@ -805,7 +805,11 @@ for(const row of rows){
 // that actually have files so a single take cannot count as all six.
 for (const [stem, cue] of Object.entries(CAST_CUES)) {
   for (const row of rows) {
-    if (!row.routed || row.speaker!==cue.speaker || row.text!==cue.text) continue;
+    if (row.speaker!==cue.speaker || (row.text!==cue.text && !cue.variants?.includes(row.text))) continue;
+    // The Arlen page selectors are exercised by the voice gap fixtures.
+    if (cue.quotesOnly && row.route==='story-page' && !row.dynamic && row.segment.startsWith('inline'))
+      row.routed=true;
+    if (!row.routed) continue;
     const file='sounds/voice/cast/'+stem+'.mp3';
     if(cue.avatar)(row.heroFiles??={})[cue.avatar]=file;
     else row.recorded=file;

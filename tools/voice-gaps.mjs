@@ -1,9 +1,11 @@
-// node tools/voice-gaps.mjs — fixed lines of named family characters with no recording
-// of their exact words by that speaker. Not a complete coverage audit: dynamic text,
-// other speakers and lines with no speaker are not checked.
+// node tools/voice-gaps.mjs [--print] [--csv out.csv] — what has no recording.
+// Asserts two snapshots: spoken choices per hero, and inline family lines.
+// A missing take listed here does not show the line is reachable in play.
+// --csv also lists every other line in tools/cast-lines.mjs without an exact take.
+// Adding takes: docs/VOICE-TAKES.md.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,7 +26,6 @@ const KNOWN={
   "Daniel | You make it down all six steps in silence. Daniel catches you at the door. “I’d rather you woke me. I want to see you off.”",
   "Daniel | “I was waiting for your step on the landing. All I heard was that bench splitting. Who’ll hear you coming in at Aetheris?”",
   "Elena | “I gave the child the key with the blue scrap. No questions. You taught me that. Now let’s find someone who can teach you to use that blade safely.”",
-  "Leo | “I left room for yours.” There’s a spot of gravy exactly where you’re meant to sign.",
   "Lily | She shakes out both your boots. A copper falls out. “You can have that one.”",
  ],
  'forest.js':[
@@ -42,9 +43,6 @@ const KNOWN={
   "Elias | Knock twice if you can hear me!",
  ],
  'seasons.js':[
-  "Amelia | Amelia covers her answer. “No ties this time. Eight posts, four paces apart. How far from the first to the last?”",
-  "Amelia | She slides a bead along your string. “One bead for each gap, remember? Eight posts, four paces apart. How far from the first post to the last?”",
-  "Amelia | “I saw the bench. Can’t even feel the join.” Amelia waits while you rinse off the dust. “Lily left something in your coat pocket.”",
   "Daniel | “Cut a pear and it sits there. Cut this cord and the branch springs back. Stand to one side.” You draw your blade.",
  ],
  'settlement.js':[
@@ -84,6 +82,45 @@ const FALSE_POSITIVE={
   // The sixth-place scene always rebuilds this page.
   "Lily | “Last inch.” She lets out the cuff. “We’ll have to make you a new coat next year.”",
  ],
+};
+
+// Spoken choices without a take, keyed by the heroes missing it (1 Shibu, 2 Shino,
+// 3 Vivi, 4 Vita, 5 Seren, 6 Fumiriya). They show as captions in the hero's turn.
+const HERO_GAPS={
+  '1':[
+    'She left our door.', 'She came to the door.', 'Send a pair to check the road',
+    'Check names against the roster', 'Start by blaming the wood.', 'What did you do before?',
+    'I’m sorry, Pell.', 'Would you go back?', 'What should I watch for out there?',
+    'Who are you, really?', 'How do I answer that?', 'They don’t scare me.',
+    'Thanks, Kaji.', 'Why did you leave the watch?', 'This is just my face.',
+    'You did right.', 'Was it worth it?', 'Who left that egg with you?',
+    'You’re good company.', 'I can ask after her.', 'What was her name?',
+    'Talk to me about cooking.', 'Tell me about yourself.', 'Burnt edges are the best part.',
+    'What goes in the broth?', 'That’s a lot of care in a bowl.', 'If it tastes like this, it was real.',
+    'Memory makes things up.', 'How are you holding up?'
+  ],
+  '123456':[
+    '“I’ll keep the lamp lit.”', '“You gave me a home.”', 'Yes. I want to stay.',
+    'Can I have time?', 'What would Elias want?', 'Twenty-eight paces',
+    'Thirty-two paces', 'At the third bell', 'At the second bell',
+    'One hundred', 'Who is already inside?', 'May I see the duty roster?',
+    'Two on the wall', 'Five on the wall', '“I’ll come with you.”',
+    'I’ll ask for a spotter.', 'What if I stay?', 'I was scared too.'
+  ],
+  '146':[
+    'I’ll let you work.', 'Any word from the road?', 'Can you show me the way?'
+  ],
+  '46':[
+    'I’ll remember that.'
+  ],
+  '6':[
+    'Never mind, thanks.', 'See you around.', 'Can I ask something else?',
+    'Tell me about the lamps.', 'What about you?', 'About that blank line…',
+    'Not much.', 'That sounds lonely.'
+  ],
+  '16':[
+    'Tell me about the animals.', 'Which is your favourite?', 'You really love them.'
+  ]
 };
 
 const norm=text=>text.toLowerCase().replace(/^\([a-z ]+\)\s*/,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -132,10 +169,10 @@ assert.equal(player.play('Lily',water),null,'another speaker never borrows it');
 assert.equal(clip.live,false,'the next page stops it');
 
 // What a page heading and text would actually load, for hero 1.
-const recording=(title,text)=>{
+const recording=(title,text,avatar=1)=>{
   let path=null;
   createVoice(()=>({ctx:{state:'running',currentTime:0},bus:{}}),
-    url=>{path=url.pathname.split('/sounds/voice/')[1];return new Promise(()=>{})},{hero:()=>1}
+    url=>{path=url.pathname.split('/sounds/voice/')[1];return new Promise(()=>{})},{hero:()=>avatar}
   ).play(pageReader(title,text),text);
   return path;
 };
@@ -162,12 +199,23 @@ assert.equal(DEEDS.invite.label,'Step aside');
 for(let avatar=1;avatar<=6;avatar++)assert(Object.values(CAST_CUES).some(c=>
   c.speaker==='You'&&c.avatar===avatar&&c.text==='“In you go, stranger.”'));
 
-// Each selector-driven live gap shows in some save and loads nothing.
+// Check actual resume rows. Partial pages must only play for the approved portraits.
+const branchTakes=new Map();
+for(const [stem,cue] of Object.entries(CAST_CUES))if(cue.quotesOnly){
+  for(const text of [cue.text,...(cue.variants||[])])
+    branchTakes.set(cue.speaker+' | '+text+' | '+(cue.avatar||''),stem);
+}
+const reached=new Set();
 const proved=new Set();
 const gap=(file,row)=>{
   const [speaker,text]=row.slice(-2),id=speaker+' | '+text;
-  if(!KNOWN[file].includes(id))return;
-  assert.equal(recording(speaker,text),null,id);
+  const missing=KNOWN[file].includes(id);
+  for(let a=1;a<=(speaker==='You'?6:1);a++){
+    const stem=branchTakes.get(id+' | '+(speaker==='You'?a:''));
+    if(!missing&&!stem)continue;
+    if(stem)reached.add(stem);
+    assert.equal(recording(speaker,text,a),stem?'cast/'+stem+'.mp3':null,id+' portrait '+a);
+  }
   proved.add(id);
 };
 const gaps=(file,stop)=>stop?.lines.forEach(row=>gap(file,row));
@@ -200,6 +248,39 @@ for(const choice of ['help','warn','search','freeze'])
 for(const file of ['cellar.js','exam.js','seasons.js','settlement.js','years.js'])
   for(const id of KNOWN[file])assert(proved.has(id),'not shown by any fixture: '+id);
 
+for(const stem of new Set(branchTakes.values()))
+  assert(reached.has(stem),'no save reached '+stem);
+
+// Choices use the runtime's exact match: this hero, these words, a file on disk.
+const {HERO_LINES}=await import('../js/eclipse/hero-reply.js');
+const exact=new Set();
+for(const [stem,cue] of Object.entries(CAST_CUES)){
+  assert(existsSync(new URL('../sounds/voice/cast/'+stem+'.mp3',import.meta.url)),stem+' has no audio');
+  const quotes=text=>text.match(/“[^”]+”/g);
+  for(const text of [cue.text,...(cue.variants||[])]){
+    if(cue.quotesOnly){
+      assert(quotes(text),stem);
+      assert.deepEqual(quotes(text),quotes(cue.text),stem+' changed spoken words');
+      assert.equal(recording(cue.speaker,text,cue.avatar),'cast/'+stem+'.mp3',text);
+    }
+    exact.add(cue.speaker+'\n'+(cue.avatar||'')+'\n'+text);
+  }
+}
+const HEROES=['Shibu','Shino','Vivi','Vita','Seren','Fumiriya'];
+const missing={},perHero=HEROES.map(()=>0),csv=[];
+for(const text of new Set(Object.values(HERO_LINES).flat())){
+  const heroes=[1,2,3,4,5,6].filter(a=>!exact.has('You\n'+a+'\n'+text));
+  if(!heroes.length)continue;
+  (missing[heroes.join('')]??=[]).push(text);
+  for(const a of heroes){
+    perHero[a-1]++;
+    csv.push(['choice','You',HEROES[a-1],'hero-reply','','js/eclipse/hero-reply.js',text]);
+  }
+}
+const sortedGaps=gaps=>Object.fromEntries(Object.entries(gaps).map(([k,v])=>[k,[...v].sort()]));
+assert.deepEqual(sortedGaps(missing),sortedGaps(HERO_GAPS),
+  'hero choice takes changed; check --csv, then update HERO_GAPS');
+
 const people=new Set(['You','Elias','Elena','Daniel','Lily','Leo','Amelia','Examiner Sen','Your mother','Your father']);
 const dir=mkdtempSync(join(tmpdir(),'voice-gaps-'));
 const found={};
@@ -207,7 +288,14 @@ try{
   const out=join(dir,'lines.json');
   execFileSync(process.execPath,[fileURLToPath(new URL('./cast-lines.mjs',import.meta.url)),out],{stdio:'ignore'});
   for(const line of JSON.parse(readFileSync(out,'utf8')).lines){
-    if(line.routed||line.dynamic||!line.segment.startsWith('inline')||!people.has(line.speaker)||recorded(line))continue;
+    // Choices are counted above. Elias's opening takes are marked by the line list.
+    const {speaker,text,route,segment,source}=line;
+    if(speaker&&segment!=='hero replies'&&!line.recorded&&!narrated(route,text))
+      for(const a of speaker==='You'?line.avatars:[''])
+        if(!exact.has(speaker+'\n'+a+'\n'+text))csv.push([line.dynamic?'dynamic':'line',speaker,
+          a?HEROES[a-1]:'',route,line.routed?'yes':'no',source,text]);
+    if(line.dynamic||!line.segment.startsWith('inline')||!people.has(line.speaker)||recorded(line))continue;
+    if(line.routed&&!line.heroFiles)continue;
     const file=line.source.split(':')[0].replace(/^js\/(eclipse\/)?/,'');
     (found[file]??=new Set()).add(line.speaker+' | '+line.text);
   }
@@ -219,4 +307,12 @@ for(const list of [KNOWN,FALSE_POSITIVE])for(const [file,lines] of Object.entrie
 if(process.argv.includes('--print'))console.log(JSON.stringify(report,null,1));
 assert.deepEqual(report,sorted(expected),'unrecorded lines changed; run node tools/voice-gaps.mjs --print');
 const count=list=>Object.values(list).flat().length;
-console.log('voice-gaps ok: '+count(KNOWN)+' unrecorded, '+count(FALSE_POSITIVE)+' replaced or gesture-voiced, in inline lines only');
+const at=process.argv.indexOf('--csv');
+if(at>0){
+  const cell=value=>'"'+String(value).replaceAll('"','""')+'"';
+  writeFileSync(process.argv[at+1],[['Kind','Speaker','Hero','Route','Player reads it','Source','Exact text'],...csv]
+    .map(row=>row.map(cell).join(',')).join('\n')+'\n');
+}
+console.log('hero choices without a take: '+perHero.reduce((a,b)=>a+b)+' ('+
+  HEROES.map((name,i)=>name+' '+perHero[i]).join(', ')+')');
+console.log('voice-gaps ok: '+count(KNOWN)+' incomplete, '+count(FALSE_POSITIVE)+' replaced or gesture-voiced, in inline lines only');
