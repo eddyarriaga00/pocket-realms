@@ -37,7 +37,7 @@ const debate=watch=>stop('debate',414.5,196.5,'Talk','What leaving costs',
       : watch!=='rope'?'Daniel has left the door open. “I counted every person through that gate. I had to go back and count again before I saw you.”'
       : 'Daniel works a knot out of the wet rope. “The driver told me how close you got to that branch. I wish he hadn’t.”'],
     ['table','Elena','“Daniel, you nearly ran out there yourself.” Elena takes his hands. “You saw what that blade can do. Who here can teach someone to use it safely?”'],
-    ['table','Daniel','“I can still hear that bench splitting. If you go away to school, who’ll be there to tell you when to stop?”']
+    ['table','Daniel','Daniel can still hear that bench splitting. He turns your scarred hand over. “Tell me when you need to stop.” He asks who you’ll tell if you go away to school.']
   ],[['limits','I’ll ask for a spotter.'],['stay','What if I stay?'],['fear','I was scared too.']]);
 const answer=stop('promiseHome',415.4,205.5,'Promise','Down by the well',
   'Follow Daniel south to the well. Decide how you’ll stay in touch.',[
@@ -73,7 +73,7 @@ const meal=stop('lastMeal',414.5,196.5,'Share','One last supper',
   ],[['name','Add your name to theirs'],['draw','Draw the six bowls']]);
 const walk=stop('walk',416.6,199.7,'Pack','Half a desk',
   'Meet Amelia in the lane. Choose Pack before you walk north together.',[
-    ['desk','Amelia','“I got the whole desk back.” Amelia waits for you to laugh. “I tried it this morning. It’s too big.”'],
+    ['desk','Amelia','Amelia tried sitting alone at your desk this morning. It felt too big. She pretends to bargain with you one last time. “The line down the middle? Fine. You can have another inch.”'],
     ['boots','Amelia','“I’ll walk you to the post. Promise me you’ll keep going after that. If you turn back, I’ll take you straight home.”']
   ],null,'Walk to the gate');
 
@@ -183,14 +183,14 @@ export function examStop(f){
     const stage=resultsStage(f);
     if(stage==='debate'){
       const stop=debate(m.watch);
-      if(advice(f,'Elena')?.choice===0)stop.lines[1]=['table','Elena','“I gave the child the key with the blue scrap. No questions. You taught me that. Now let’s find someone who can teach you to use that blade safely.”'];
-      if(advice(f,'Daniel')?.choice===1)stop.lines[2]=['table','Daniel','“I was waiting for your step on the landing. All I heard was that bench splitting. Who’ll hear you coming in at Aetheris?”'];
+      if(advice(f,'Elena')?.choice===0)stop.lines[1]=['table','Elena','You told Elena to give the child a key without asking questions. She did. “The scrap came back tied in a bow. Someone slept indoors because you let them keep their name.” Now she wants to find someone who can teach you to use that blade safely.'];
+      if(advice(f,'Daniel')?.choice===1)stop.lines[2]=['table','Daniel','Daniel was waiting for your step on the landing, but all he heard was that bench splitting. “I know every foot in this house by weight. Yours always hesitates at the top.” He wants to know who’ll hear you coming in at Aetheris.'];
       return stop;
     }
     if(stage==='promiseHome')return {...answer,lines:[['river','Daniel',{
       limits:'“A spotter saved my hand once. Pick someone who’ll stop you the moment your hand starts shaking.”',
       stay:'“You could stay. We’d find you work. But I want you to see that library before you decide.”',
-      fear:'“I thought you’d stopped being scared.” He sits on the rim. “That frightened me most.”'
+      fear:'Daniel sits on the rim. He thought you’d stopped being scared, and that frightened him most. Then he admits a fear of his own. “I’m scared one day I’ll need a hand up those steps. I’d like it to be yours.”'
     }[m.debate]||'“It’s a long road to the college. Walk with me a little way.”'],answer.lines[1]]};
     if(stage==='review')return review;
     if(stage==='award')return {...result,lines:[['letter','Examiner Sen',
@@ -222,12 +222,12 @@ export function examStop(f){
         'Leo takes the chair by the window. “I’ve got the east bell. You can sleep all the way to school.”':
         'Leo taps twice under the table. You answer on his knee. He keeps his hand over yours until the plates are cleared.'];
       clinicKeepsake(f,lines);
-      if(visits.boots)lines.splice(-1,0,['boots','Lily','She shakes out both your boots. A copper falls out. “You can have that one.”']);
+      if(visits.boots)lines.splice(-1,0,['boots','Lily','“Check your boots before you put them on. Trust me.” Lily shakes out both of them for you. A copper falls out, and she lets you have it.']);
       return {...meal,lines};
     }
     if(stage==='walk'){
       const lines=walk.lines.slice();
-      if(f.dawn?.visits?.class)lines[0]=['desk','Amelia','Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”'];
+      if(f.dawn?.visits?.class)lines[0]=['desk','Amelia','Amelia slips her ruler into your bag for the rematch. You still owe her a question. “Leave me a margin in your lecture notes. I’ll check your sums.”'];
       const amelia=bond(f,'Amelia');
       if(amelia)lines[0]=['desk','Amelia',amelia==='study'?
         'Amelia cuts the beaded string in two. “Send me the sums they give you. We can still work them out together.”':
@@ -236,7 +236,7 @@ export function examStop(f){
       lines.splice(1,0,['letter','A note from Sen',m.review?
         'Inside your field book Sen has marked a page for corrections. “Keep the first answer too. I want my students to see how you found the mistake.”':
         'Sen has tucked a blank lesson sheet inside the cover. “Would you show next year’s candidates how you made your count?”']);
-      if(f.dawn?.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence. Daniel catches you at the door. “I’d rather you woke me. I want to see you off.”']);
+      if(f.dawn?.visits?.stair)lines.unshift(['stairs','Daniel','You make it down all six steps in silence, but Daniel catches you at the door. He’d rather you woke him, because he wants to see you off. “I’ll walk you to the gate. You earned the rest of that walk yourself.”']);
       return {...walk,lines};
     }
   }

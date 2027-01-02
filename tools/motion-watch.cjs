@@ -67,7 +67,7 @@ module.exports=(page,scene,calm)=>page.evaluate(({scene,calm})=>{
     }else if(/Six is the number|Seven! One to start/.test(text)){
       const peg=root.getObjectByName('School peg').position.clone().add(V(0,.065,0)),six=/Six is/.test(text);
       due(six?hero:amelia,six?'R':'L',peg);
-    }else if(/Remember|Watch my hands|Cut both red/.test(text)){
+    }else if(/Amelia reminds you|Amelia asks you to watch|Cut both red/.test(text)){
       const pull=/Cut both red/.test(text)?1:(world.getObjectByName('Blue stop knot').scale.x-.89)/.11;
       due(amelia,'R',V(.088,.841,.337));
       due(amelia,'L',V(.091+.136*pull,.949+.036*pull,.342));

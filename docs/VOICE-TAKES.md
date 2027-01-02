@@ -33,6 +33,10 @@ When a recording contains only the quoted speech, mark the cue with
 double quotes is hidden in Voices Only while the take plays. Actions stay visible.
 Use `variants` for full page strings with precisely the same spoken words around
 different actions. Give each new branch a save fixture in the voice gap test.
+A take recorded as plain speech (a passing remark or talk line) can also serve a
+story page: list the full page under `scenes`, with those exact words as its only
+quotation. The cue's own text keeps playing as before.
+
 Keep a partially cast page in `KNOWN` until all six portraits have takes.
 
 Run `tools/arrival-voice.cjs` and `tools/muster-reply.cjs` with Node, WebKit and

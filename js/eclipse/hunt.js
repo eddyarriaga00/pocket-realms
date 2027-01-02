@@ -413,7 +413,7 @@ export function createHunt(g){
       f().dawn.bridgeReply=true;f().dawn.huntBeat='bridge';g.save();
       S.answeredAt=S.t;S.end=S.t+1.65;
       S.h.echoYaw=Math.PI*.64;
-      g.say('Elias','I hear you! Run past the red banners!');
+      g.say('Elias','It cannot cross the banners.');
       g.sfx('bellFar');
     },()=>S.ph==='bridge'&&g.available());
   }

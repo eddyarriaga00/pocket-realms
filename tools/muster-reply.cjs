@@ -2,16 +2,14 @@
 // NODE_PATH=… WEBKIT=… BASE=http://127.0.0.1:8203 node tools/muster-reply.cjs
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
 const watch=require('./insert-helper.cjs');
-const take=readFileSync(__dirname+'/../sounds/voice/cast/reply-2-115.mp3');
 
 (async()=>{
   const browser=await webkit.launch({executablePath:process.env.WEBKIT});
-  // Caption only for every hero, then a stand-in take of each answer to prove a later one plays.
-  const answers=['Two on the wall','Five on the wall'];
-  const runs=[1,2,3,4,5,6].map(hero=>({hero,pick:hero%2,voiced:false}))
-    .concat([0,1].map(pick=>({hero:3,pick,voiced:true})));
+  // Real recordings on each portrait. Then exercise both answers with playback off.
+  const answers=['Two.','Five.'];
+  const runs=[1,2,3,4,5,6].map(hero=>({hero,pick:hero%2,voiced:true}))
+    .concat([0,1].map(pick=>({hero:3,pick,voiced:false})));
   try{
     for(const {hero,pick,voiced} of runs){
       const words=answers[pick],board=['two','five'][pick];
@@ -19,15 +17,14 @@ const take=readFileSync(__dirname+'/../sounds/voice/cast/reply-2-115.mp3');
       const errors=[],asked=[];
       page.on('pageerror',e=>errors.push(e.stack));
       await page.route('https://**',r=>r.abort());
-      if(voiced){
+      const stem='reply-'+hero+'-'+(pick?123:121);
+      page.on('request',req=>{
+        if(req.url().includes('/sounds/voice/cast/'+stem+'.mp3'))asked.push(req.url());
+      });
+      if(!voiced){
         await page.route('**/js/eclipse/cast-cues.js*',async route=>{
           const response=await route.fetch();
-          await route.fulfill({response,body:await response.text()+
-            '\nCAST_CUES["muster-test"]={speaker:"You",avatar:3,route:"hero-reply",text:"'+words+'"};\n'});
-        });
-        await page.route('**/sounds/voice/cast/muster-test.mp3*',route=>{
-          asked.push(route.request().url());
-          return route.fulfill({contentType:'audio/mpeg',body:take});
+          await route.fulfill({response,body:await response.text()+'\ndelete CAST_CUES["'+stem+'"];\n'});
         });
       }
       await page.addInitScript(hero=>{
@@ -60,7 +57,7 @@ const take=readFileSync(__dirname+'/../sounds/voice/cast/reply-2-115.mp3');
         if(!voiced)return assert.deepEqual(await acting(),{speaker:'You',caption:true,level:null});
         // A level above zero comes only from a running source and its decoded samples.
         await page.waitForFunction(()=>__game.G3.voiceFrame?.speaker==='You'&&__game.G3.voiceFrame.level>0,
-          null,{polling:50,timeout:9000});
+          null,{polling:16,timeout:9000});
       };
       await page.goto((process.env.BASE||'http://127.0.0.1:8203')+'/play.html');
       await start();

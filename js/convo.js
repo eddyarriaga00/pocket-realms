@@ -1,6 +1,6 @@
 import {pressGuard} from './eclipse/reading.js';
 import {lineSeconds} from './line-time.js';
-import {replyLine,sayReply} from './eclipse/hero-reply.js';
+import {replyLine,sayReply,spokenReply} from './eclipse/hero-reply.js';
 // Conversations: real back-and-forth with anyone in Aozora. The camp folk have hand-written dialogue trees with their own
 // stories, which open up as your bond grows (Friend, then Good Friend). Every stranger on the pavement can be stopped
 // too: each has a name, a job, a mood and a memory of you, and the talk branches on what you say. Replies carry a tone
@@ -105,19 +105,24 @@ export function initConvo(api) {
     const c = cur, nd = c.tree[c.node]; if (!nd) { close(); return; }
     const line = typeof nd.s === 'function' ? nd.s(c) : nd.s; c.opts = (nd.o || []).filter(o => !o.need || o.need(c)).filter(o => !o.once || !c.f.f[o.once]); if (c.opts.length > 7) { const by = c.opts.find(o => o.t === 'bye'); c.opts = c.opts.filter(o => o !== by).slice(0, by ? 6 : 7).concat(by ? [by] : []); }
     if (!c.opts.length) c.opts = [{ t: 'bye', l: 'See you around.', go: null }];
+    // Keep the button, reply turn and the transcript after the NPC responds in sync.
+    c.labels = c.opts.map(o => {
+      const label = typeof o.l === 'function' ? o.l(c) : o.l;
+      return tale() ? spokenReply(label, P.look?.avatar) : label;
+    });
     const L = api.bond ? api.bond.lvl(c.who) : [0, 'Stranger', '#c9d2e4'], p = pts(), f = Math.max(4, Math.min(100, (p + 40) / 1.4));
     el.innerHTML = `<div class="cvCard" style="--c:${L[2]}"><div class="cvTop"><canvas class="cvFace" width="96" height="96"></canvas><div class="cvWho"><b>${c.who.name}</b><small>${c.role} · ${L[1]}</small><span class="cvBar"><s style="width:${f.toFixed(0)}%"></s></span></div><button data-cv="x" aria-label="Close">✕</button></div>
       ${said ? `<div class="cvMe"><span>${said}</span></div>` : ''}${res ? `<div class="cvRes ${res[0] ? 'ok' : 'no'}">${res[1]}</div>` : ''}
       <div class="cvThem"><b>${c.kind === 'ped' ? c.who.name.split(' ')[0] : c.who.name}</b><p></p></div>
-      <div class="cvOpts">${c.opts.map((o, i) => { const T = TONE[o.t] || TONE.ask, ch = o.chk ? Math.round(chance(o) * 100) : 0; return `<button data-cv="${i}" style="--t:${T[1]}"><i>${T[0]}</i><span>${typeof o.l === 'function' ? o.l(c) : o.l}</span>${o.chk ? `<em>Charm ${ch}%</em>` : o.tag ? `<em>${o.tag}</em>` : ''}</button>`; }).join('')}</div></div>`;
+      <div class="cvOpts">${c.opts.map((o, i) => { const T = TONE[o.t] || TONE.ask, ch = o.chk ? Math.round(chance(o) * 100) : 0; return `<button data-cv="${i}" style="--t:${T[1]}"><i>${T[0]}</i><span>${c.labels[i]}</span>${o.chk ? `<em>Charm ${ch}%</em>` : o.tag ? `<em>${o.tag}</em>` : ''}</button>`; }).join('')}</div></div>`;
     api.portrait(el.querySelector('.cvFace'), c);
     type(el.querySelector('.cvThem p'), line);
   }
   function choose(i) {
     const c = cur; if (!c || typing || reply) return; const o = c.opts && c.opts[i]; if (!o) return;
-    const said = typeof o.l === 'function' ? o.l(c) : o.l;
+    const said = c.labels[i];
     // Story talks are voiced. The city's Classic chats stay as they were.
-    const line = tale() && replyLine(said);
+    const line = tale() && (typeof o.l === 'string' && replyLine(o.l) ? said : replyLine(said));
     if (!line) return answer(c, o, i, said);
     el.querySelector('.cvOpts').innerHTML = '';
     el.querySelector('.cvMe')?.remove();

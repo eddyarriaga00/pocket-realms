@@ -286,7 +286,7 @@ assert.equal(spawnSync(process.execPath,['tools/cast-lines.mjs',inventory]).stat
         voice:{play:(speaker,text)=>{heard.push([speaker,text]);return {held:()=>false,stop(){}}}}});
     for(let page=0;page<2;page++){for(let i=0;i<20;i++)pass(1);}
     dialog.close();
-    for(const words of ['Go on. I’ve got the door.','Elias?'])
+    for(const words of ['Do not come back for me.','Elias?'])
       assert(heard.some(([,text])=>text===words),words+' was not reached');
     for(const [speaker,text] of heard.filter(row=>row[1]))assert(listed(speaker,text),'not listed: '+speaker+' '+text);
   }

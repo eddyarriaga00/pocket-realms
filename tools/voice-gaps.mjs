@@ -21,25 +21,16 @@ const KNOWN={
   "Elena | Lily, take Leo. Daniel, the south door. Here, tie my scarf round that knee.",
   "Lily | Take my mitten. Step with me. One, two.",
  ],
- 'exam.js':[
-  "Amelia | Amelia slips her ruler into your bag. “For the rematch. You still owe me a question.”",
-  "Daniel | You make it down all six steps in silence. Daniel catches you at the door. “I’d rather you woke me. I want to see you off.”",
-  "Daniel | “I was waiting for your step on the landing. All I heard was that bench splitting. Who’ll hear you coming in at Aetheris?”",
-  "Elena | “I gave the child the key with the blue scrap. No questions. You taught me that. Now let’s find someone who can teach you to use that blade safely.”",
-  "Lily | She shakes out both your boots. A copper falls out. “You can have that one.”",
- ],
+ 'exam.js':[],
  'forest.js':[
-  "Elias | Go on. I’ve got the door.",
   "You | Elias?",
  ],
  'game.js':[
-  "Elias | There you are. Now go.",
  ],
  'household.js':[
   "Elias | One pull means “wait.” Two means “I’m safe.” Give it one more tug.",
  ],
  'hunt.js':[
-  "Elias | I hear you! Run past the red banners!",
   "Elias | Knock twice if you can hear me!",
  ],
  'seasons.js':[
@@ -47,18 +38,12 @@ const KNOWN={
  ],
  'settlement.js':[
   "Amelia | “Clean sheets for the infirmary. Take that side of the basket. I’ll take this one.”",
-  "Elena | “His fever’s broken. Come home for supper. When you’re fifteen, you can decide if you want us as foster parents. That bed is yours from tonight.”",
   "Leo | “It sticks there. Put your hand next to mine. Now push!”",
   "You | Two knocks. You look up at the white flame in the lamp. Then Kasumi snorts and rattles the rail again. “Coming.”",
   "You | You almost tug the thread to answer the two knocks. Then the mare snorts. “Coming, Kasumi.”",
   "You | “Where do I sleep?” The question comes out small. You try again. “I can take the floor.”",
  ],
- 'years.js':[
-  "Amelia | “Watch my hands.” Amelia ties two red ribbons to the post. “See the blue knot between them? That’s how far your blade can go.”",
-  "Elena | “Hold out your arms. See these three rows of stitches? Elias picked a different green for each one.”",
-  "Elena | “You’ll always have a place here.” She slides the sixth bowl across the table.",
-  "Lily | “He left three inches of cloth folded inside.” Lily turns the cuff over. “Shall I keep his stitches showing or cover them with blue?”",
- ],
+ 'years.js':[],
 };
 
 // Reported by the source scan but never voiced as written. This does not mean
@@ -87,47 +72,38 @@ const FALSE_POSITIVE={
 // Spoken choices without a take, keyed by the heroes missing it (1 Shibu, 2 Shino,
 // 3 Vivi, 4 Vita, 5 Seren, 6 Fumiriya). They show as captions in the hero's turn.
 const HERO_GAPS={
-  '1':[
-    'She left our door.', 'She came to the door.', 'Send a pair to check the road',
-    'Check names against the roster', 'Start by blaming the wood.', 'What did you do before?',
-    'I’m sorry, Pell.', 'Would you go back?', 'What should I watch for out there?',
-    'Who are you, really?', 'How do I answer that?', 'They don’t scare me.',
-    'Thanks, Kaji.', 'Why did you leave the watch?', 'This is just my face.',
-    'You did right.', 'Was it worth it?', 'Who left that egg with you?',
-    'You’re good company.', 'I can ask after her.', 'What was her name?',
-    'Talk to me about cooking.', 'Tell me about yourself.', 'Burnt edges are the best part.',
-    'What goes in the broth?', 'That’s a lot of care in a bowl.', 'If it tastes like this, it was real.',
-    'Memory makes things up.', 'How are you holding up?'
+  "123456": [
+    "“I’ll keep the lamp lit.”",
+    "“You gave me a home.”",
+    "Yes. I want to stay.",
+    "What would Elias want?",
+    "Twenty-eight paces",
+    "Thirty-two paces",
+    "One hundred",
+    "Who is already inside?",
+    "May I see the duty roster?",
+    "I’ll ask for a spotter.",
+    "What if I stay?",
+    "I was scared too."
   ],
-  '123456':[
-    '“I’ll keep the lamp lit.”', '“You gave me a home.”', 'Yes. I want to stay.',
-    'Can I have time?', 'What would Elias want?', 'Twenty-eight paces',
-    'Thirty-two paces', 'At the third bell', 'At the second bell',
-    'One hundred', 'Who is already inside?', 'May I see the duty roster?',
-    'Two on the wall', 'Five on the wall', '“I’ll come with you.”',
-    'I’ll ask for a spotter.', 'What if I stay?', 'I was scared too.'
+  "6": [
+    "I’ll let you work.",
+    "Never mind, thanks.",
+    "See you around.",
+    "Can I ask something else?",
+    "Tell me about the lamps.",
+    "Not much."
   ],
-  '146':[
-    'I’ll let you work.', 'Any word from the road?', 'Can you show me the way?'
-  ],
-  '46':[
-    'I’ll remember that.'
-  ],
-  '6':[
-    'Never mind, thanks.', 'See you around.', 'Can I ask something else?',
-    'Tell me about the lamps.', 'What about you?', 'About that blank line…',
-    'Not much.', 'That sounds lonely.'
-  ],
-  '16':[
-    'Tell me about the animals.', 'Which is your favourite?', 'You really love them.'
+  "146": [
+    "Can you show me the way?"
   ]
 };
 
 const norm=text=>text.toLowerCase().replace(/^\([a-z ]+\)\s*/,'').replace(/[^a-z0-9]+/g,' ').trim();
 const takes=new Map();
 const key=(speaker,text)=>(speaker==='Sen'?'Examiner Sen':speaker)+'\n'+norm(text);
-for(const cue of Object.values(CAST_CUES)){
-  const id=key(cue.speaker,cue.text);
+for(const cue of Object.values(CAST_CUES))for(const text of [cue.text,...(cue.variants||[]),...(cue.scenes||[])]){
+  const id=key(cue.speaker,text);
   (takes.get(id)||takes.set(id,new Set()).get(id)).add(cue.avatar);
 }
 for(const text of Object.values(VOICE_LINES))takes.set(key('Elias',text),new Set());
@@ -185,13 +161,13 @@ const shows=(file,stop,id,takes)=>{
 };
 const exam={publicExam:true,dawn:{},step:20};
 for(const debate of ['limits','stay','fear',true])
-  shows('exam.js',examStop({...exam,seen:{debate}}),'promiseHome',[null,null]);
+  shows('exam.js',examStop({...exam,seen:{debate}}),'promiseHome',[debate==='fear'?'cast/meadow-2126.mp3':null,null]);
 shows('exam.js',examStop({...exam,seen:{review:true}}),'award',[null,null]);
 // Saves interrupted on either page resume on the same replacements.
 for(const id of ['promiseHome','award'])
   shows('exam.js',examStop({...exam,seen:{},interlude:true,dialogueStop:id}),id,[null,null]);
 for(const fever of [undefined,'watch','cover'])for(const remedy of ['second','third'])
-  shows('seasons.js',seasonStop({seasons:true,dawn:{},step:16,seen:{fever,remedy}}),'vigil',[null,null]);
+  shows('seasons.js',seasonStop({seasons:true,dawn:{},step:16,seen:{fever,remedy}}),'vigil',['cast/passing-lily-5.mp3',null]);
 for(const cuffs of [undefined,'green','blue'])
   shows('years.js',yearStop({dawn:{},step:13,age:15,seen:{safeRoad:true,cuffs,handle:'pair',shadowMark:'leo'}}),
     'place',[null,'cast/meadow-296.mp3','cast/meadow-297.mp3']);
@@ -201,10 +177,9 @@ for(let avatar=1;avatar<=6;avatar++)assert(Object.values(CAST_CUES).some(c=>
 
 // Check actual resume rows. Partial pages must only play for the approved portraits.
 const branchTakes=new Map();
-for(const [stem,cue] of Object.entries(CAST_CUES))if(cue.quotesOnly){
-  for(const text of [cue.text,...(cue.variants||[])])
-    branchTakes.set(cue.speaker+' | '+text+' | '+(cue.avatar||''),stem);
-}
+const pages=cue=>[...(cue.quotesOnly?[cue.text,...(cue.variants||[])]:[]),...(cue.scenes||[])];
+for(const [stem,cue] of Object.entries(CAST_CUES))
+  for(const text of pages(cue))branchTakes.set(cue.speaker+' | '+text+' | '+(cue.avatar||''),stem);
 const reached=new Set();
 const proved=new Set();
 const gap=(file,row)=>{
@@ -213,7 +188,7 @@ const gap=(file,row)=>{
   for(let a=1;a<=(speaker==='You'?6:1);a++){
     const stem=branchTakes.get(id+' | '+(speaker==='You'?a:''));
     if(!missing&&!stem)continue;
-    if(stem)reached.add(stem);
+    if(stem)reached.add(id+' | '+(speaker==='You'?a:''));
     assert.equal(recording(speaker,text,a),stem?'cast/'+stem+'.mp3':null,id+' portrait '+a);
   }
   proved.add(id);
@@ -221,6 +196,9 @@ const gap=(file,row)=>{
 const gaps=(file,stop)=>stop?.lines.forEach(row=>gap(file,row));
 const advised={Elena:{advice:{choice:0}},Daniel:{advice:{choice:1}}};
 gaps('exam.js',examStop({...exam,seen:{},conversations:advised}));
+gaps('exam.js',examStop({...exam,seen:{}}));
+gaps('exam.js',examStop({...exam,seen:{debate:'fear'}}));
+gaps('exam.js',examStop({...exam,seen:{lastMeal:true}}));
 gaps('exam.js',examStop({...exam,seen:{award:true}}));
 gaps('exam.js',examStop({...exam,dawn:{visits:{boots:true}},seen:{award:true}}));
 for(const visits of [{class:true},{stair:true}])
@@ -229,6 +207,12 @@ for(const path of ['study','race'])
   gaps('seasons.js',seasonStop({seasons:true,step:15,cuts:2,seen:{},dawn:{bonds:{Amelia:{done:true,path}}}}));
 gaps('seasons.js',seasonStop({seasons:true,step:14,seen:{},dawn:{}}));
 gaps('seasons.js',seasonStop({seasons:true,step:14,seen:{bench:'rest',brace:true,shaving:true},dawn:{lessons:{shaving:2}}}));
+for(const seen of [{bench:'ask'},{bench:'rest'},{bench:'ask',brace:true},{bench:'rest',brace:true}])
+  gaps('seasons.js',seasonStop({seasons:true,step:14,seen,dawn:{}}));
+gaps('seasons.js',seasonStop({seasons:true,step:16,seen:{},dawn:{}}));
+gap('seasons.js',seasonLine({seasons:true,step:16,line:2,seen:{}}));
+for(const fever of [undefined,'watch','cover'])for(const remedy of ['second','third'])
+  gaps('seasons.js',seasonStop({seasons:true,step:16,seen:{fever,remedy},dawn:{}}));
 for(const [step,line] of [[9,2],[10,2],[12,0],[13,1]]){
   const row=roadLine({dawn:{},age:12,step,line,seen:{safeRoad:true}});
   if(row)gap('settlement.js',row);
@@ -239,24 +223,35 @@ for(const farewell of [undefined,'wick'])
     interlude:true,dialogueStop:'mareWater',seen:{farewell}}));
 for(const age of [12,15])gaps('years.js',yearStop({dawn:{},step:13,age,
   seen:age===12?{safeRoad:true}:{safeRoad:true,cuffs:'blue',handle:'pair',shadowMark:'leo'}}));
-for(const [step,line] of [[14,1],[15,0]]){
-  const row=familyLine({step,line,seen:{place:1}});
+for(const [step,line,shadowMark] of [[14,1],[15,0],[15,0,'chalk'],[15,0,'leo']]){
+  const row=familyLine({step,line,seen:{place:1,shadowMark}});
   if(row)gap('years.js',row);
 }
+for(const result of [undefined,'held','covered'])
+  gaps('years.js',yearStop({dawn:{},step:13,age:13,seen:{safeRoad:true,cuffs:'green'},
+    roadWatch:result&&{iron:{cart:{result}}}}));
 for(const choice of ['help','warn','search','freeze'])
   gap('cellar.js',chooseResponse({mem:{}},{dawn:{}},choice));
 for(const file of ['cellar.js','exam.js','seasons.js','settlement.js','years.js'])
   for(const id of KNOWN[file])assert(proved.has(id),'not shown by any fixture: '+id);
 
+for(const [page,stem] of branchTakes)
+  assert(reached.has(page)||CAST_CUES[stem].quotesOnly,'no save reached '+stem+': '+page);
 for(const stem of new Set(branchTakes.values()))
-  assert(reached.has(stem),'no save reached '+stem);
+  assert([...reached].some(page=>branchTakes.get(page)===stem),'no save reached '+stem);
 
 // Choices use the runtime's exact match: this hero, these words, a file on disk.
-const {HERO_LINES}=await import('../js/eclipse/hero-reply.js');
+const {HERO_LINES,spokenReply}=await import('../js/eclipse/hero-reply.js');
 const exact=new Set();
 for(const [stem,cue] of Object.entries(CAST_CUES)){
   assert(existsSync(new URL('../sounds/voice/cast/'+stem+'.mp3',import.meta.url)),stem+' has no audio');
   const quotes=text=>text.match(/“[^”]+”/g);
+  // A scene quotes the take exactly, even one recorded without quotation marks.
+  const speech=cue.text.startsWith('“')?cue.text:'“'+cue.text+'”';
+  for(const text of cue.scenes||[]){
+    assert.deepEqual(quotes(text),quotes(speech),stem+' changed spoken words');
+    assert.equal(recording(cue.speaker,text,cue.avatar),'cast/'+stem+'.mp3',text);
+  }
   for(const text of [cue.text,...(cue.variants||[])]){
     if(cue.quotesOnly){
       assert(quotes(text),stem);
@@ -269,7 +264,7 @@ for(const [stem,cue] of Object.entries(CAST_CUES)){
 const HEROES=['Shibu','Shino','Vivi','Vita','Seren','Fumiriya'];
 const missing={},perHero=HEROES.map(()=>0),csv=[];
 for(const text of new Set(Object.values(HERO_LINES).flat())){
-  const heroes=[1,2,3,4,5,6].filter(a=>!exact.has('You\n'+a+'\n'+text));
+  const heroes=[1,2,3,4,5,6].filter(a=>!exact.has('You\n'+a+'\n'+spokenReply(text,a)));
   if(!heroes.length)continue;
   (missing[heroes.join('')]??=[]).push(text);
   for(const a of heroes){

@@ -30,7 +30,7 @@ globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
 globalThis.Image=function(){return node('img')};
 fakeFrames();
 
-const {HERO_LINES,replyLine,sayReply,replyMotion}=await import('../js/eclipse/hero-reply.js');
+const {HERO_LINES,replyLine,sayReply,replyMotion,spokenReply}=await import('../js/eclipse/hero-reply.js');
 const {createVoice,setSceneVoice}=await import('../js/eclipse/voice.js');
 
 // A recording that lasts until the test ends it.
@@ -110,7 +110,7 @@ const {CAST_CUES}=await import('../js/eclipse/cast-cues.js');
 const recorded=new Set();
 for(const [key,cue] of Object.entries(CAST_CUES)){
   if(cue.route!=='hero-reply')continue;
-  assert.ok(choices.has(cue.text),key);
+  assert.ok([...choices].some(label=>spokenReply(label,cue.avatar)===cue.text),key);
   assert.equal(cue.speaker,'You');
   assert.equal(+key.split('-')[1],cue.avatar);
   const id=cue.avatar+' '+cue.text;

@@ -7,7 +7,7 @@ import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js'
 import {focusStory} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
 import {sceneVoice,pageReader} from './voice.js';
-import {replyLine,sayReply} from './hero-reply.js';
+import {replyLine,sayReply,spokenReply} from './hero-reply.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -558,7 +558,8 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
   // The choice is applied only after the hero has said it. Leaving or reloading
   // first returns to the same question.
   let answering=null;
-  function answerAloud(line,fn){
+  function answerAloud(label,fn){
+    const line=spokenReply(label,avatar);
     d.voiceLine?.stop();
     d.voiceLine?.restore?.();
     d.voiceLine=null;
@@ -624,7 +625,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         if(crossed(.72))d.classList.remove('lampDawn');
         if(crossed(1.38))globalThis.__lessonSound?.(collapse?'kneeFall':'step');
         if(crossed(2.47)){
-          say('Go on. I’ve got the door.','Elias');
+          say('Do not come back for me.','Elias');
           globalThis.__lessonSound?.('lastBreath');
         }
         if(crossed(4.67))say('');

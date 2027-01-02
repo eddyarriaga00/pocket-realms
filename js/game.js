@@ -4948,7 +4948,7 @@ function startSill(house){
   const replyTime=G3.gentle?1.15:.72,answerTime=G3.gentle?2.65:2.35;
   if(f.dawn?.sillReply===true)house.replySpan=answerTime;
   house.farewellTime=house.replySpan??(resolved ? replyTime : 1.9);
-  if(f.dawn?.sillReply===true)chat('Elias','There you are. Now go.','sillCall');
+  if(f.dawn?.sillReply===true)chat('Elias','There you are!','sillCall');
   if(f.dawn&&!resolved){
     chat('Elias',sillPrompt(f.dawn),'sillCall');
     let once=false;
@@ -4956,7 +4956,7 @@ function startSill(house){
       house.knockAt=house.farewellTime;sfx('cord');buzz(12);
       if(!once){once=true;return 'Again'}
       f.dawn.sillReply=true;save(true);
-      chat('Elias','There you are. Now go.','sillCall');
+      chat('Elias','There you are!','sillCall');
       sfx('answerCord');
       // Even the last valid knock gets the whole reply.
       // Carry his current reach into the reply. The new clock starts

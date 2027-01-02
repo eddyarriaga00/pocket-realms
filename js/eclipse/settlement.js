@@ -363,7 +363,7 @@ export function roadLine(f){
       break;
     case 13:
       if(f.line===0)return ['tea','The boy','“Just a little, please.”'];
-      if(m.safeRoad&&f.line===1)return ['form','Elena','“His fever’s broken. Come home for supper. When you’re fifteen, you can decide if you want us as foster parents. That bed is yours from tonight.”'];
+      if(m.safeRoad&&f.line===1)return ['form','Elena','Leo’s fever has broken, and Elena takes you home for supper. “It’ll be tight. We’ve talked it over. We want you with us.” She says the bed is yours from tonight, and that at fifteen you can decide if you want her and Daniel as your foster parents.'];
       break;
   }
 }

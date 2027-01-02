@@ -61,6 +61,18 @@ let r=rig();
 for(r.avatar=1;r.avatar<=6;r.avatar++){r.voice.play('You','I got in.');await tick()}
 assert.deepEqual(r.urls,[1,2,3,4,5,6].map(id=>'cast/hero_'+id+'.mp3'));
 for(const avatar of [undefined,0,7]){r.avatar=avatar;assert.equal(r.voice.play('You','I got in.'),null)}
+// A scene hides only its quotation; the take's own line stays plain speech.
+const scene='Lily points. “Check your boots.” A copper falls out.';
+cues.boots={speaker:'Lily',text:'Check your boots.',scenes:[scene]};
+r=rig();
+for(const [words,quoted] of [[scene,true],['Check your boots.',false]]){
+  const clip=r.voice.play('Lily',words);
+  assert.equal(!!clip.quotesOnly,quoted,words);
+  clip.stop();assert.equal(clip.live,false);
+}
+assert.equal(r.voice.play('Leo',scene),null);
+await tick();assert.deepEqual(r.urls,['cast/boots.mp3']);
+delete cues.boots;
 // Same words, different people. Narration, part of a page and other speakers stay silent.
 r=rig();
 r.voice.play('Lily','“East!” “West!”');r.voice.play('Leo','“East!” “West!”');await tick();

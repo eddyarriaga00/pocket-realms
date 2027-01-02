@@ -48,6 +48,74 @@ const spoken=new Set(Object.values(HERO_LINES).flat());
 const names=new Map([['Pip · for his song','Pip. For his song.'],['Thimble · for his size','Thimble. For his size.']]);
 export const replyLine=label=>names.get(label)??(spoken.has(label)?label:null);
 
+// Choice labels preserve the player's intent and old save keys. Only the
+// selected portrait's own words are shown and sent to the voice player.
+const replies = {
+  common: {
+    "At the third bell": "Three.",
+    "At the second bell": "Two.",
+    "Two on the wall": "Two.",
+    "Five on the wall": "Five.",
+    "Can I have time?": "I need to think",
+    "“I’ll come with you.”": "You can come home with me."
+  },
+  1: {
+    "Start by blaming the wood.": "So if the chair wobbles, blame the tree?",
+    "What did you do before?": "How did you end up selling rope?",
+    "I’m sorry, Pell.": "I’m sorry you had to walk back alone.",
+    "Would you go back?": "Would you ever take that road again?",
+    "What should I watch for out there?": "What’s out in the woods at night?",
+    "Who are you, really?": "Were you a guard once?",
+    "How do I answer that?": "What if they get behind me?",
+    "They don’t scare me.": "I can stand my ground.",
+    "Thanks, Kaji.": "Back to the wall. Thanks.",
+    "Why did you leave the watch?": "What happened on your last watch?",
+    "This is just my face.": "I was born with this face.",
+    "You did right.": "I’m glad you spoke up.",
+    "Was it worth it?": "Would you do it again?",
+    "Tell me about the animals.": "How do you get a stray to trust you?",
+    "Which is your favourite?": "Which one gets to sleep on your bed?",
+    "You really love them.": "You care about every last one of them.",
+    "Who left that egg with you?": "Where did that egg come from?",
+    "You’re good company.": "I like talking to you, too.",
+    "I can ask after her.": "I could ask around at the crossing.",
+    "What was her name?": "Did she tell you her name?",
+    "Talk to me about cooking.": "What’s the secret to a good meal?",
+    "Tell me about yourself.": "What keeps you here at the inn?",
+    "Burnt edges are the best part.": "Save me the crispy bits.",
+    "What goes in the broth?": "How do you make this broth?",
+    "That’s a lot of care in a bowl.": "You keep track of all our favorites?",
+    "If it tastes like this, it was real.": "I bet she’d recognize it.",
+    "Memory makes things up.": "Maybe it’s your recipe now.",
+    "How are you holding up?": "How’s your day going?",
+    "She left our door.": "She was heading away from the cottage.",
+    "She came to the door.": "She was heading for our door.",
+    "Send a pair to check the road": "I’d send two guards down the road together.",
+    "Check names against the roster": "I’d read out the names and see who’s missing.",
+    "Any word from the road?": "Any advice?",
+    "I’ll let you work.": "See you around."
+  },
+  4: {
+    "Any word from the road?": "Any advice?",
+    "I’ll let you work.": "See you around.",
+    "I’ll remember that.": "Got it."
+  },
+  6: {
+    "Tell me about the animals.": "How did you make friends with that hound?",
+    "Which is your favourite?": "Be honest. Which one’s your favorite?",
+    "You really love them.": "You’d do anything for them, wouldn’t you?",
+    "Any word from the road?": "Any advice?",
+    "I’ll remember that.": "Got it.",
+    "What about you?": "What’s your story?",
+    "That sounds lonely.": "I know that feeling.",
+    "About that blank line…": "Remember our talk?"
+  }
+};
+export function spokenReply(label, avatar){
+  if (!spoken.has(label)) return label;
+  return replies[Number(avatar)]?.[label] ?? replies.common[label] ?? label;
+}
+
 // A reply heard as captions only, muted or failed, still gives the hero the speaking
 // turn. Identity matters: closing a previous page must not silence the next answer.
 let captionTurn=null;

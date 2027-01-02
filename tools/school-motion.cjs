@@ -9,7 +9,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
 const wide={width:640,height:435},tall={width:435,height:640};
 const avatars={'six-focus':1,seven:2,'seven-calm':5,'six-skip':4};
 const pages={rinse:/rinse off|saw the bench/,roll:/school roll/,measure:/How many posts/,six:/Six is the number/,
-  seven:/Seven! One to start/,tie:/Remember|Watch my hands/,lesson:/Cut both red/};
+  seven:/Seven! One to start/,tie:/Amelia reminds you|Amelia asks you to watch/,lesson:/Cut both red/};
 async function run(browser,id){
   const avatar=avatars[id]||+id.match(/\d/)?.[0]||3,raw=id.startsWith('raw');
   const focus=id.includes('focus'),six=id.startsWith('six'),skip=id.includes('skip'),calm=id.includes('calm');

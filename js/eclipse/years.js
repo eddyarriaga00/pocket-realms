@@ -4,8 +4,8 @@ const years = [
     id:'cuffs', age:12, x:414.5, z:196.5, verb:'Fit', title:'Room to grow',
     hint:'Choose Fit outside the washhouse. Lily is letting out the cuffs of your old coat.',
     lines:[
-      ['stairs','Elena','“Hold out your arms. See these three rows of stitches? Elias picked a different green for each one.”'],
-      ['knot','Lily','“He left three inches of cloth folded inside.” Lily turns the cuff over. “Shall I keep his stitches showing or cover them with blue?”']
+      ['stairs','Elena','You reach into your pocket for the little wooden fish. “Give me your wet coat. No, leave the fish in the pocket. I’ll hang it where you can see it.” Elena shows you three rows of stitches in the cuff. Elias chose a different green for each one.'],
+      ['knot','Lily','Lily pats the seat beside her. “I saved the chair by the fire.” She turns the cuff over. Elias left three inches of cloth folded inside. She asks whether to keep his stitches showing or cover them with blue.']
     ],
     choices:[['green','Keep the green stitches'],['blue','Sew a blue border']]
   },
@@ -14,7 +14,7 @@ const years = [
     hint:'Meet Daniel at the red post east of home. Choose Mend to fix the bucket handle.',
     lines:[
       ['desk','The next winter','The grip splits on the way home. You lift the pail onto Daniel’s bench. Last winter you had to ask him to do it.'],
-      ['desk','Daniel','“See those grooves? You wore them into the handle.” Leo tries the grip. His fingers fit perfectly. Daniel offers you his rasp.']
+      ['desk','Daniel','You run a thumb along the groove your hand wore into the handle. “Leo can barely get his fingers round this pail. I’ve a spare piece of ash. What would you do?” He offers you his rasp.']
     ],
     choices:[['pair','Carve a second grip for Leo'],['wrap','Wrap the split wood with Daniel']]
   },
@@ -108,7 +108,7 @@ export function yearStop(f){
   // Keep the saved line indices intact, even if the player left mid-scene.
   if(s.id==='handle'&&f.roadWatch?.iron?.cart){
     const line=lines[1];
-    const memory=f.roadWatch.iron.cart.result==='held'?'“Bram says you held the road for the clinic cart.”':'“Bram told me you got the clinic cart under cover.”';
+    const memory=f.roadWatch.iron.cart.result==='held'?'Bram told Daniel you held the road for the clinic cart.':'Bram told Daniel you got the clinic cart under cover.';
     lines[1]=[line[0],line[1],memory+' '+line[2]];
   }
   return {...s,lines,x:s.x*16,y:s.z*16};
@@ -156,14 +156,14 @@ export function familyLine(f){
   if(!f.seen?.place)return;
   if(f.step===14){
     if(f.line===0)return ['table','Elena','Elena sets the pen between you. “You’ll keep your own name. Would you like Daniel and me to sign here as your foster parents?”'];
-    if(f.line===1&&!['both','arlen'].includes(f.family))return ['table','Elena','“You’ll always have a place here.” She slides the sixth bowl across the table.'];
+    if(f.line===1&&!['both','arlen'].includes(f.family))return ['table','Elena','Elena slides the sixth bowl across the table to show you’ll always have a place here. “It’ll be tight. We’ve talked it over. We want you with us.”'];
     if(f.line===2)return ['study','Your sixteenth birthday',
       (f.family==='time'?'The form is still in the drawer. Your coat hangs beside Leo’s. ':f.family==='elias'?'Three names inside your new coat. ':f.family==='accept'?'Daniel still has ink on his thumb most mornings. ':'Elena puts a parcel by your bowl. ')+
       'Amelia slides a drawing of the ward posts across the desk. “Trace the spell with your finger. Where does it end?”'];
   }
-  if(f.step===15&&f.line===0&&!['chalk','leo'].includes(f.seen.shadowMark))return ['model','Amelia','“Watch my hands.” Amelia ties two red ribbons to the post. “See the blue knot between them? That’s how far your blade can go.”'];
+  if(f.step===15&&f.line===0&&!['chalk','leo'].includes(f.seen.shadowMark))return ['model','Amelia','Amelia asks you to watch as she ties two red ribbons to the post with a blue knot between them, to show how far your blade can go. “Two cuts. Stop at the blue knot. We can’t afford a third ribbon.”'];
   if(f.step===15&&f.line===0)return ['model','Amelia',f.seen.shadowMark==='chalk'?
-    '“Remember the chalk line at the well? Your shadow stopped exactly there.” Amelia ties a blue knot between the red ribbons. “Let’s see if your blade can do the same.”':
-    '“Remember how Leo stopped at the edge of the well when you called out? Let’s see if you can stop your blade that quickly.” Amelia ties two ribbons to the post.'];
+    'Amelia reminds you that your shadow stopped exactly at the chalk line by the well. She ties a blue knot between two red ribbons to see if your blade can do the same. “Two cuts. Stop at the blue knot. We can’t afford a third ribbon.”':
+    'Amelia reminds you how Leo stopped at the edge of the well when you called out. She ties two red ribbons to the post, with a blue knot between them, to see if you can stop your blade that quickly. “Two cuts. Stop at the blue knot. We can’t afford a third ribbon.”'];
   if(f.step===18&&f.line===1)return ['model','The logging bridge','You recognize the crossing where Daniel fell. “Five hundred residents. One in five awakens. How many mages can you put on the wall?”'];
 }

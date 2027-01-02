@@ -438,7 +438,7 @@ for(const path of inline){
       const around=before.slice(-2)+after.slice(0,2);
       add({segment:'inline (assign chapter from source)',chapter:null,scene:path.split('/').pop(),
         branch:'conditional or interaction line',speaker,text,files:[path],source,
-        route:/(?:chat|trailReading)\('[^']*',\s*$/.test(before)?'subtitle':path.endsWith('game.js')&&!/childScene|lines:\[/.test(code)?'unverified':'story-page',
+        route:/(?:chat|trailReading|g\.say)\('[^']*',\s*$/.test(before)?'subtitle':path.endsWith('game.js')&&!/childScene|lines:\[/.test(code)?'unverified':'story-page',
         routed:false,dynamic:/\+|\$\{/.test(around)||text.includes('${'),
         note:'Confirm the speaker and page shown before recording.'});
     }
@@ -786,7 +786,7 @@ for(const {story:scene,speaker,text,route} of road.lines.concat(road.pages)){
   add({segment:'road stories',chapter:null,scene,speaker,text,route,speech:speaker!=='Narrator',
     files:['js/eclipse/road-stories.js','js/eclipse/watchers-thread.js','js/eclipse/woodland.js','js/eclipse/road-reader.js']});
 }
-const {HERO_LINES}=await import('../js/eclipse/hero-reply.js');
+const {HERO_LINES,spokenReply}=await import('../js/eclipse/hero-reply.js');
 for(const [scene,lines] of Object.entries(HERO_LINES))for(const text of lines)
   add({segment:'hero replies',chapter:null,scene,speaker:'You',route:'hero-reply',text,routed:true,speech:true,files:['js/eclipse/hero-reply.js']});
 
@@ -805,12 +805,19 @@ for(const row of rows){
 // that actually have files so a single take cannot count as all six.
 for (const [stem, cue] of Object.entries(CAST_CUES)) {
   for (const row of rows) {
-    if (row.speaker!==cue.speaker || (row.text!==cue.text && !cue.variants?.includes(row.text))) continue;
+    if (row.speaker!==cue.speaker) continue;
+    const words=row.segment==='hero replies'?spokenReply(row.text,cue.avatar):row.text;
+    if (words!==cue.text && !cue.variants?.includes(row.text) && !cue.scenes?.includes(row.text)) continue;
+    // Direct spoken calls in the collapse and at the banners are outside the page tables.
+    if (row.segment.startsWith('inline') && !row.dynamic && row.speaker==='Elias' && cue.route===row.route &&
+        (row.scene==='forest.js' && row.route==='story-page' || row.scene==='hunt.js' && row.route==='subtitle'))
+      row.routed=true;
     // The Arlen page selectors are exercised by the voice gap fixtures.
-    if (cue.quotesOnly && row.route==='story-page' && !row.dynamic && row.segment.startsWith('inline'))
+    if ((cue.quotesOnly || cue.scenes?.includes(row.text)) && row.route==='story-page' && !row.dynamic && row.segment.startsWith('inline'))
       row.routed=true;
     if (!row.routed) continue;
     const file='sounds/voice/cast/'+stem+'.mp3';
+    if(words!==row.text)(row.heroWords??={})[cue.avatar]=words;
     if(cue.avatar)(row.heroFiles??={})[cue.avatar]=file;
     else row.recorded=file;
   }

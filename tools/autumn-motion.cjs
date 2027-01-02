@@ -8,7 +8,7 @@ const avatars={'rope-focus':1,exact:2,seven:4,'rope-calm':5,'seven-skip':6};
 const pages={span:/how many paces/,exact:/Twenty-eight paces\. Seven gaps/,long:/puts the last post/,
   correction:/first post/,seven:/Seven gaps times/,rope:/Pull it tight/,marks:/last paper/,
   register:/first answer|Leo’s boots|last dot|school register/,
-  report:/Mathematics/,invite:/Win this/};
+  report:/Mathematics/,invite:/scholarship would pay/};
 async function run(browser,id){
   const avatar=avatars[id]||3,raw=id.startsWith('raw');
   const focus=id.includes('focus'),retry=!id.startsWith('exact'),rope=id.includes('rope'),skip=id.includes('skip'),calm=id.includes('calm');

@@ -50,6 +50,8 @@ function indexCast(cues) {
     found.set(castKey(cue.speaker, cue.text, cue.avatar), line);
     // An earlier choice may change the action around the exact same speech.
     for (const text of cue.variants || []) found.set(castKey(cue.speaker, text, cue.avatar), line);
+    // A page may add action around speech recorded on its own, such as a passing remark.
+    for (const text of cue.scenes || []) found.set(castKey(cue.speaker, text, cue.avatar), {...line, quotesOnly: true});
   }
   return found;
 }
