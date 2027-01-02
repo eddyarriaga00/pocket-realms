@@ -978,6 +978,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
       // These gestures open spoken lines of their own.
       if(id!=='palm'&&id!=='invite')button('Skip',advance);
     }else if(part.id==='breakfast'&&state.line===2&&part.tapHeel){
+      d.classList.add('heelGame');
       // Wait for the baby's response before offering the second tap. Only
       // the dialogue page is saved, never a half-played step or its sound.
       // The saved page itself carries the narrator's opening cue.

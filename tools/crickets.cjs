@@ -205,6 +205,18 @@ const assert = require('node:assert/strict');
         assert.deepEqual(naming(),[expected]);
         assert(await page.locator('#forestScene footer button').first().isDisabled());
         await page.waitForFunction(()=>document.querySelector('#forestScene').knocks===5);
+        // Inspect the actual rig after the three taps and two chirps.
+        // The jar wall is .056–.062 in its own coordinates. Check the
+        // holding hand for penetration and for losing contact.
+        const clearance=await page.evaluate(()=>{
+          const glass=__r3._jar.userData.jar,bones=__r3.chars.get(__game.P).ch.bones;
+          const point=glass.position.clone();
+          return Math.min(...['hand','thumb02','f_index02','f_middle02','f_pinky02'].map(name=>{
+            glass.worldToLocal(bones['DEF-'+name+'L'].getWorldPosition(point));
+            return Math.hypot(point.x,point.z,Math.max(0,Math.abs(point.y)-.065));
+          }));
+        });
+        assert(clearance>=.056&&clearance<=.081,'jar grip outside the glass for hero '+avatar+' at '+clearance);
       }
     }
     await shot('name');

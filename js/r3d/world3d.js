@@ -122,7 +122,7 @@ import {makePorch,makeLampMoth,makeReunion,recallGaze} from './porch.js';
 import {makeTouches,coinCount} from './touches.js';
 import {tributes,hasTribute,tributeReady} from '../eclipse/touches.js';
 import {clerkAt} from '../eclipse/touches.js';
-import {makeDeeds} from './deeds.js';
+import {makeDeeds,showFitting} from './deeds.js';
 import {deedKneel,palmKneel,DOORSTEP} from '../eclipse/deeds.js';
 import {plantSteps} from './story-hands.js';
 import {sealVigil,sealFacing,sealWindow} from './seal-vigil.js';
@@ -5333,9 +5333,9 @@ export async function createR3D(G) {
       const touch=sm(t,.62,.92)*(1-sm(t,.94,1.2));
       const respond=sm(t,.32,.83)*(1-sm(t,pip?1.14:1.66,pip?1.62:2.06));
       leanOverPost(keeper,.46*respond);
-      at.set(-.155,.69,.498).applyMatrix4(g.matrixWorld);
+      at.set(-.119,.662,.498).applyMatrix4(g.matrixWorld);
       reach(child,'L',at,lift,pole.set(.1,-1,.4));
-      other.set(-.155-(pip?.198-.063*touch:.121),.692,.49).applyMatrix4(g.matrixWorld);
+      other.set(-.181-(pip?.198-.063*touch:.121),.692,.49).applyMatrix4(g.matrixWorld);
       reach(keeper,'R',other,respond,pole.set(0,-1,.38));
       fist(keeper,'R',pip?.42:.89,pip?.47:.03);
     }else if(shot.post===4||shot.post===5){
@@ -7098,12 +7098,16 @@ export async function createR3D(G) {
             U.wild.position.set(J.freed[0],gy(J.freed[0]*TS,J.freed[1]*TS)+.15,J.freed[1]);U.wild.rotation.set(0,2.2,0);
             for(const leg of U.wild.userData.legs)leg.rotation.x=0;
           }
+          const jarSide=naming ? .073*shot.lift : 0;
           if(naming){
             // Bring the glass into the light. Keep the wrist relative to
             // both shoulders, including on the frame a save first opens.
             const at=B['DEF-upper_armL'].getWorldPosition(V[3]);
             at.lerp(B['DEF-upper_armR'].getWorldPosition(V[4]),.5);
-            add(at,fwd,.197);add(at,left,.044+.033*shot.listen);
+            // Hold the far side of the glass with the curled fingers outside
+            // the wall. Move the wrist out as the jar comes up so its
+            // mouth stays within reach of the tapping hand.
+            add(at,fwd,.197);add(at,left,.044+.033*shot.listen+.089*shot.lift);
             add(at,up,-.065+.057*shot.listen-.005*shot.tap);
             grip=shot.lift;
             reach(me.ch,'L',at,grip,barPole.set(.65,-1,-.34).applyQuaternion(q));
@@ -7119,6 +7123,13 @@ export async function createR3D(G) {
           const sp=Math.min(1,(me.sp||0)*.5); U.sway+=((sp*Math.sin(t*9.5)*.16)-U.sway)*Math.min(1,dt*8);
           const off=-.122+(.122-(.03+.058*flip))*grip;
           j.scale.setScalar(s*1.05); j.position.copy(Hp); j.position.y+=off*s; add(j.position,fwd,.012+.03*grip*(1-flip));
+          if(naming)add(j.position,left,-jarSide);
+          // At the measuring post the child offers the glass forward.
+          // Keep the curled fingers behind it and the lid below the chin.
+          if(shot?.jarVisit){
+            add(j.position,fwd,.051*grip);
+            add(j.position,up,.035*grip);
+          }
           j.rotation.set(0,(me.yaw||0)+lookTurn*Math.sin(k*1.7)*.5,0);
           U.jar.rotation.set(Math.PI*flip+tip+(1-grip)*U.sway*.6, 0, (1-grip)*U.sway+hold*Math.sin(k*52)*.03);
           U.jar.position.set(hold*Math.sin(k*47)*.006,0,0);
@@ -9534,9 +9545,10 @@ export async function createR3D(G) {
           const site=sites[i],name=site[0],x=site[1]+(name==='oath'?2.75:0),z=site[2];
           if(Math.abs(x-px)>reach+site[3]||Math.abs(z-pz)>reach+site[4])continue;
           if(name==='font')rig.well(x,z,hRaw(x,z));
-          // The lamp is slim and fades. A solid block here dropped the lens
-          // straight overhead beside it. Directed travel still avoids it.
-          else if((name==='beacon'&&rig===clearance)||(leavingWindow&&(name==='post'||name==='beacon'||name==='loom'))){
+          // Treat the measuring post like the lamp in the free camera.
+          // A solid box drops the lens directly above Elias as he turns
+          // from the latch toward the lamp. Directed shots still avoid it.
+          else if((rig===clearance&&(name==='beacon'||(!city&&frameChild?.asElias&&name==='post')))||(leavingWindow&&(name==='post'||name==='beacon'||name==='loom'))){
             // These narrow frames fade when they cross the player. Keep
             // the lens out of the wood without collapsing the camera arm
             // when the child runs between the loom and lamp.
@@ -10008,7 +10020,8 @@ export async function createR3D(G) {
     handoff.rendered({...framing(),lx:look.x,ly:look.y,lz:look.z});
     // The shore, stable and ford share the same reflected sky. Set the
     // near light by shot, without changing the mobile light count.
-    const outdoorFill=storyCamera?.action==='keepsakeChoice'?1.92:
+    const repairShot=storyCamera?.id==='repair-hook'||storyCamera?.id==='repair-latch';
+    const outdoorFill=repairShot?1.75:storyCamera?.action==='keepsakeChoice'?1.92:
       storyCamera?.id==='cine-road-ring'?1.14:storyCamera?.rail||storyCamera?.boarding?2.8:
       storyCamera?.mareYaw!=null?1.72:storyCamera?.action==='wash'?1.6:
       storyCamera?.action==='arrival'?1.37:storyCamera?.action==='cart'?1.82:storyCamera?.action==='steady'?2.05:storyCamera?.action==='crossing'?1.87:storyCamera?.action==='splint'?1.54:
@@ -10077,7 +10090,7 @@ export async function createR3D(G) {
     }else if(heroFill&&outdoorFill){
       // A near-camera lantern would sit inside the linen on the approach.
       heroFill.position.copy(tgt).lerp(camera.position,.54);
-      heroFill.position.y+=storyCamera?.action==='keepsakeChoice'?.62:1.18;
+      heroFill.position.y+=repairShot?.18:storyCamera?.action==='keepsakeChoice'?.62:1.18;
       heroFill.intensity=outdoorFill;
     }else if (heroFill) { const cotFill = G.indoor && G.room?.L?.chapter === 'keeperHome', on = !show && (!G.indoor || frameChild?.indoors || cotFill) && !P.car; const nearMare = G.P.riding || (frameChild?.mare && Math.hypot(frameChild.mare.x - G.P.x / TS, frameChild.mare.y - G.P.y / TS) < 4.5); /* a horse's head sits right in the fill light: keep it from burning white */
       heroFill.intensity += ((on ? (frameChild?.frost && storyCamera ? .48 : frameChild?.indoors ? 1.9 : cotFill ? 1.4 : String(storyCamera?.id || '').startsWith('cine-') ? 6.5 : 3.2) * (nearMare ? .3 : 1) : 0) - heroFill.intensity) * Math.min(1, dt * 4); heroFill.position.copy(tgt).lerp(camera.position, 0.22); heroFill.position.y = tgt.y + (frameChild?.indoors ? 1.9 : 0.85); }
@@ -10090,7 +10103,7 @@ export async function createR3D(G) {
     // The hidden hero is no longer a useful reference for occlusion.
     // A pet in our hand is also a subject. Keep its coat out of the fade.
     { const cinePg = !show && !cu && String(storyCamera?.id || '').startsWith('cine-'); /* a story page keeps its subject clear: anything nearer the lens than the people is thinned out */
-    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = storyCamera?.action==='nightTale' || storyCamera?.id==='wayside-offering' || frameChild?.flint || inspect || keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaThanks' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22 + .72*care.weight), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
+    { const hr = !cinePg && chars.get(P)?.ch?.root; if (hr && hr.visible) CAMHERO.value.set(hr.position.x, hr.position.y + 0.42, hr.position.z); else CAMHERO.value.set(cinePg ? tgt.x : px, tgt.y, cinePg ? tgt.z : pz); CAMHERO.value.applyMatrix4(camera.matrixWorldInverse); } { const off = repairShot || storyCamera?.action==='nightTale' || storyCamera?.id==='wayside-offering' || frameChild?.flint || inspect || keepsake || storyCamera?.action==='flourBird' || storyCamera?.id==='teaThanks' || storyCamera?.id==='teaPour' || storyCamera?.id==='teaCord' || storyCamera?.action==='morningTea' || storyCamera?.action==='firstMeal' || storyCamera?.action==='supper' || storyCamera?.bolt || show || (api.dbgCam && !api.dbgCam.fade) || cu, D = CAMHERO.value.length(); CAMFADE.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.22 + .72*care.weight), 0, cinePg ? 3.2 : 6); CAMFADE_B.value = off ? 0 : clamp(D - (cinePg ? 1.3 : 0.85), 0, cinePg ? 3.2 : 6); } } // fade what sits between the lens and the hero
     COMPANION_FADE.value=orbit&&!frameChild?.asElias&&!viewReturn?CAMFADE_B.value:0;
     // Cutaways can face a speaker or a landmark far from the player.
     if(rest&&heroFill){
@@ -10414,6 +10427,19 @@ export async function createR3D(G) {
         const along=(dx*rayX+dz*rayZ)/rayLen2;
         const radius=obj.userData.width;
         obj.visible=orbit||!(along>-.1 && along<1 && (dx-along*rayX)**2+(dz-along*rayZ)**2<radius*radius);
+        // At arm's length the post's roof and flags can fill the frame
+        // even after the trunk fades. Use the existing cutaway only when
+        // the centre of the post is between the player and the lens.
+        if(orbit&&frameChild?.asElias&&obj.userData.peg&&along>0&&along<1&&
+           (dx-along*rayX)**2+(dz-along*rayZ)**2<.18&&
+           (obj.position.x-px)**2+(obj.position.z-pz)**2<2.25)obj.visible=false;
+        if((obj.userData.peg||obj.userData.wayside)&&(frameChild?.fittings||obj.userData.fitting)){
+          const index=obj.userData.peg?0:1;
+          // At this distance the walking cutaway can hide the very
+          // fitting being repaired. Only exempt the subject of the shot.
+          if(repairShot&&storyCamera.id===(index?'repair-hook':'repair-latch'))obj.visible=true;
+          showFitting(obj,index,frameChild,frameChild?.fittings&&G.deed,G.gentle,gy,TS);
+        }
         // A high camera can see over the spring arch. A top-down
         // intersection alone used to hide the basin and expose the marker.
         if((storyCamera?.performance==='well'||storyCamera?.well)&&obj.userData.wardWell)obj.visible=true;

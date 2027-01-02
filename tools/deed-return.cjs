@@ -6,7 +6,8 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   try{
     for(const scenario of ['crossing','skip','scarf','stones','door','latch']){
       if(process.argv.length>2&&!process.argv.slice(2).includes(scenario))continue;
-      const p=await browser.newPage({viewport:['crossing','stones'].includes(scenario)?portrait:wide,hasTouch:true,isMobile:true,serviceWorkers:'block'});
+      const flip=scenario==='latch'&&process.env.FLIP;
+      const p=await browser.newPage({viewport:flip||['crossing','stones'].includes(scenario)?portrait:wide,hasTouch:true,isMobile:true,serviceWorkers:'block'});
       const errors=[];
       p.on('pageerror',e=>errors.push(e.message));
       p.on('console',m=>{if(/frame failed|shader error|checkpoint failed/i.test(m.text()))errors.push(m.text())});
@@ -44,19 +45,60 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
         const verb=({latch:'Mend',scarf:'Look',stones:'Dig',door:'Hang the bell'})[scenario]||'Take him';
         await p.locator('#bUse',{hasText:verb}).tap();
         if(scenario==='latch'){
-          await p.waitForFunction(()=>__game.G3.deed?.id==='latch');
+          const bindings=()=>p.evaluate(()=>['Post latch','Lamp hook'].map(name=>{
+            const fitting=__r3.scene.getObjectByName(name);
+            return fitting?.visible&&fitting.children[2].visible;
+          }));
+          const contact=async name=>{
+            const view=await p.evaluate(name=>{
+              const {T,scene,chars,camera}=__r3;
+              const fitting=scene.getObjectByName(name==='hook'?'Lamp hook':'Post latch');
+              const point=node=>node.getWorldPosition(new T.Vector3());
+              const box=new T.Box3().setFromObject(fitting.children[1]);
+              const bones=chars.get(__game.P).ch.bones;
+              const gaps=['L','R'].map(side=>box.distanceToPoint(point(bones['DEF-f_index02'+side])));
+              return [fitting.parent.visible,...point(fitting).project(camera).toArray(),...gaps];
+            },name);
+            const [visible,x,y,z,left,right]=view;
+            assert(visible&&Math.max(Math.abs(x),Math.abs(y))<.6&&Math.abs(z)<1,'lost '+name+' '+view);
+            assert(Math.max(left,right)<.105,'lost hand contact '+name+' '+view);
+            if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'.png'});
+          };
+          const checkExit=async name=>{
+            await p.waitForTimeout(1800);
+            const pitch=await p.evaluate(()=>__r3.camera.getWorldDirection(new __r3.T.Vector3()).y);
+            assert(pitch>-.75,name+' camera left overhead '+pitch);
+            assert(await face()>.9,'face the next repair after '+name);
+            if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'-trail.png'});
+          };
+          await p.waitForFunction(()=>__game.G3.deed?.id==='latch'&&__game.G3.deed.t>1.05);
+          assert.deepEqual(await bindings(),[true,false]);
           assert.equal(await p.locator('#quest .gps').count(),0);
           await p.keyboard.down('ArrowDown');
           await p.waitForFunction(()=>!__game.G3.deed);
           await p.keyboard.up('ArrowDown');
           await p.waitForSelector('#quest .gps');
           assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.child.i),0);
+          assert.deepEqual(await bindings(),[false,false],'cancelled wrap remained');
           await p.locator('#bUse',{hasText:verb}).tap();
+          await p.waitForFunction(()=>__game.G3.deed?.id==='latch'&&__game.G3.deed.t>.96);
+          await contact('latch');
           await p.waitForFunction(()=>__game.P.stats.lostForest.child.i===1);
-          await load(portrait);
+          await checkExit('latch');
+          await load(flip?wide:portrait);
           await p.waitForSelector('#quest .gps');
           assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.child.i),1);
           assert.match(await p.locator('#quest').innerText(),/secure the hook/i);
+          assert.deepEqual(await bindings(),[true,false],'completed latch lost on reload');
+          await p.evaluate(()=>Object.assign(__game.P,{x:440.75*16,y:210.92*16}));
+          await p.locator('#bUse',{hasText:verb}).tap();
+          await p.waitForFunction(()=>__game.G3.deed?.id==='hook'&&__game.G3.deed.t>.85);
+          await contact('hook');
+          await p.waitForFunction(()=>__game.P.stats.lostForest.child.i===2);
+          await checkExit('hook');
+          await load(wide);
+          await p.waitForSelector('#quest .gps');
+          assert.deepEqual(await bindings(),[true,true],'hook or latch lost on reload');
         }else if(scenario==='scarf'){
           await tap('Continue');await p.waitForTimeout(1900);
           assert.ok(await face()>.9,'face the next stop after the scarf');

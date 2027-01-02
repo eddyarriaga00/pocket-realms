@@ -12,7 +12,7 @@ import {outpostDesk} from './eclipse/kiln-rooms.js';
 import {createHunterWatch,wildMonster,HUNTERS} from './eclipse/night-watch.js';
 import {settleOutpost} from './eclipse/cinderfall.js';
 import {watchRoster,restoreWatch,recordDefeat} from './eclipse/west-watch.js';
-import {currentInsert} from './eclipse/insert.js';
+import {currentInsert,storyKeydown} from './eclipse/insert.js';
 import {personalTerms,shoreQuestion} from './eclipse/personal-history.js';
 import {teaRoute,teaShot} from './eclipse/tea-walk.js';
 import {meeting,approach,advanceMeeting,walkInShot,swordLip,swordApproach,shadeRush} from './eclipse/walk-in.js';
@@ -271,7 +271,10 @@ function resize() {
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
   DPR = Math.min(2, devicePixelRatio || 1);
   if (ui.width !== Math.floor(w * DPR)) ui.width = Math.floor(w * DPR);
-  if (ui.height !== Math.floor(h * DPR)) ui.height = Math.floor(h * DPR); ui.style.width = w + 'px'; ui.style.height = h + 'px';
+  if (ui.height !== Math.floor(h * DPR)) ui.height = Math.floor(h * DPR);
+  // The CSS viewport can change again before the backing buffer resizes.
+  ui.style.width = '100%';
+  ui.style.height = h + 'px';
 }
 // Keep the CSS viewport current while Safari animates its chrome. Resize
 // both backing stores together only when the viewport settles.
@@ -792,6 +795,11 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
 }, true);
 addEventListener('keydown', e => {
   if (document.body.classList.contains('civic-on') || CH.work || CH.mark || chronicleActive || keeperOpen || document.getElementById('findBox')?.open || storyPageActive()) return;
+  // The lamp and table lessons take no game keys, unless a menu is over them.
+  if ((CH.flint || document.getElementById('childGame')) && !document.getElementById('ecPause')) {
+    if (CH.flint && !paused && ['Space','Enter','KeyE'].includes(e.code)) { e.preventDefault(); if (!e.repeat) CH.flint.strike(); }
+    return;
+  }
   if (editingControl(e.target)) return;
   // A chapter opening is heard through; no key moves or skips past it.
   if (CHAPTER.showing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return; }
@@ -14980,10 +14988,19 @@ function save(forceMirror = false) {
     refreshSaveLabel();
   }
 }
+// Story time replaces the roaming night. Its countdown would otherwise
+// freeze at zero over dialogue and ambush the child on the next detour.
+// A bell pin can also outlive its alarm in an older saved chapter.
+function clearChildAlarm(f){
+  if(FLOOR!==1||!f?.campaign||f.away||f.done||!f.child||f.child.done||boss)return;
+  clock.hollowAt=0;
+  if(markOf()?.bell)applyMark(null);
+}
 // A cut can outlive its saved coordinates. Restore the approach only
 // when the active page identifies the set. Walking, free roam, and
 // completed answers must keep their own position.
 function restoreTrailScene(f){
+  clearChildAlarm(f);
   if(FLOOR!==1||!earlyTrail(f)||f.away||f.line==null||(f.child&&!f.child.done))return;
   const farewell=f.step===2&&f.dialogueStop==='farewell';
   if(farewell||pendingTea(f)){
@@ -15299,6 +15316,7 @@ function restoreTrailSky(f){
 function rejoinTrail(f){
   leaveFieldCombat(f);
   f.away=false;
+  clearChildAlarm(f);
   if(!earlyTrail(f))return;
   endTrailNotices();
   restoreTrailSky(f);
@@ -16782,6 +16800,12 @@ function repairPath(x,y,id){
   }
   return path;
 }
+// Physical points of contact. The lamp's hook is on its east edge,
+// offset from the wider interaction target.
+const repairPoints=[
+  {x:441.6,y:206.6,h:.72},
+  {x:439.96,y:210.5,h:.86}
+];
 function repairStart(b,c){
   if(CH.deed)return;
   const index=c.i||0,[x,y]=b.stands[index];
@@ -16789,7 +16813,8 @@ function repairStart(b,c){
   P.vx=P.vy=P.dashT=0;P.moving=false;
   const id=b.repairs[index],path=repairPath(x,y,id);
   if(!path){toast('Step closer along the path.');return}
-  const at=id==='hook'?[439.96,210.5,b.pts[index][2]]:b.pts[index];
+  const point=repairPoints[index];
+  const at=point?[point.x,point.y,b.pts[index][2]]:b.pts[index];
   CH.deed={id,index,at,x,y,t:0,walking:true,path};
   renderQuest();renderUsePrompt();
 }
@@ -17400,10 +17425,11 @@ function flintStart(after,hits=0){
   const btn=document.createElement('button');btn.id='flintStrike';btn.type='button';btn.innerHTML='<i></i><span>Strike</span>';btn.hidden=true;document.body.appendChild(btn);
   const hint=document.createElement('p');hint.id='flintHint';hint.hidden=true;document.body.appendChild(hint);
   const m=CH.flint={from,directed,px:hx*T,py:hy*T,hint,line:null,clip:null,read:0,lamp:lp,ph:hits===3?2:hits?1:0,t:0,hits,n:hits,st:9,ok:0,rt:0,after,a,fx:-dx,fy:-dy,sx,sy,hx,hy,ex0:CH.el.x,ey0:CH.el.y,ex:hx+sx*.62+dx*.12,ey:hy+sy*.62+dy*.12,btn};
-  btn.addEventListener('pointerdown',e=>{e.preventDefault();if(paused||m.ph!==1||m.st<.53||flintBusy(m))return;const v=1-(m.rt%1.5)/1.5;m.n++;m.st=0;m.ok=v<.24?1:0;m.contact=true;
+  m.strike=()=>{if(paused||m.ph!==1||m.st<.53||flintBusy(m))return;const v=1-(m.rt%1.5)/1.5;m.n++;m.st=0;m.ok=v<.24?1:0;m.contact=true;
     if(m.ok){m.hits++;rememberPractice(P.stats.lostForest.child,m.hits);if(m.hits<3)m.line=['Good.','Again.'][m.hits-1];else{m.ph=2;m.t=0;btn.hidden=true;sfx('rustle')}}
     else m.line=v>.6?'Slow down.':'Take your time.';
-    flintHint(m)});
+    flintHint(m)};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();m.strike()});
   paused=false;resetTiming();document.body.classList.add('catching','marking');sfx('step');
   if(hits){
     CH.el.x=m.ex;CH.el.y=m.ey;btn.hidden=hits===3;
@@ -17560,12 +17586,13 @@ function lostAtNight(){
   const d=document.createElement('dialog');
   d.id='lostAtNight';
   d.setAttribute('aria-labelledby','nightDeath');
-  d.innerHTML='<section><small>THE LOST FOREST</small><h2 id="nightDeath">Elias died</h2><p>The bell rings once inside his coat. From the dark, his own voice answers.</p><p></p><button></button></section>';
+  d.innerHTML='<section><small>THE LOST FOREST</small><h2 id="nightDeath">Elias died</h2><p>The bell rings once inside his coat. From the dark, his own voice answers.</p><p></p><footer><button></button></footer></section>';
   d.querySelector('p:last-of-type').textContent=reason;
   if(childBeat()?.repel)d.querySelector('p').textContent='The brass striker falls from his hand. The road goes quiet.';
   const retry=d.querySelector('button');
   retry.textContent='Retry · '+marker;
   d.oncancel=e=>e.preventDefault();
+  d.onkeydown=storyKeydown; // a key held through the catch must not retry unread
   retry.onclick=()=>{
     retry.disabled=true;d.close();d.remove();keeperOpen=false;
     releaseControls();childEnter(true);renderQuest();renderUsePrompt();
@@ -19003,10 +19030,13 @@ const G3 = {
     }
     const work=CH.deed;
     if(work&&!work.walking&&childActive()&&childBeat()?.repairs&&!this.gentle){
-      const low=work.id==='plank',wide=innerWidth>gameHeight;
+      // The third plank hands off to the interactive knock before this
+      // shot. See the wrapping hand from the post's east side and the
+      // wire from the trail, below the walking subtitle in both layouts.
+      const hook=work.id==='hook',wide=innerWidth>gameHeight;
       return {id:'repair-'+work.id,at:{x:(work.x+work.at[0])/2,y:(work.y+work.at[1])/2},
-        yaw:low?1.04:work.id==='hook'?.54:-1.17,pitch:low?.34:.16,
-        dist:wide?2.45:2.9,y:low?.59:1.21,low:1,snap:1};
+        yaw:hook?-.34:1.53,pitch:.23,dist:wide?1.52:1.74,y:(hook?1.5:1.32)+(wide?0:.21),
+        low:1,snap:1};
     }
     if(doorEntry)return null;
     if(springWalk?.id==='winterChoice')return packWalkShot(P.x/T,P.y/T,innerWidth>gameHeight,true,springWalk.bench);
@@ -19270,8 +19300,15 @@ const G3 = {
       const seconds=CH.hearthPush?breakfastSeconds(page,this.gentle):page?trailSeconds(page):3.7;
       const u=this.gentle?1:clamp(seconds/3.7,0,1);
       const ease=u*u*(3-2*u);
-      if(CH.breakfast)return {id:'first-breakfast',at:{x:P.x/T,y:P.y/T+.16},snap:true,bolt:true,
-        yaw:.41-.14*ease,pitch:.13,y:1.83,dist:(wide?2.34:1.98)-.24*ease};
+      if(CH.breakfast){
+        // If Elias earned the heel game, compose for both the baby and
+        // his boot from the first indoor frame, including after a reload.
+        const heel=!!P.stats.lostForest.child.said?.stillHand;
+        const tight=wide?clamp((435-gameHeight)/115,0,1):0;
+        const start=heel?(wide?3.25+.39*tight:2.38):(wide?2.34:1.98);
+        return {id:'first-breakfast',at:{x:P.x/T,y:P.y/T+.16},snap:true,bolt:true,
+          yaw:.41-.14*ease,pitch:.13,y:heel?1.45:1.83,dist:start-.24*ease};
+      }
       const at={x:P.x/T-.08,y:P.y/T-.05};
       if(shot==='handover')return {id:'bolt-child',at,snap:true,bolt:true,
         yaw:-1.90-.12*ease,pitch:.19,y:wide?1.83:1.62,dist:(wide?1.62:1.49)-.1*ease};
@@ -19584,7 +19621,16 @@ const G3 = {
           // spoken name, even if the recording takes a moment to load.
           const greeting=ph===6&&page.pageIndex===0&&child.said?.cricket;
           const heard=greeting?page.voiceLine?.actionTime:null;
-          const t=heard==null?trailSeconds(page):Math.max(0,heard-.37);
+          // Keep the pose on the narrator's clock. If audio is turned
+          // off, resume the visible clock without repeating the tap.
+          if(heard!=null){
+            page.lastFrame=performance.now();
+            page.visibleTime=heard;
+          }
+          const seconds=heard??trailSeconds(page);
+          // Pip's tap lands at 2.24 s and the chirp at 3.37 s. Thimble's
+          // comparison lasts through the narrator's last word at 4.0 s.
+          const t=greeting?seconds*.41:seconds;
           cs=postShot({mp,ph,t},gameHeight>innerWidth,this.gentle);
           if(ph===6&&page.pageIndex===1&&child.said?.cricket&&child.keptJar){
             cs=burrShot(P.x/T,P.y/T,CH.el,t,innerWidth>gameHeight,this.gentle);
@@ -19597,9 +19643,9 @@ const G3 = {
             cs.jarVisit=child.said.cricket;
             if(!page.knocks&&t>=.92){
               page.knocks=1;
-              if(t<1.13&&cs.jarVisit==='Pip')sfx('jarLid');
+              if(t<1.02&&cs.jarVisit==='Pip')sfx('jarLid');
             }
-            if(page.knocks===1&&t>=1.26){
+            if(page.knocks===1&&t>=1.38){
               page.knocks=2;
               if(t<1.48)sfx('jarReply');
             }
@@ -19887,10 +19933,13 @@ const G3 = {
       return {id,t:d.deed?sceneSeconds(d.deed):0,pending:!d.deed,at:at&&{x:at.x,y:at.y,h:.82}};
     }
     const w=childActive()&&CH.deed;
-    return w&&!w.walking?{id:w.id,t:w.t,at:{x:w.at[0],y:w.at[1],h:{latch:.72,hook:.86,plank:.05}[w.id]}}:null;
+    return w&&!w.walking?{id:w.id,t:w.t,at:repairPoints[w.index]}:null;
   },
   get voiceFrame(){return CH.voice?.motion()||replyMotion()},
-  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {toss:CH.toss,echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,laced:b.game==='flint',frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1],turn:CH.cottageWalk?.approach?.mark.id==='kasumi'?CH.cottageWalk.approach:null}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),act:replyAct(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:b.cast&&CH.given===c0.beat ? .91 :
+  get child(){if(!started||!childActive())return null;const b=CH.breakfast||childBeat()||{};const c0=P.stats.lostForest.child,mp=(b.mare||c0.horse)&&!P.riding&&!b.asElias&&!CH.in?(c0.mareAt||MARE):null;return {
+      fittings:b.asElias&&b.chapterDay>=3?repairPoints:null,
+      mended:b.repairs?c0.i||0:2,
+      toss:CH.toss,echoTrail:b.chapterDay===2&&b.kind==='seq'&&!b.graves&&c0.i===1&&!CH.work&&!paused,hearth:CH.hearthPush,wristThread:b.age===7&&!!c0.cut7&&!b.asElias&&!CH.mark,atRail:!!b.mare,lace:b.age===7&&(b.key==='lamp'||b.game==='flint')?(CH.lace??=lacePlace()):null,laced:b.game==='flint',frost:b.tracking||b.eastBank||b.leadHome,hareReply:CH.hareReply,hareHome:b.leadHome&&c0.said?.hare,hareTrail:b.tracking?b.pts:null,mare:mp?{x:mp[0],y:mp[1],turn:CH.cottageWalk?.approach?.mark.id==='kasumi'?CH.cottageWalk.approach:null}:null,kumo:b.ride?CH.el:!b.asElias&&!CH.in&&(b.mare||c0.horse)?{x:KUMO_RAIL[0],y:KUMO_RAIL[1]}:null,eliasMounted:!!b.ride,elias:b.leadHome&&CH.el&&this.deed?.id==='invite'?inviteWalk(CH.el,deedPose(this.deed,this.gentle)):CH.el,waveHome:b.mid==='mark'&&!CH.mark?CH.waveHome:0,eliasSit:!!CH.elSit,porch:porchPage(),act:replyAct(),stepLesson:b.returnHome?'map':b.sit?b.game:null,asElias:!!b.asElias,rock:b.cast&&CH.given===c0.beat ? .91 :
       CH.rise!=null&&!CH.hush&&CH.toss==null ? .91*(1-clamp(CH.rise/.92,0,1)):CH.in&&b.asElias ? (this.gentle?.87:.87+.07*Math.sin((CH.hearthPush?.visibleTime??performance.now()*.001)*2.6)) : b.hunter&&!b.noBaby&&CH.hush>0?Math.sin(Math.PI*Math.min(1,CH.hush/(CH.earlyHush?.8:1.5))):0,kin:P.look.avatar,noBaby:!!b.noBaby&&!(CH.in&&b.asElias)&&!(b.cast&&CH.given===P.stats.lostForest.child.beat),tea:CH.in?(CH.game==='tea'?globalThis.__tea:CH.meal):null,dawn:!!b.graves,murk:crossingNight(b),cast:CH.par?CH.par.filter(q=>!q.gone).map(q=>q.baby&&CH.given===P.stats.lostForest.child.beat?{...q,baby:0}:q):null,atStones:(b.graves||b.tracking)&&CH.atStones,shoreListen:CH.shoreListen,searching:!!b.graves,...(b.graves?graveState(P.stats.lostForest.child.i||0,this.deed,this.gentle):{graves:P.stats.lostForest.child.beat>GRAVES_AT?3:0,cairn:1}),scale:b.asElias?1.04:(CHILD_SCALE[b.age]||1),lantern:!!b.lantern&&!CH.in,indoors:!!CH.in,notches:b.asElias?0:P.stats.lostForest.child.beat<2?6:P.stats.lostForest.child.beat===2?(P.stats.lostForest.child.cut7?7:6):Math.min(12,b.age||7),flint:CH.flint?{lamp:CH.flint.lamp,ph:CH.flint.ph,t:CH.flint.t,hits:CH.flint.hits,n:CH.flint.n,st:CH.flint.st,ok:CH.flint.ok}:null,mark:CH.mark?{ph:CH.mark.ph,t:CH.mark.t,k:CH.mark.k,held:CH.mark.held}:null,jar:b.bugs?{freed:CH.catch?CH.catch.freed:c0.i>=b.pts.length?freedSpot(c0):null,n:CH.catch?CH.catch.keep:Math.min(1,P.stats.lostForest.child.i||0),rel:!!CH.catch?.rel,injured:CH.catch?CH.catch.injured:c0.i===1,dur:CH.catch?.dur||0,bug:CH.catch?[CH.catch.x,CH.catch.y]:c0.i>=b.pts.length?null:(g=>g&&[g.x,g.y])(childGoalPx()),t:CH.catch?CH.catch.t:-1,listen:CH.listen||0,jumps:c0.jumps||0,sing:CH.bugT||0,alert:CH.alert||0}:b.mid==='mark'&&!CH.mark&&!c0.cut7?carriedJar(c0):null}},
   terrainProgress(value){BOOT.stage=value},
   get eclipseTerrain(){return !had||!!P.stats.lostForest?.campaign},
@@ -20045,7 +20094,11 @@ function releaseControls() {
   for (const key of Object.keys(keys)) delete keys[key];
   resetPedals();
   triggerGas = triggerBrake = 0;
-  for (const code of PAD_KEYS) padDown[code] = false;
+  // Clearing gameplay actions must not turn a held button into a fresh
+  // press on a lesson, dialogue or Retry. The next poll sees its release.
+  if (!started || !childActive() || childBeat()?.age !== 7) {
+    for (const code of PAD_KEYS) padDown[code] = false;
+  }
   setSprint(false);
   holdAtk = mouseAtk = false;
   defence.cancel();cancelStrike();P.dashBuf=P.artBufT=0;
@@ -20239,7 +20292,7 @@ function runFrame(now) {
   if ((paused || P.dead || !P.car) && pedalPointers.size) resetPedals();
   // Avoid allocating a list of dialogue nodes in every outdoor frame.
   const insertBox = document.getElementById('storyInsert');
-  const storyBox = insertBox?.open ? insertBox : document.getElementById('forestScene');
+  const storyBox = insertBox?.open ? insertBox : document.getElementById('lostAtNight') || document.getElementById('forestScene');
   if (storyBox?.open || CHAPTER.showing) {
     const pad = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
     // A held press must not become a new press when a chapter card clears.

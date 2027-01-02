@@ -61,7 +61,7 @@ const {webkit}=require('playwright'),assert=require('node:assert/strict');
   await p.locator('#subs .passer').waitFor();
   await p.evaluate(()=>returnAtTwelve());
   await tap('Inspect');
-  await p.waitForFunction(word=>document.querySelector('#subs').innerText.includes(word),loose?'meadow':'little fold');
+  await p.waitForFunction(word=>document.querySelector('#subs').innerText.includes(word),loose?'You left it loose':'Your fold is still there');
   assert.equal(await p.locator('#subs .passer').count(),0,'Ambient caption persisted over memory');
   assert.deepEqual(errors,[]);
   console.log('Seven to twelve, post greeting and banner',loose?'loose':'tucked','passed');

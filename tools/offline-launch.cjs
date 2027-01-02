@@ -12,7 +12,19 @@ const assert = require('node:assert/strict');
     mkdirSync(dirname(join(root, file)), {recursive:true});
     writeFileSync(join(root, file), body);
   };
-  for (const file of ['sw.js','js/options.js','js/offline-pack.js']) put(file,readFileSync(join(__dirname,'..',file)));
+  // The title imports audio preferences, which pull in the story cast.
+  // Copy their local modules as well so startup tests exercise real settings.
+  const copied=new Set();
+  function include(file) {
+    if(copied.has(file))return;
+    copied.add(file);
+    const source=readFileSync(join(__dirname,'..',file),'utf8');
+    put(file,source);
+    for(const [,dep] of source.matchAll(/(?:from\s*|import\s*)['"](\.{1,2}\/[^'"]+\.js)['"]/g)){
+      include(join(dirname(file),dep));
+    }
+  }
+  for(const file of ['sw.js','js/options.js','js/offline-pack.js'])include(file);
   put('play.html', `<!doctype html><meta name="viewport" content="width=device-width">
     <div id="landing"><button data-options="offline">Play offline</button></div>
     <dialog id="options"><header><button>Close</button><h2></h2></header><article></article></dialog>

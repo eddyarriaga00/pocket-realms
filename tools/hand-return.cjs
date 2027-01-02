@@ -80,8 +80,10 @@ const {webkit} = require('playwright'),
         await p.evaluate((pos) => Object.assign(__game.P, {x: pos[0] * 16, y: pos[1] * 16}), pos);
         await p.waitForTimeout(620);
         await snap('ready');
+        // At the rail, Elias finishes explaining the approach before
+        // the hand prompt enables. His recording can outlast the walk.
+        if (b.mare) await p.waitForSelector('#bUse:not([data-wait])', {timeout: 16000});
         await p.tap('#bUse', {timeout: 4600});
-        // A queued tap at the rail waits for Elias to finish speaking.
         await p.waitForSelector('body.storyApproach', {timeout: 12000});
         await snap('step');
         await p.waitForSelector('#handWork', {timeout: 5500});

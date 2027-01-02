@@ -224,6 +224,19 @@ const watch=require('./insert-helper.cjs');
           await next();
           await p.waitForSelector('#forestScene:has-text("toe of your boot")');
           assert.equal(await p.evaluate(()=>__game.G3.child.hearth.taps),0);
+          // Seeing the heel matters as much as moving it. The old wide
+          // shot put even the raised ankle behind the action footer.
+          const heelMargins=()=>p.evaluate(()=>{
+            const {bones,gear}=__r3.chars.get(__game.P).ch;
+            const v=new __r3.T.Vector3();
+            const y=bone=>(1-bone.getWorldPosition(v).project(__r3.camera).y)*__game.G3.viewportHeight/2;
+            const bottom=document.querySelector('#forestScene footer').getBoundingClientRect().top;
+            const top=document.querySelector('#forestScene p').getBoundingClientRect().bottom;
+            return [bottom-y(bones['DEF-toeR']),bottom-y(bones['DEF-toeL']),
+              y(gear.baby)-top,y(bones['DEF-head'])-top];
+          });
+          const margins=await heelMargins();
+          assert(margins.every(v=>v>16),'heel game cropped '+margins);
           await p.waitForTimeout(100);
           const after=await framing();
           assert.ok(Math.abs(before[0]-after[0])<.04&&Math.abs(before[1]-after[1])<.07,
@@ -248,6 +261,8 @@ const watch=require('./insert-helper.cjs');
           await p.tap('#forestScene button:has-text("Tap your heel")');
           await p.waitForSelector('#forestScene:has-text("baby startles")');
           assert.equal(await p.evaluate(()=>__game.G3.child.hearth.taps),1);
+          const repeat=await heelMargins();
+          assert(repeat.every(v=>v>16),'two buttons cropped the game '+repeat);
           const between=await framing();
           assert.ok(between[1]<=held[1]&&held[1]-between[1]<.22);
           await p.tap('#forestScene button:has-text("Tap again")');
@@ -271,12 +286,14 @@ const watch=require('./insert-helper.cjs');
           if(process.env.QUIET)assert.equal(motion.jump,0);
           else assert.ok(motion.rise>.045&&motion.rise<.13&&motion.jump>.75,JSON.stringify(motion));
           const moving=await framing();
-          assert.ok(moving[1]<=between[1]&&between[1]-moving[1]<.22&&moving[1]>=2.10-1e-6);
+          assert.ok(moving[1]<=between[1]&&between[1]-moving[1]<.22&&moving[1]>=3.01-1e-6);
           assert.match(await scene.textContent(),/laughs again/);
           await p.reload();await start();await inside();
           await p.waitForSelector('#forestScene:has-text("toe of your boot")');
           assert.equal(await p.evaluate(()=>__game.G3.child.hearth.taps),0);
-          assert.ok(Math.abs((await framing())[1]-2.10)<.01);
+          assert.ok(Math.abs((await framing())[1]-3.01)<.01);
+          const restored=await heelMargins();
+          assert(restored.every(v=>v>16),'heel game cropped after reload '+restored);
         }else await p.waitForTimeout(3850);
         if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+mode+'-hearth.jpg'});
         const last=await p.locator('#forestScene footer button').first().elementHandle();

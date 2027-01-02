@@ -280,13 +280,24 @@ export function createVoice(output, load = fetchVoice,
     const face = {speaker:bodyName(line.first || speaker), level: 0};
     // Keep the name for resuming, but don't gesture while loading or interrupted.
     const quiet = {speaker:null, level:0};
+    // The render loop and the dialogue loop can run in either order.
+    // Advance the face, caption and name together at each recorded cue.
+    function followCues(elapsed) {
+      const cues = line.breaks;
+      if (!cues || next >= cues.length) return;
+      const at = elapsed * entry.tempo;
+      if (at < cues[next][0]) return;
+      while (next < cues.length && at >= cues[next][0]) {
+        face.speaker = bodyName(cues[next++][2]) || face.speaker;
+      }
+      show?.(at);
+      label?.follow(at);
+    }
     function motion() {
       // A call from out of sight moves nobody's mouth.
       if (tone || !source || done || ctx.state !== 'running') return quiet;
       const elapsed = ctx.currentTime - started;
-      while (next < (line.breaks?.length || 0) && elapsed * entry.tempo >= line.breaks[next][0]) {
-        face.speaker = bodyName(line.breaks[next++][2]) || face.speaker;
-      }
+      followCues(elapsed);
       face.level = voiceLevel(samples, entry.buffer.sampleRate, elapsed);
       return face;
     }
@@ -408,8 +419,7 @@ export function createVoice(output, load = fetchVoice,
       } else {
         stalled = 0;
         clock = ctx.currentTime;
-        show?.((clock - started) * entry.tempo);
-        label?.follow((clock - started) * entry.tempo);
+        followCues(clock - started);
         // Audio time, not wall time: only a lost onended gets this far.
         if (clock - started > entry.buffer.duration + STALL_WAIT) stop();
       }

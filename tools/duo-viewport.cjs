@@ -140,13 +140,13 @@ const { webkit } = require('playwright');
         const card = document.createElement('div');
         card.id = 'chapCard';
         card.className = 'in';
-        card.innerHTML = '<i></i><div></div><i></i>';
+        card.innerHTML = '<header><small>Chapter One</small><h2>Why we leave a light</h2><hr><span>The south meadow</span></header><p>The bell on the road is still.</p>';
         document.body.append(card);
         const result = [
           '#gl',
           '#ui',
           '#chapCard',
-          '#chapCard i:last-child',
+          '#chapCard p',
         ].map((s) => document.querySelector(s).getBoundingClientRect().bottom);
         card.remove();
         return [

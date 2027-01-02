@@ -148,8 +148,12 @@ for(const full of [false,true]){
     await tick();clip.held();
     assert.equal(heading.textContent,'Narrator');
     assert.equal(v.motion().speaker,'Narrator');
-    pass(1.9);clip.held();
-    assert.equal(heading.textContent,'You');assert.equal(v.motion().speaker,'You');
+    pass(1.9);
+    // The animation frame can reach the handoff before the dialogue poll.
+    assert.equal(v.motion().speaker,'You');
+    assert.equal(heading.textContent,'You');
+    if(!full)assert.equal(node.nodes.at(-1).hidden,false);
+    clip.held();
     if(end==='finish'){
       m.sources[0].onended();
       assert.equal(heading.textContent,full?'One voice left':'You');

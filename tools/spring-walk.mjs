@@ -211,7 +211,20 @@ for(const options of [{gentle:true},{line:1}]){
 
 // Load recovery pulls a distant save to the stop, so the walk never draws the child elsewhere.
 const restore=new Function('FLOOR','T','P','earlyTrail','passage','pendingTea','lampPaving','dist','blocked','hoofDry',
-  slice('function restoreTrailScene','// A saved approach may touch')+'return restoreTrailScene');
+  slice('function clearChildAlarm','// A saved approach may touch')+'return restoreTrailScene');
+// The timer is transient, but an old alarm pin may be saved. Leave
+// personal pins, active fights and detours alone on load.
+const clearAlarm=new Function('FLOOR','boss','clock','markOf','applyMark',
+  slice('function clearChildAlarm','function restoreTrailScene')+'return clearChildAlarm');
+for(const mode of ['story','custom','away','active','done']){
+  const clock={hollowAt:45},custom={x:31,y:32};
+  let pin=mode==='custom'?custom:{bell:true};
+  const f={campaign:true,child:{done:mode==='done'},away:mode==='away'};
+  clearAlarm(1,mode==='active',clock,()=>pin,m=>pin=m)(f);
+  assert.equal(clock.hollowAt,['story','custom'].includes(mode)?0:45);
+  if(mode==='custom')assert.equal(pin,custom);
+  else assert.equal(!!pin,mode!=='story');
+}
 for(const options of [{},{gentle:true},{line:1}]){
   const g=game(450,200,{stop:'eastTrack',...options});
   restoreSettlement(g.f);

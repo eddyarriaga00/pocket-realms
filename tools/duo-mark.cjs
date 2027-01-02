@@ -40,8 +40,10 @@ const { webkit } = require('playwright');
           const tip=keeper['DEF-f_index03R'].getWorldPosition(new T.Vector3());
           const point=hero['DEF-f_index03R'].getWorldPosition(new T.Vector3());
           const {tie,thread,knife,notches}=markRig;
+          const head=keeper['DEF-head'].getWorldPosition(new T.Vector3()).project(api.camera);
           return {
             count:notches.filter(n=>n.visible).length,knife:knife.visible,
+            headY:(1-head.y)*G.viewportHeight/2,
             contact:tip.distanceTo(api._jar.position),
             span:point.distanceTo(thread.getWorldPosition(new T.Vector3())),
             loop:tie.visible,joining:tip.distanceTo(tie.position),
@@ -65,7 +67,7 @@ const { webkit } = require('playwright');
           [...__r3.beasts].some(([a,r])=>r.outer.visible&&['Trail hound','Forest stag','Boathouse cat'].includes(a.name)))),false,name);
       }
       console.log(name,await p.evaluate(()=>[road.CH.mark?.ph,road.CH.mark?.k,road.childReady(),document.querySelectorAll('#markHold').length,document.querySelector('#forestScene h2')?.textContent,document.querySelector('#bUse')?.innerText]));
-      await p.screenshot({path:(process.env.WIDE?'/tmp/wide-':'/tmp/seven-')+name+'.png'});
+      await p.screenshot({path:process.env.SHOTS?process.env.SHOTS+'/'+name+'.png':(process.env.WIDE?'/tmp/wide-':'/tmp/seven-')+name+'.png'});
     };
     p.setDefaultTimeout(16000);
     await p.evaluate(()=>Object.assign(__game.P,{x:441.5*16,y:206.7*16}));
@@ -76,11 +78,21 @@ const { webkit } = require('playwright');
     await p.tap('#bUse');
     await p.waitForTimeout(500);
     await snap('intro');
-    await p.waitForFunction(()=>measurePost().contact<.083);
+    await p.waitForFunction(()=>measurePost().contact<.083&&__game.G3.storyCam?.elapsed>.83);
+    const line=await p.evaluate(()=>{
+      const page=document.querySelector('#forestScene');
+      return [page.pageIndex,page.voiceLine.actionTime];
+    });
+    assert.equal(line[0],0);
+    assert(line[1]>1.9&&line[1]<3.2,'contact should fall on narrated tap '+line);
     assert.equal(await p.evaluate(()=>measurePost().count),6);
     await snap('glass');
     await p.touchscreen.tap(170,175);
-    assert.equal(await p.textContent('#forestScene h2'),'Elias');
+    assert.equal(await p.textContent('#forestScene h2'),'Narrator');
+    assert.equal(await p.evaluate(()=>document.querySelector('#forestScene').pageIndex),0);
+    await p.waitForSelector('#forestScene footer button:enabled');
+    const margin=await p.evaluate(()=>measurePost().headY-document.querySelector('#forestScene p').getBoundingClientRect().bottom);
+    assert(margin>40,'Elias behind subtitles '+margin);
     await p.tap('#forestScene footer button');
     await p.waitForTimeout(500);
     await snap('pre');

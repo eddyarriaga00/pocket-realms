@@ -104,6 +104,12 @@ const base=process.argv[2]||process.env.BASE||'http://localhost:8175';
      return used;
    }),0);
    await p.waitForFunction(()=>document.querySelector('#bUse').innerText.includes('Stand straight'));
+   // Elias may still be calling from the post. The prompt stays in
+   // place but ignores presses until he has finished the line.
+   await p.waitForFunction(()=>{
+     const use=document.querySelector('#bUse');
+     return __game.P.stats.lostForest.child.calledHome&&use.innerText.includes('Stand straight')&&!use.hasAttribute('data-wait');
+   });
    // Sample the target after its entrance animation. Waiting on locator
    // stability after starting to run can take us all the way past the post.
    await p.waitForTimeout(480);

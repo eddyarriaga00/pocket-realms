@@ -75,10 +75,10 @@ const clips=[],classes=new Set(),foot={inert:false,append(){},replaceChildren(){
 const part={textContent:''},node={classList:{add:n=>classes.add(n),remove:n=>classes.delete(n)},isConnected:true,
   querySelector:s=>s==='.cg-foot'?foot:part,remove(){}};
 let silent=false;
-const sheet=new Function('document','sceneVoice','requestAnimationFrame',
+const sheet=new Function('document','sceneVoice','requestAnimationFrame','addEventListener','removeEventListener',
   cut(source('eclipse/childhood.js'),'function sheet(title,who){','// Only used if the full outdoor post')+'return sheet')(
   {getElementById:()=>null,createElement:()=>node,body:{appendChild(){}}},
-  ()=>({play:()=>{if(silent)return null;const c={live:true,held:()=>c.live,stop(){c.live=false}};clips.push(c);return c}}),()=>{});
+  ()=>({play:()=>{if(silent)return null;const c={live:true,held:()=>c.live,stop(){c.live=false}};clips.push(c);return c}}),()=>{},()=>{},()=>{});
 const table=sheet('Table','Elias');
 table.say('First.');assert(foot.inert&&table.reading());
 silent=true;table.say('Second.');

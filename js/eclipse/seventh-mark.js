@@ -68,6 +68,8 @@ export function postShot(m,portrait,calm){
   }
   if(m.ph===5)return shot('markReply',.29,.14,.44-.11*e,
     (portrait?1.82:2.05)-.14*e,.16,portrait?.98:1.02);
-  if(m.ph===6)return shot('markHello',.35,.19,.28,1.62-.14*e,.12,1.02);
+  // Leave room above Elias as he straightens up after the tap.
+  if(m.ph===6)return shot('markHello',.35,.19,.28,
+    (portrait?1.62:1.92)-.14*e,.12,portrait?1.02:1.12);
   return shot('markRule',.12,.09,.81,1.69-.08*e,.14,portrait?.92:1.01);
 }

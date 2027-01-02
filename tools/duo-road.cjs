@@ -21,7 +21,7 @@ const { webkit } = require('playwright');
         body: (await a.text())
           .replace(
             'window.__game = {',
-            'window.road={startRaid,raidAt,gates:()=>({floor:FLOOR,indoor:G3.indoor,run:!!run,boss:!!boss,raid:!!raid,trial:!!trial,duel:!!duel,traveling:!!traveling,race:RACE.on,stars:WANTED.stars,work:!!WORK.status(),skip:!!useSkip}),keepToForest,MENU,clock,bots,regions,openSocial,roadGreeting,coastHint,coast:()=>world.coast,npcs,openTalk,closeTalk,collectPins,J_PAGES,nq,markStoryRoad,markOf,roadOrders,pack,roadStops,roadStopNear,use,useAction,sites:()=>world.sites,openJournal,closeJournal};window.__game = {',
+            'window.road={setMark,updateClock,startRaid,raidAt,gates:()=>({floor:FLOOR,indoor:G3.indoor,run:!!run,boss:!!boss,raid:!!raid,trial:!!trial,duel:!!duel,traveling:!!traveling,race:RACE.on,stars:WANTED.stars,work:!!WORK.status(),skip:!!useSkip}),keepToForest,MENU,clock,bots,regions,openSocial,roadGreeting,coastHint,coast:()=>world.coast,npcs,openTalk,closeTalk,collectPins,J_PAGES,nq,markStoryRoad,markOf,roadOrders,pack,roadStops,roadStopNear,use,useAction,sites:()=>world.sites,openJournal,closeJournal};window.__game = {',
           )
           .replace(
             'child={beat:0}',
@@ -49,6 +49,29 @@ const { webkit } = require('playwright');
     await p.waitForFunction(() =>
       document.body.classList.contains('eclipseRoam'),
     );
+    if(process.argv.includes('--night-return')){
+      // Resume after dusk, while the ambient boss is still approaching.
+      const custom=process.argv.includes('--custom');
+      const pin=await p.evaluate(custom=>{
+        const g=road,P=__game.P,f=P.stats.lostForest;
+        P.x=f.storyPlace.x;P.y=f.storyPlace.y;
+        Object.assign(g.clock,{day:3,t:.94,night:false,raidRoll:true});
+        g.updateClock(.01);
+        if(!g.clock.hollowAt)throw Error('Missing Hollow warning');
+        const pin=custom?{x:32,y:40}:{x:32,y:40,label:'Beyond the ward',bell:true};
+        g.setMark(pin);
+        return pin;
+      },custom);
+      await p.waitForFunction(()=>road.useAction().resumeChapter);
+      const result=await p.evaluate(()=>{
+        road.use();
+        return [__game.P.stats.lostForest.away,road.clock.hollowAt,road.markOf()];
+      });
+      assert.deepEqual(result,[false,0,custom?pin:null]);
+      assert.deepEqual(err,[]);
+      console.log('night return passed',custom?'custom marker preserved':'alarm cleared');
+      return;
+    }
     if(process.argv.includes('--ward-return')){
       const cases=await p.evaluate(()=>{
         const P=__game.P;
@@ -127,11 +150,30 @@ const { webkit } = require('playwright');
       );
     }
     await p.evaluate(() => road.closeJournal());
-    const result = await p.evaluate(() => {
+    // An order can leave its own pin. Confirm replacing it when we
+    // mark the way back to the story, as the player would.
+    p.on('dialog', async d => {
+      if (d.type()==='confirm' && d.message().startsWith('Replace your map mark with ')) await d.accept();
+      else await d.dismiss();
+    });
+    const result = await p.evaluate(async () => {
       const g = window.road,
         P = __game.P,
         start = P.stats.lostForest.child?.beat;
-      const click = (a) => {
+      // Each voiced exchange runs in real time. Avoid the third-night
+      // Hollow, which would prevent the separate raid exercise below.
+      Object.assign(g.clock,{day:1,t:.12,raidRoll:true});
+      // A greeting can lead straight into the order. Let both recordings
+      // finish before choosing, collecting a reward or walking away.
+      const ready = async () => {
+        const start=performance.now();
+        while(document.querySelector('#talkBtns').inert) {
+          if(performance.now()-start>45000)throw Error('Talk stalled '+document.querySelector('#talkText').textContent);
+          await new Promise(requestAnimationFrame);
+        }
+      };
+      const click = async (a) => {
+        await ready();
         const btn = document.querySelector('[data-talk="' + a + '"]');
         if (!btn) throw Error(a + document.querySelector('#talk').innerText);
         btn.click();
@@ -160,21 +202,23 @@ const { webkit } = require('playwright');
         P.x = n.x + 4;
         P.y = n.y;
         g.openTalk(n);
-        click('memory');
-        click('echoBack');
-        click('accept');
+        await click('memory');
+        await click('echoBack');
+        await click('accept');
+        await ready();
         g.closeTalk();
         if (q.kit) g.pack(q.kit, q.n);
         else P.inv[q.key] = q.n;
         g.openTalk(n);
-        click('done');
+        await click('done');
         if (document.querySelector('#talkText').textContent !== q.done)
           throw Error('missing ending');
         if(q.from==='ilsa'){
           const before=P.inv.coin;
-          click('give');
+          await click('give');
           if(P.inv.coin!==before-5||!P.stats.houseWord?.ilsa?.gift)throw Error('gift from pay');
         }
+        await ready();
         g.closeTalk();
         if (!g.nq().done[q.id]) throw Error(q.id);
       }
@@ -197,7 +241,7 @@ const { webkit } = require('playwright');
         !g.J_PAGES.story().includes('bottom one is Elias')
       )
         throw Error('missing shore note');
-      g.clock.day++;
+      Object.assign(g.clock,{day:g.clock.day+1,t:.25,raidRoll:true});
       let gifts = 0;
       for (const o of g.sites()) {
         P.x = o.door.x;
@@ -244,7 +288,10 @@ const { webkit } = require('playwright');
       Object.assign(P.inv,{wood:8,iron:2,coin:100});
       g.openTalk(n);
     });
-    const press=async action=>p.tap('[data-talk="'+action+'"]');
+    const press=async action=>{
+      await p.waitForFunction(()=>!document.querySelector('#talkBtns').inert,null,{timeout:45000});
+      await p.tap('[data-talk="'+action+'"]');
+    };
     await press('charter');
     const checkCourt=async()=> {
       assert.ok(await p.locator('#talk').evaluate(el=>el.scrollWidth<=el.clientWidth+1 &&
@@ -290,7 +337,7 @@ const { webkit } = require('playwright');
       P.x = f.storyPlace.x;
       P.y = f.storyPlace.y;
       road.startRaid();
-      if(!road.gates().raid)throw Error('remote raid not started');
+      if(!road.gates().raid)throw Error('remote raid not started '+JSON.stringify([road.gates(),road.clock.day,road.clock.t,road.clock.hollowAt]));
       const spot=f.storyPlace;
       try{
         f.storyPlace=road.raidAt();P.x=f.storyPlace.x;P.y=f.storyPlace.y;

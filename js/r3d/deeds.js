@@ -11,6 +11,54 @@ const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),mid=new T.Vector3(),
 const spin=new T.Quaternion(),X=new T.Vector3(1,0,0);
 const lat=new T.Vector3(),front=new T.Vector3(),side=new T.Vector3(),polar=new T.Vector3(),palm=new T.Vector3(),own=new T.Vector3();
 
+// These belong to the scenery, so the latch and hook don't disappear
+// when Elias lowers his hand. Rebuild from the chapter cursor on reload.
+export function showFitting(site,index,child,deed,gentle,ground,ts){
+  const point=child?.fittings?.[index];
+  let fitting=site.userData.fitting;
+  if(!point){
+    if(fitting)fitting.visible=false;
+    return;
+  }
+  if(!fitting){
+    fitting=new T.Group();
+    fitting.name=index?'Lamp hook':'Post latch';
+    site.userData.fitting=fitting;
+    site.add(fitting);
+    fitting.position.set(point.x,ground(point.x*ts,point.y*ts)+point.h,point.y);
+    site.worldToLocal(fitting.position);
+    const add=(geometry,color,emissive)=>{
+      const part=new T.Mesh(geometry,new T.MeshLambertMaterial({color,emissive}));
+      fitting.add(part);
+      return part;
+    };
+    if(index){
+      add(new T.BoxGeometry(.34,.042,.045),0x64534a,0x261b13).position.set(-.15,.04,0);
+      const hook=add(new T.TorusGeometry(.054,.013,6,14,Math.PI*1.38),0xd9a84a,0x724911);
+      hook.rotation.z=Math.PI*.92;
+      hook.position.set(-.022,-.023,0);
+      const tie=add(new T.TorusGeometry(.034,.006,5,14),0xbcc5cf,0x343338);
+      tie.position.set(-.025,.04,0);
+      tie.rotation.y=1.3;
+      const collar=add(new T.BoxGeometry(.035,.075,.078),0xce9955,0x67411b);
+      collar.position.set(-.105,.04,0);
+    }else{
+      add(new T.BoxGeometry(.081,.07,.28),0x64534a,0x261b13).position.z=-.105;
+      add(new T.BoxGeometry(.19,.04,.05),0xd9a84a,0x4a300c);
+      add(new T.BoxGeometry(.11,.063,.067),0xe9dfc6,0x39352a).rotation.z=.07;
+      const collar=add(new T.BoxGeometry(.104,.081,.038),0xce9955,0x67411b);
+      collar.position.z=-.123;
+    }
+  }
+  fitting.visible=true;
+  const wrapping=deed?.id===(index?'hook':'latch');
+  const turn=wrapping?ease(deedPose(deed,gentle),.33,.78):0;
+  const tie=fitting.children[2];
+  const bound=child.mended>index||gentle&&wrapping?1:turn;
+  tie.visible=bound>0;
+  tie.scale.x=bound;
+}
+
 export function makeDeeds(scene){
   const root=new T.Group();root.name='Deed props';scene?.add(root);
   const mat=(color,emissive)=>new T.MeshLambertMaterial({color,emissive});
@@ -29,13 +77,7 @@ export function makeDeeds(scene){
   const wire=mesh(new T.TorusGeometry(.03,.004,5,14),stone);
   const loop=mesh(new T.TorusGeometry(.027,.0055,5,16),thread);
   const line=mesh(new T.CylinderGeometry(.006,.006,1,5),thread);
-  const hook=new T.Group();root.add(hook);
   const iron=mat(0x64534a,0x261b13);
-  mesh(new T.BoxGeometry(.34,.042,.045),iron,hook).position.set(-.15,.04,0);
-  mesh(new T.TorusGeometry(.05,.012,6,12,Math.PI*1.38),brass,hook).rotation.z=Math.PI*.92;
-  const latch=new T.Group();root.add(latch);
-  mesh(new T.BoxGeometry(.081,.07,.28),iron,latch).position.z=-.105;
-  mesh(new T.BoxGeometry(.19,.04,.05),brass,latch);
   const nail=new T.Group();root.add(nail);
   mesh(new T.BoxGeometry(.016,.016,.23),iron,nail).position.z=-.09;
   mesh(new T.SphereGeometry(.016,8,5),brass,nail).position.z=.023;
@@ -78,7 +120,7 @@ export function makeDeeds(scene){
     return f;
   });
   const tip=new T.Vector3(),rest=new T.Vector3(),sag=new T.Vector3();
-  const props=[bell,bundle,flat,rock,cloth,wire,loop,line,hook,latch,nail,tail,tailEnd,eye,striker,lantern,under,...breath];
+  const props=[bell,bundle,flat,rock,cloth,wire,loop,line,nail,tail,tailEnd,eye,striker,lantern,under,...breath];
   const story=makeStoryHands(root);
   const hide=()=>{for(const p of props)p.visible=false;story.hide()};
   hide();
@@ -353,10 +395,10 @@ export function makeDeeds(scene){
       mid.copy(goal).addScaledVector(lat,.035*Math.sin(turn));mid.y+=.035*Math.cos(turn);
       hand(hero,'R',mid,up);
       hand(hero,'L',c.copy(goal).addScaledVector(lat,.085),up);
-      const fitting=id==='latch'?latch:hook;
-      fitting.visible=true;fitting.position.copy(at);
       const prop=id==='latch'?cloth:wire;
-      prop.visible=up>.5;holding(hero,'R',prop.position);
+      prop.visible=up>.5&&u<.78;
+      holding(hero,'R',prop.position);
+      prop.position.lerp(at,ease(u,.58,.78));
     }else if(id==='wrist'){
       const up=ease(u,0,.28)*(1-ease(u,.9,1)*.5),turn=ease(u,.26,.8)*Math.PI*4;
       hand(hero,'L',ahead(hero,.17,-.13,.02,goal),up);

@@ -486,7 +486,39 @@ function sheet(title,who){
     d.querySelector('.cg-foot').append(b);return b;
   };
   const clear=()=>d.querySelector('.cg-foot').replaceChildren();
-  return {d,stage:d.querySelector('.cg-stage'),say,btn,clear,reading,close:()=>{clip?.stop();d.remove()}};
+  // Keys and the controller reach the table too. One fresh press is one action.
+  // The pour owns both key and pointer state. A page hide can end
+  // either gesture without delivering the corresponding release.
+  let hold=null;
+  const drop=()=>hold?.cancel();
+  const onKey=e=>{
+    if(!d.isConnected){unbind();return}
+    const arrow=/^Arrow/.test(e.code);
+    if(!arrow&&!['Space','Enter','KeyE'].includes(e.code))return;
+    // A menu over the table owns the keys. A pour it interrupted is set down.
+    if(document.getElementById('ecPause')){drop();return}
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.type==='keyup'){hold?.up(e.code);return}
+    if(e.repeat)return;
+    const list=[...d.querySelectorAll('.cg-foot button')].filter(b=>!b.disabled);
+    const at=list.indexOf(document.activeElement);
+    if(arrow){
+      const step=/Down|Right/.test(e.code)?1:-1;
+      list[at<0?(step>0?0:list.length-1):(at+step+list.length)%list.length]?.focus();
+    }else if(hold?.active()||reading()||document.hidden)return;
+    else if(hold?.button.isConnected&&(at<0||list[at]===hold.button))hold.down(e.code);
+    // With nothing chosen, the first press only shows what it would do.
+    else if(at<0)list[0]?.focus();
+    else list[at].click();
+  };
+  const unbind=()=>{
+    removeEventListener('keydown',onKey,true);removeEventListener('keyup',onKey,true);
+    removeEventListener('blur',drop);
+  };
+  addEventListener('keydown',onKey,true);addEventListener('keyup',onKey,true);
+  addEventListener('blur',drop);
+  return {d,stage:d.querySelector('.cg-stage'),say,btn,clear,reading,
+    holds:h=>{hold=h},close:()=>{clip?.stop();unbind();d.remove()}};
 }
 // Only used if the full outdoor post or lamp is unavailable at the checkpoint.
 function mark(api,done){
@@ -646,6 +678,7 @@ function tea(api,done){
       thanks.beat+=Math.max(0,dt);
       if(thanks.beat>=1.5){thanks=null;draw()}
     }
+    if(held&&document.getElementById('ecPause'))cancel({type:'pause'});
     if(held&&!ready){
       const before=lv[i];
       lv[i]+=dt/2.6;
@@ -682,14 +715,16 @@ function tea(api,done){
   }
   let pouringId;
   const hold=s.btn('Hold to pour',()=>{});hold.className='mk-hold';
-  hold.addEventListener('pointerdown',e=>{
-    e.preventDefault();
+  function pour(id){
     if(!live||held||s.reading())return;
     hold.textContent='Hold to pour';
-    pouringId=e.pointerId;held=true;
+    pouringId=id;held=true;
     if(thanks){thanks=null;draw()}
     if(!ready)api.sfx('rustle');
-  });
+  }
+  hold.addEventListener('pointerdown',e=>{e.preventDefault();pour(e.pointerId)});
+  s.holds({button:hold,active:()=>held,down:pour,up:code=>up({pointerId:code}),
+    cancel:()=>cancel({type:'blur'})});
   addEventListener('pointerup',up);
   addEventListener('pointercancel',cancel);
   addEventListener('pagehide',cancel);

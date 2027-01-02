@@ -140,6 +140,7 @@ function yard(i=0,from=repairs.pts[0]){
     const toast=()=>{},staging={arm(){}},workStart=(id,done)=>world.work={id,done};
     ${shipped('trailReading')}
     ${shipped('repairPath')}
+    ${game.slice(game.indexOf('const repairPoints='),game.indexOf('function repairStart('))}
     ${shipped('repairStart')}
     ${shipped('repairTick')}
     ${shipped('repairDone')}
@@ -150,6 +151,8 @@ function yard(i=0,from=repairs.pts[0]){
 }
 for(const [i,target] of repairs.pts.entries()){
   const y=yard(i,target);y.start();
+  const point=[[441.6,206.6],[439.96,210.5],target.slice(0,2)][i];
+  assert.deepEqual(y.world.CH.deed.at.slice(0,2),point,'hand reaches the fitting');
   assert.equal(y.world.CH.deed.walking,true);assert.equal(y.c.i,i,'nothing counted on the press');
   y.run(1.1);assert.equal(y.c.i,i);assert.equal(y.world.saves,0);
   y.run();
