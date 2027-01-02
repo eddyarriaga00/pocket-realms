@@ -17,11 +17,7 @@ const game=read('js/game.js');
 const between=(from,to)=>{const at=game.indexOf(from),end=game.indexOf(to,at+from.length);assert(at>=0&&end>at,from);return game.slice(at,end)};
 
 const rows=[],fireside=[];
-// Optional village speech is checked against an explicit backlog. Never count
-// an unrecorded line as voiced. Story pages and all original trail roles stay strict.
-const outstanding=JSON.parse(readFileSync(new URL('./opening-gaps.json',import.meta.url),'utf8'));
 const villages=['Mei','Old Bram','Ilsa','Pell','Nettle','Kaji'];
-const villageGaps=new Set();
 const firstWalk=new Set([...villages,'Mira','Duun','Tobin','Ash','Kestrel','Elias','Reed cutter','Net mender','Pass courier','Kiln porter']);
 const dir=mkdtempSync(join(tmpdir(),'chapter-voice-'));
 try{
@@ -30,11 +26,9 @@ try{
   for(const r of JSON.parse(readFileSync(out,'utf8')).lines)
     if(r.segment==='fireside')fireside.push(r);
     else if(r.segment==='trail talk'||r.segment==='passing remarks'&&firstWalk.has(r.speaker)||r.segment==='childhood'&&(r.chapter===1||r.chapter===2)||r.segment==='optional talk'&&firstWalk.has(r.speaker)){
-      if(!r.recorded&&villages.includes(r.speaker)&&['passing remarks','trail talk'].includes(r.segment)){
-        villageGaps.add(JSON.stringify([r.speaker,r.text]));
-      }else rows.push([r.speaker,r.text,r.route,r.avatars]);
+      if(villages.includes(r.speaker)&&['passing remarks','trail talk'].includes(r.segment))assert(r.recorded,r.speaker+' missing recording for '+r.text);
+      rows.push([r.speaker,r.text,r.route,r.avatars]);
     }
-  assert.deepEqual(villageGaps,new Set(outstanding.map(pair=>JSON.stringify(pair))),'Village recording backlog changed');
 }finally{rmSync(dir,{recursive:true,force:true})}
 assert(rows.length>150);
 
@@ -224,5 +218,4 @@ assert(again.live&&sources.length===2,'the hearth speaks again after capture');
 const hunting=between('if(CH.grace>0){CH.grace=','if(n>CH.count&&n<=b.drill)');
 for(const [call] of hunting.matchAll(/chat\('Elias',[^\n]*/g))assert.match(call,/'chaseCall'/,call);
 
-console.log('chapter-voice-coverage ok: '+recordings.size+' files, '+fireside.length+' fireside pages, '+villageGaps.size+' village lines still unvoiced');
-if(process.argv.includes('--strict'))assert.equal(villageGaps.size,0,'Unvoiced optional village lines');
+console.log('chapter-voice-coverage ok: '+recordings.size+' files, '+fireside.length+' fireside pages, including all opening village routes');

@@ -27,6 +27,37 @@ const young={
   share:['“The first time you took my hand, you could only hold one finger.”','“Every road must carry a stranger home.”'],
   repair:'I could put the kettle back on.'
 };
+// At the bridge Bram trades a workshop lesson for a confidence. Keep the
+// saved reply and ending indices, including when resuming an older tale.
+const bridge={
+  reactions:[
+    'I see you still trust my work.',
+    'I call that a draw.',
+    'I count every crossing until I hear boots on solid ground again.',
+    'The bank wood rots from the heart out.',
+    'Keep the edge level. Easy. There.'
+  ],
+  share:[
+    'I made your pin and Elias’s from the same bent nail.',
+    'Do you know what the little one asked me? “Can wood talk?”'
+  ],
+  partings:[
+    'Elias would turn the clasp in his fingers while he waited for you to come home.',
+    'What shall I cut above your mark? Your name, or a crescent moon?',
+    'I’ll keep this above the bench. So I remember who I’m building for.',
+    'I want to know you’ve got somewhere warm to sleep.',
+    'I built that cottage step twice. Elias made me lower it the second time. Then he sat on it with his knees up around his ears and said it was perfect.',
+    'I made your pin and Elias’s from the same bent nail.',
+    'Count the boards when you cross.'
+  ],
+  callbacks:[
+    'Still standing. So’s the bridge. I call that a draw.',
+    'Walk on the nail heads. There’s a beam under every one.',
+    'There’s room on this beam for two.',
+    'I made the hook that held that lamp. Elias wore through two of them.',
+    'You’ve the makings of a carpenter.'
+  ]
+};
 // A remembered name and subject belong in the heading. Each voice has
 // a first hearing, a reminder and four responses to the way the tale travelled.
 const companionReplies=[
@@ -38,7 +69,10 @@ const companionReplies=[
   'The story made it back here before you did.'
 ];
 const roadReplies={
-  'Old Bram':companionReplies, Ilsa:companionReplies, Pell:companionReplies,
+  'Old Bram':[companionReplies[0],companionReplies[1],companionReplies[0],
+    'There’s room on this beam for two.',
+    'They’ll add a span to the bridge with every telling.',companionReplies[5]],
+  Ilsa:companionReplies, Pell:companionReplies,
   Kaji:companionReplies, Nettle:companionReplies, Mei:companionReplies,
   Tobin:companionReplies, Kestrel:companionReplies, Ash:companionReplies, Duun:companionReplies, Mira:companionReplies,
   'Elias':[
@@ -163,6 +197,8 @@ export function conversation(f,name,greeting,house,day){
   const personal=confidences.get(name);
   const early=f.child&&!f.child.done&&!f.done&&f.child.beat<CH3_AT;
   const first=early&&name==='Elias';
+  const builder=early&&name==='Old Bram';
+  const exchange=first?young:builder?bridge:null;
   const responses=early&&roadReplies[name];
   // Advice given in this chat pays off at the next meeting.
   const outcome=validIndex(m.advice?.choice,personal.choices.length)?personal.choices[m.advice.choice]:null;
@@ -222,10 +258,11 @@ export function conversation(f,name,greeting,house,day){
         })
       ];
     }else if(page==='resume'){
-      text='We were talking about '+subject+'. Shall we pick up there?';
+      if(builder)prompt='Resume · '+cap(subject);
+      text=builder?v.hello:'We were talking about '+subject+'. Shall we pick up there?';
       options=[choice('Go on',()=>page='story'),choice('Something else',()=>{delete m.pending;menu()})];
     }else if(page==='home'){
-      text=intro||(count&&personal.callbacks[m.last])||room?.[0]||v.hello;
+      text=intro||(count&&(builder?bridge:personal).callbacks[m.last])||room?.[0]||v.hello;
       options=v.stories.map(([s],topic)=>choice((m.tales[topic]?'↻ ':'')+cap(s),()=>{m.pending={topic};page='story'}));
       options.unshift(choice('How are you?',()=>{
         line=confidence(f,name)||watchReply(f,name)||room?.[1]||(name==='Old Bram'&&f.rescue==='bridge'?'Still standing. Can’t say the same for the old span.':v.day);
@@ -295,19 +332,20 @@ export function conversation(f,name,greeting,house,day){
         text=responses?secret:lead[d.ask]+' '+secret;
         options=reply.map((s,i)=>choice(s,()=>d.reply=i));
       }else if(d.share==null){
-        if(first)prompt=cap(subject);
-        text=first?young.reactions[d.reply]:personal.reactions[d.reply]+' Will you keep this between us?';
+        if(exchange)prompt=cap(subject);
+        text=exchange?exchange.reactions[d.reply]:personal.reactions[d.reply]+' Will you keep this between us?';
         options=['Keep it private','Pass it on'].map((s,i)=>choice(s,()=>d.share=i));
       }else{
-        if(first)prompt=d.share?'Words to pass on':'A memory to keep';
-        text=first?young.share[d.share]:d.share?'All right. Who will you tell?':'How will you remember it?';
+        if(exchange)prompt=d.share?'Words to pass on':'A memory to keep';
+        text=exchange?exchange.share[d.share]:d.share?'All right. Who will you tell?':'How will you remember it?';
         options=endings.slice(d.share*4,d.share*4+4).map((s,i)=>choice(s,()=>{
           const end=d.share*4+i;
           m.tales[d.topic]={ask:d.ask,reply:d.reply,end};m.last=d.reply;
           if(d.share)f.sharedTale={from:name,topic:d.topic};
           else if(f.sharedTale?.from===name&&f.sharedTale.topic===d.topic)delete f.sharedTale;
-          line=personal.partings[end];
-          if(end===5)line+=' Choose someone who trusts you or has told you two stories.';
+          line=builder&&end<7?bridge.partings[end]:personal.partings[end];
+          if(builder)source=end===5?'Trusted friend · Earn trust or hear two stories':endings[end]+' · '+subject;
+          else if(end===5)line+=' Choose someone who trusts you or has told you two stories.';
           delete m.pending;page='end';
         }));
         options.push(choice('Change my mind',()=>delete d.share));
@@ -324,7 +362,11 @@ export function conversation(f,name,greeting,house,day){
         const pair=ties.find(([a,b])=>(name===a||name===b)&&topic===(a==='Pell'?4:3));
         if(pair)options.unshift(choice('Who might know more?',()=>{
           const other=pair[0]===name?pair[1]:pair[0];
-          line='Try '+other+'. If you bring up '+v.stories[topic][0]+', listen carefully to what they say.';page='follow';
+          if(builder){
+            source='Ask '+other+' · '+v.stories[topic][0];
+            line='Black water always comes up through the peg holes first. I thought it was pitch.';
+          }else line='Try '+other+'. If you bring up '+v.stories[topic][0]+', listen carefully to what they say.';
+          page='follow';
         }));
       }
     }
@@ -335,7 +377,7 @@ export function conversation(f,name,greeting,house,day){
     if(responses&&page==='heard'){
       const {from,topic}=m.heard;
       prompt=from+' · '+voices.get(from).stories[topic][0];
-    }else if(page==='follow'&&source)prompt=source;
+    }else if((page==='follow'||page==='end')&&source)prompt=source;
     const path=bond(f,name);
     const relation=path==='race'?'Friendly rivals':path==='study'?'Study partners':path?'Kept your word':familiar&&count<3?'Trusted':rank;
     return {text,options,prompt,replay:!!responses,rank:prior?.resolved?(prior.favor?'In your corner':'Keeping a distance'):relation};

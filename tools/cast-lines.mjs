@@ -626,6 +626,17 @@ const debts=houseIds.flatMap(id=>[{took:0},{took:0,paid:0},{gift:0}].map(mark=>(
 for(const name of travelers){
   if(!greetings[name])throw Error('No greeting for trail traveler '+name);
   const district=charter.districtFor(name);
+  // A public taking reaches a chartered traveller on the same day, before
+  // tomorrow's rumour takes precedence. Exercise both houses together too.
+  const seats=charter.marches[district].seats;
+  const complaints=[[seats[0]],[seats[1]],seats].map(ids=>{
+    const stats={charters:{[district]:{guild:'care',day:1}},houseWord:{}};
+    for(const id of ids){
+      stats.houseWord[id]={took:1};
+      charter.testimony(stats,id,'take',1,['mei']);
+    }
+    return stats;
+  });
   const witnessed=houseIds.flatMap(id=>['take','repay','give','order'].map(act=>({testimony:{[id]:{[act]:{seen:[name]}}}})));
   const chartered=[{},{lostForest:{cutterCrossed:true}},{roadVoices:{ilsa:true}},
     ...['green','blue'].map(cuffs=>({lostForest:{seen:{cuffs}}})),
@@ -635,7 +646,7 @@ for(const name of travelers){
   const alarms=['bram','kaji','pell','ilsa','mei','nettle'].filter(id=>watch.realm(id)===district).flatMap(id=>['missed','tried','held','warned']
     .map(result=>forest({roadWatch:{[district]:{last:{id,result}}}})));
   for(const [branch,states] of [['traveler greeting',[{},...news]],['traveler memory',remembered],
-    ['traveler warning or report',[...debts,...witnessed,...chartered,...alarms]]]){
+    ['traveler warning or report',[...debts,...witnessed,...complaints,...chartered,...alarms]]]){
     for(walker of states)for(const clock of [{day:1},{day:1,rain:true},{day:1,night:true}]){
       roadClock=clock;
       const turns=branch==='traveler memory'?6*villains.length:6;

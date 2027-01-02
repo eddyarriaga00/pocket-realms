@@ -32,9 +32,10 @@ choice-assembled pages that the list above does not see. Missing speech fails th
 Run node tools/chapter-chats.mjs for optional trail conversations and the five
 companions. Set REPORT to a filename to save the speaker, exact text and take.
 `node tools/chapter-story-triggers.mjs` runs the main triggers in all three Dialogue
-settings. Use node tools/chapter-voice-coverage.mjs --strict for a release check
-that fails on any remaining village gaps. The regression run lists the count and compares
-the actual set to tools/opening-gaps.json. These tests check routing. Check performances by ear.
+settings. Run `node tools/chapter-voice-coverage.mjs` to verify the files and routes.
+The regression suite fails on any missing opening village take. It also checks
+resuming each step of a conversation and warnings heard before word spreads
+the next day. These tests check routing. Check performances by ear.
 
 ## Mixed story pages
 

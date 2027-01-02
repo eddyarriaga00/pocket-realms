@@ -117,17 +117,17 @@ export function familiarity(id,stats,day=1){
 // Each column is a different relationship. Don't greet a returning friend
 // as a stranger on the next visit.
 const hellos={
-  ilsa:['Stay where the lamplight reaches.','I’ll hear you out. From there.','See a lamp smoking? Tell me which bend.','You know the way back by now.','How’s the light on the bend? I trust your eyes.'],
+  ilsa:['Stand clear of the ladder. Oil burns and I’m out of patience.','Keep the book well away from this oil.','See how the flame leans?','I walked the dark bit myself last night.','I’ll turn the lamp up a notch. Better?'],
   bram:['That’s close enough. Put your hands where I can see them.','We can talk. I’m keeping my tools here.','Step on the nail heads. There’s a beam underneath.','Hear that creak? I’ve got my eye on that plank.','Come listen. You can tell a sound plank by the knock.'],
-  mei:['Leave the little ones alone.','Give them some room today.','Turn sideways. Let them sniff your sleeve.','They know your step now.','There you are. You’re one of the pack now.'],
+  mei:['The dogs can hear us. I won’t have them remembering your voice like this.','Leave a path to the door for anything that startles.','Watch the ear furthest from you.','You smell familiar to them now.','You’ve got company waiting under the chair.'],
   nettle:['You can stay on that side of the fire.','A bowl, if you like. Let’s leave it at that.','Mind the grate. It’s hot.','Hungry? You’ve the look.','Sit if you like. I saved you the warm side.'],
   kaji:['Keep back. I’m working.','What do you need mended?','Check your straps before the climb.','That pack’s riding better.','You pack like someone I’d travel with.'],
   pell:['Keep your hands off the packs.','What’ll it be today?','Dry wood and blankets, if you need them.','Good to see you on your feet.','Come in off the road whenever you like.']
 };
 const returning={
-  ilsa:'Look for the low lamps if the mist comes in.',
+  ilsa:'Quiet enough to hear the glass cool.',
   bram:'If a board gives under you, tell me which one.',
-  mei:'Slow hands. A stray remembers a fright.',
+  mei:'Try letting her come to you today.',
   nettle:'Smell that? Toasted barley.',
   kaji:'Feel for a loose stitch before the thread goes.',
   pell:'A dry pair of socks is worth the space.'
