@@ -1,3 +1,5 @@
+import {wetLeaves} from './wet-surfaces.js';
+import {reflection} from './atmosphere.js';
 import {patchFade,CAMFADE,CAMHERO} from './character.js';
 import {carvingCover,carvingStep} from './camera-clearance.js';
 import {practiceBands} from './school.js';
@@ -318,7 +320,7 @@ function handLamp(path,kit,terrain,glowTex){
     fire.material.opacity=gentle?.52:.52+.041*Math.sin(9*t)+.028*Math.sin(17*t);
   };
 }
-function understory(border,cottage,terrain,frost,path,glowTex){
+function understory(border,cottage,terrain,frost,path,glowTex,wet){
   const wind={value:0};
   woodlandKit??=new GLTFLoader().loadAsync(new URL('../../models/eclipse/woodland.glb',import.meta.url).href)
     .then(({scene})=>scene).catch(()=>{woodlandKit=null;return null});
@@ -345,6 +347,7 @@ function understory(border,cottage,terrain,frost,path,glowTex){
           outgoingLight+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*vec3(.32,.25,.08)*throughFrond*throughFrond*vLeaf*(1.-uFrost);
         #endif
         #include <opaque_fragment>`);
+      if(wet)wetLeaves(shader,wet,reflection,'vLeaf');
     };
     const stamp=new T.Object3D(),tint=new T.Color();
     function batch(name,plants,parent=border){
@@ -497,7 +500,7 @@ function workPaths(bed,terrain){
 // pebbles and leaf drifts. Jittered cells stay inside their own square, so
 // each layer costs one hash. Snow fades all of it. Distance drops only stones
 // and leaves; the broad wear stays, filtered by the loam mipmaps.
-function wornTrail(material){
+function wornTrail(material,finishLane){
   const snow=material.onBeforeCompile;
   material.customProgramCacheKey=()=>'keeper-worn-trail-2';
   material.onBeforeCompile=s=>{
@@ -542,6 +545,7 @@ function wornTrail(material){
         }
         ground=mix(ground,tint,cover);
       }\n`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec4 rut=vec4(0.);
       if(uFrost<1.){
         vec2 p=vTrail.xy;
         float grit=texture2D(map,p*1.7+.37).g, broad=texture2D(map,p.yx*.14+.11).g;
@@ -577,13 +581,17 @@ function wornTrail(material){
           ground=mix(ground,bits,near);
         }
         diffuseColor.rgb=mix(diffuseColor.rgb,ground,open);
+        // Collect in hollows alongside the polished crown. Keep the
+        // broken outer edge and the high flecks of gravel above water.
+        rut=vec4(.24*damp-.39*stretch-.16*ragged-.19*(grit-.54),grit,broad,1.-smoothstep(.68,1.,side));
       }`);
+    finishLane?.(s);
   };
 }
 
 // A low bed below the ward stones closes green slivers between joints.
 // Petals along the verge share a single geometry and material per district.
-function verge(terrain,city,frost){
+function verge(terrain,city,frost,finishLane){
   const group=new T.Group();
   group.userData.path=true;
   {
@@ -625,7 +633,7 @@ function verge(terrain,city,frost){
     if(!city){
       joints.name='Keeper paths';
       snowcap(joints.material,frost,.54);
-      wornTrail(joints.material);
+      wornTrail(joints.material,finishLane);
     }
     joints.receiveShadow=true;
     group.add(joints);
@@ -1556,7 +1564,7 @@ function birdPerches(ground){
   return group;
 }
 
-export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees,draft={value:new T.Vector3()},waterTime,wet){
+export async function forestSet(terrain,city=false,glowTex,frost={value:0},patchTrees,draft={value:new T.Vector3()},waterTime,wet,finishLane){
   const loader=new GLTFLoader().register(landmarkSurfaces);
   let ready;
   const kit=footway().then(parts=>ready=parts);
@@ -1819,7 +1827,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     const slab=initial.children[0];
     slab.geometry.dispose();slab.material.dispose();slab.dispose();
   });
-  const border=verge(terrain,city,frost),valley=district(terrain,city,waterTime,frost,wet,patchFade);
+  const border=verge(terrain,city,frost,finishLane),valley=district(terrain,city,waterTime,frost,wet,patchFade);
   if(!city){
     const post=objects.find(o=>o.userData.peg);
     let signal,talons;
@@ -1838,7 +1846,7 @@ export async function forestSet(terrain,city=false,glowTex,frost={value:0},patch
     };
     const [,petals]=border.children;
     dressFirs(valley,frost,patchTrees);
-    const breeze=understory(border,objects[0],terrain,frost,path,glowTex);
+    const breeze=understory(border,objects[0],terrain,frost,path,glowTex,wet);
     const glade=meadowScenery(terrain,glowTex,frost);
     snowcap(glade.surfaces,frost,.65);
     border.add(glade.root);

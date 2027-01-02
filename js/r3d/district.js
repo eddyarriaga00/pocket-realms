@@ -1,6 +1,7 @@
 import {wellStand} from '../eclipse/exam.js';
 import {firStand} from './pines.js';
 import {DETAIL} from './surf.js';
+import {rainOnOak} from './wet-surfaces.js';
 import {riverShader} from './river.js';
 import {reflection} from './atmosphere.js';
 import {passPaint,crestHeight} from './far-range.js';
@@ -28,6 +29,7 @@ export function district(terrain,city,waterTime={value:0},frost={value:0},wet={v
       m.map=swatch(key);
       m.color.setScalar(key==='oak'?1.95:1.45);
       m.name=key;
+      if(key==='oak')rainOnOak(m,reflection,waterTime,wet,frost,patchFade,ford);
       finishes.set(key,m);
     }
     return finishes.get(key);
@@ -504,7 +506,8 @@ export function district(terrain,city,waterTime={value:0},frost={value:0},wet={v
     const at=channel.geometry.attributes.position;
     const rise=Float32Array.from(mask,(_,i)=>at.getY(i)-level(at.getX(i)-x));
     channel.geometry.setAttribute('rise',new T.BufferAttribute(rise,1));
-    riverShader(current,{time:waterTime,frost,wet,noise:DETAIL.B,sky:reflection,ford});
+    const deckHeight={value:y+.42};
+    riverShader(current,{time:waterTime,frost,wet,noise:DETAIL.B,sky:reflection,ford,deckHeight});
     for(let i=2;i<7;i++){
       for(const h of [.4,.47]){
         const a=i*tau/16,b=(i+1)*tau/16,r=.3+h*.3;
@@ -613,7 +616,10 @@ export function district(terrain,city,waterTime={value:0},frost={value:0},wet={v
         if(i)block(a[0]-side*.02,a[1]-.04,a[2],.09,.08,.066,0xb08d58);
       }
     }
-    batch('Last crossing',surface('oak')).userData.crossing=true;
+    const crossing=batch('Last crossing',surface('oak'));
+    crossing.userData.crossing=true;
+    // Keep the reflected span in step with the rescue and collapse.
+    channel.onBeforeRender=()=>{deckHeight.value=crossing.visible?y+.42+crossing.position.y:-1000};
     // Old stone steps below the cart road. Their weathered rims, shale
     // chips and wakes are one replacement draw for the missing timbers.
     for(let k=-2;k<=2;k++){

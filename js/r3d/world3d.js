@@ -62,6 +62,8 @@ import {roadside as buildRoadside} from './roadside.js';
 import {woodBounds,woodClutter,woodPath,roadStumps} from '../eclipse/woodland-layout.js';
 import {hollow as shelterSite,hollowBounds,hollowClutter,hollowPath} from '../eclipse/hollow.js';
 import {woodSites,woodPeople,woodWorld} from '../eclipse/woodland.js';
+import {meadowStops} from '../eclipse/meadow-stops.js';
+import {collapsedHome} from '../eclipse/house-fall.js';
 import {troddenEdge} from './trodden.js';
 import {meadowClutter,meadowFootprints,meadowLane} from '../eclipse/meadow-layout.js';
 import {lodgeRise} from '../eclipse/sunwheel.js';
@@ -86,11 +88,12 @@ import {SNARE} from '../eclipse/passage.js';
 import {onBenchDuty,keepOpen,nearSite,inWard,wardClutter,inClearing,clearingClutter,onPractical} from '../eclipse/forest.js';
 import { makeRide, makeTackle } from './harbor.js';
 import {shoreMask} from './shore-mask.js';
+import { rainRipples, reflectTrails, wetLeaves, rainfall, walker } from './wet-surfaces.js';
 import {groundItems} from './ground-items.js';
 import { createGuidance } from './guidance.js';
 import { streetBatch } from './street-batch.js';
 import { structStream } from './struct-stream.js';
-import { createSky, createRain, reflection } from './atmosphere.js';
+import { createSky, createRain, createSplash, farDrop, reflection } from './atmosphere.js';
 import {storyMood,forestBalance} from './story-mood.js';
 import {sports,accessories} from './kitbag.js';
 import {flow, safeCross, follow, sidewalk, trafficReport} from '../citylife.js';
@@ -329,6 +332,7 @@ export async function createR3D(G) {
   const MAT_N = natMat(false), MAT_TREE = natMat(true), DEPTH_N = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafTex, alphaTest: 0.5, side: T.DoubleSide }); // leaves cast leaf-shaped shadows
   const canopyLight={value:0};
   let bedShade=null;
+  const crowns={value:null}, hull={value:new T.Vector4()};
   const GRASSN = lean ? 6000 : 15000;
   const tufts = new Meadow(GRASSN), flowerPatch = new Meadow(1400);
   function meadowMesh(geometry, patch) {
@@ -355,6 +359,7 @@ export async function createR3D(G) {
         outgoingLight+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*vec3(.34,.25,.08)*throughBlade*throughBlade*vBlade*(1.-uFrost);
       #endif
       #include <opaque_fragment>`);
+    wetLeaves(s,WET,reflection,'vBlade');
     s.fragmentShader='varying float vBlade;\n'+s.fragmentShader;
     s.uniforms.uDraft=draft; s.uniforms.uT = foliageTime; s.uniforms.uP = UP; s.vertexShader = 'uniform vec3 uDraft; uniform float uT; uniform vec3 uP; varying float vBlade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vBlade=smoothstep(.03,.42,position.y);
@@ -620,8 +625,20 @@ export async function createR3D(G) {
     // The needle beds already stamped one byte per vertex. Share that array.
     if(bedShade)tg.setAttribute('aBed', new T.BufferAttribute(bedShade, 1, true));
     yield .7;
+    // Share the needle-bed bytes across all terrain chunks and release
+    // the GPU copy with the terrain when changing worlds.
+    crowns.value=null;
+    if(bedShade){
+      const crownMap=crowns.value=new T.DataTexture(bedShade,n1,n1,T.RedFormat);
+      crownMap.minFilter=crownMap.magFilter=T.LinearFilter;
+      crownMap.needsUpdate=true;
+    }
     const rock = cols[STONE].clone().lerp(new T.Color(FL === 2 ? '#4a3c40' : '#b9b2ac'), FL === 2 ? 0.3 : 0.55), mkT = o => { const tmat = new T.MeshLambertMaterial({ vertexColors: true, ...o });
-    if(coastalRise)tmat.defines={...tmat.defines,WOODLAND_BED:1};
+    if(coastalRise){
+      tmat.defines={...tmat.defines,WOODLAND_BED:1};
+      const crownMap=crowns.value;
+      tmat.addEventListener('dispose',()=>crownMap.dispose());
+    }
     tmat.onBeforeCompile = s => { s.uniforms.uCanopy=canopyLight; s.uniforms.uFrost=frost; s.uniforms.uTex = { value: paintTex() }; s.uniforms.uBlade = { value: bladeTex() }; s.uniforms.uRock = { value: rock }; s.uniforms.uRoad = { value: roadC[1] }; s.uniforms.uPlaza = { value: roadC[2] }; s.uniforms.uSand = { value: cols[SHORE] }; s.uniforms.uSea = { value: sea }; s.uniforms.uDB = DETAIL.B; s.uniforms.uWet = WET;
       s.vertexShader = 'attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vNw;\n#ifdef WOODLAND_BED\nattribute float aBed; varying float vBed;\n#endif\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNw = normal; vW = aW;\n#ifdef WOODLAND_BED\nvBed = aBed;\n#endif');
       s.fragmentShader = `varying vec4 vW; varying vec3 vWp; varying vec3 vNw;
@@ -755,7 +772,9 @@ export async function createR3D(G) {
         diffuseColor.rgb*=mix(vec3(.84,.89,.96),vec3(1.12,1.08,1.02),relief);
         float puddle = smoothstep(.50,.64,t2+t4*.11) * max(rd,pz);
         diffuseColor.rgb *= 1.0 - uWet * (.14 + .16*max(rd,pz)+.08*puddle);
-        diffuseColor.rgb += vec3(.026,.045,.064) * puddle * uWet;
+        #ifndef WOODLAND_BED
+          diffuseColor.rgb += vec3(.026,.045,.064) * puddle * uWet;
+        #endif
         // Snow pools in hollows first. Reuse the terrain's four noise
         // samples so accumulating powder needs no extra texture fetches.
         if(uFrost>0.0){
@@ -764,7 +783,9 @@ export async function createR3D(G) {
           vec3 powder=mix(vec3(.44,.59,.77),vec3(.91,.96,1.),smoothstep(.22,.78,drift));
           diffuseColor.rgb=mix(diffuseColor.rgb,powder*(.92+.14*bl+.07*(t2-.5)),cover);
         }
-        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`); }; return tmat; }, tmat = mkT();
+        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(${(WL - 1.0).toFixed(2)}, ${(WL + 0.05).toFixed(2)}, vWp.y));`);
+      if(coastalRise)reflectTrails(s,reflection,waterTime,crowns);
+    }; return tmat; }, tmat = mkT();
     {
       if (hill.shell.pos.length) {
         const stone = rock.clone().multiplyScalar(0.82), dark = rock.clone().multiplyScalar(0.4), deep = rock.clone().multiplyScalar(0.13), moss = mossC.clone().multiplyScalar(0.92), scree = talusC.clone(), tint = new T.Color();
@@ -1018,6 +1039,8 @@ export async function createR3D(G) {
       waterU.uWave=DETAIL.B;
       // Use the sky's existing linear colours and weather-dimmed disk.
       waterU.uHorizon=reflection.uHorizon;
+      waterU.uFalling=rainfall;
+      waterU.uHull=hull;
       waterU.uSolar=reflection.uSolar;
       waterU.uRadiance=reflection.uRadiance;
       waterU.uZenith=reflection.uZenith;
@@ -1052,7 +1075,8 @@ export async function createR3D(G) {
         vec2 current=mat2(.21,.16,-.14,.29)*vWp.xz+vec2(w2,w1)*.039+vec2(.021,-.018)*uT;
         vec3 chop=texture2D(uWave,current).rgb;
         float crest=clamp((chop.g-.69)*2.15+(.5-chop.r)*.5,-1.,1.);
-        float slope=.069*swell+crest*(.14+.14*uChop);
+        vec3 drops=rainWave(vWp.xz,uT,uChop,length(fwidth(vWp.xz)));
+        float slope=.069*swell+crest*(.14+.14*uChop)+.21*dot(drops.xy,eye.xz);
         float elevation=clamp(eye.y+slope,0.,1.);
         float skyView=smoothstep(-.055,.085,elevation-ridge);
         vec3 skyTint=mix(uHorizon*1.48,uZenith,elevation);
@@ -1066,12 +1090,31 @@ export async function createR3D(G) {
         wc=mix(wc,reflected,(.085+.81*fresnel*fresnel)*(1.-.34*shelf));
         // Break the reflected sun or moon across the wave faces. Suppress
         // tiny highlights in the distance and where the ridge blocks light.
-        vec3 ray=vec3(-eye.x,elevation,-eye.z);
+        vec3 ray=vec3(-eye.x,elevation,-eye.z)+.12*vec3(drops.x,0.,drops.y);
         float alignment=dot(ray,uSolar)*inversesqrt(max(.01,dot(ray,ray)));
         float glint=smoothstep(.07,.43,crest+.19*swell)*smoothstep(-.68,.76,w1-w2);
         float path=smoothstep(.90,.997,alignment)*skyView;
         wc+=uRadiance*(.11+1.34*glint)*path;
         wc+=vec3(.08,.15,.16)*glint*smoothstep(.02,.15,eye.y)*(1.-uChop*.58);
+        wc+=drops.z*(vec3(.11,.16,.21)+skyTint*.58);
+        // The broken ferry sits just off shore. Project the long sides
+        // and exposed ribs at their heights, then split them over swells.
+        vec2 boatDelta=vWp.xz-uHull.xy;
+        if(uHull.z>0. && dot(boatDelta,boatDelta)<36.){
+          mat2 yaw=mat2(uHull.zw,-uHull.w,uHull.z);
+          vec2 slopeRay=yaw*(ray.xz+vec2(.19*crest,.09*swell))/max(.19,elevation);
+          vec2 keel=yaw*boatDelta;
+          vec2 frame=keel+slopeRay*.46;
+          float halfBeam=.69*max(0.,1.-.21*frame.y*frame.y);
+          float width=abs(frame.x)-halfBeam;
+          float sides=1.-smoothstep(-.06,.065,width);
+          float ribs=1.-smoothstep(.04,.13,abs(mod(frame.y,.52)-.26));
+          float broken=smoothstep(-.16,.12,frame.x);
+          float hullInk=sides*mix(.21+.79*ribs,.92,broken)*(1.-smoothstep(1.87,2.19,abs(frame.y)));
+          vec2 prow=keel+.98*slopeRay;
+          float bow=1.-smoothstep(.06,.22,length(vec2(prow.x+.03,abs(prow.y)-2.12)));
+          wc=mix(wc,vec3(.043,.023,.021),.79*max(bow,hullInk));
+        }
         // Broken crests, then a thin lace of backwash. Both use the mask
         // of the actual coast, so they wrap islands and narrow inlets.
         float wash=ld+.049*w1+.032*w2+.11*crest;
@@ -1090,7 +1133,7 @@ export async function createR3D(G) {
         ` : ''}
         diffuseColor.rgb = mix(wc, uFoam, fo * 0.8) * uAmb; diffuseColor.a = ${lava ? '1.0' : coastalRise ? 'mix(mix(.96,.51,shelf)+.31*fo,blend,join)' : 'mix(0.93, 0.74, smoothstep(0.15, 0.5, ld))'};`);
       if(coastalRise){
-        s.fragmentShader='uniform sampler2D uSkyline, uWave; uniform vec3 uSolar,uRadiance,uZenith;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
+        s.fragmentShader=rainRipples+'uniform vec4 uHull; uniform sampler2D uSkyline, uWave; uniform vec3 uSolar,uRadiance,uZenith;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
           #ifdef USE_FOG
             float shoreMist=smoothstep(fogNear,fogFar,vFogDepth);
             float farMist=smoothstep(fogFar*.76,fogFar*2.,vFogDepth);
@@ -5505,7 +5548,13 @@ export async function createR3D(G) {
       wreck.add(boat,steps);
       scene.add(wreck);
     }
-    if(wreck)wreck.visible=shore;
+    if(wreck){
+      if(shore!==wreck.visible || (shore&&!hull.value.z)){
+        const boat=wreck.children[0],angle=boat.rotation.y;
+        hull.value.set(boat.position.x,boat.position.z,shore?Math.cos(angle):0,Math.sin(angle));
+      }
+      wreck.visible=shore;
+    }
     const path=on&&G.P.stats.lostForest.step>=5&&Math.abs(x-462)<24&&Math.abs(z-210)<24;
     if(path&&!marker){
       marker=clinicMarker();
@@ -7871,17 +7920,69 @@ export async function createR3D(G) {
   const points = new T.Points(pg, pMat); points.frustumCulled = false; fx.add(points);
   const colCache = new Map(), colOf = s => { let c = colCache.get(s); if (!c) { c = new T.Color(); try { c.set(s); } catch { c.set('#ffffff'); } colCache.set(s, c); } return c; };
   const wx = Array.from({ length: 320 }, (_, i) => ({ x: h2(i, 1) * 34 - 17, y: h2(i, 2) * 14, z: h2(i, 3) * 34 - 17, p: h2(i, 4) * 6.28 }));
-  // rain: thin streaks slanted by the wind, brighter at the foot than the head, and a ring and a few beads where each one lands
-  const RN=760,RBOX=8,rainL=createRain(RN,h2),rU=rainL.material.uniforms;
+  // rain: a near layer and a far veil of wind-slanted streaks; each nearby landing throws a crown and a spreading ripple
+  const RN=1100,RBOX=6.5,rainL=createRain(RN,h2),rU=rainL.material.uniforms;
   const heads=rainL.geometry.attributes.dropPosition,rPos=heads.array;
   const uploadRain=liveUpload(heads);
   fx.add(rainL);
-  const drops = Array.from({ length: RN }, () => ({ x: 0, y: -99, z: 0, g: 0, v: 0 })), RSPL = 96;
-  const splM = new T.InstancedMesh(new T.RingGeometry(0.79, 1, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), RSPL);
+  const drops = Array.from({ length: RN }, (_, i) => ({ x: 0, y: -99, z: 0, g: 0, v: 0, r: farDrop(i) ? 13 : RBOX, len: 0 })), RSPL = 160;
+  // The shader's streak length, so a wind-leaned tail can be kept out from under a roof.
+  drops.forEach((d,i)=>{d.len=rainL.geometry.attributes.dropSize.getY(i)});
+  const splM = new T.InstancedMesh(createSplash(), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: T.DoubleSide }), RSPL);
   splM.instanceColor = new T.InstancedBufferAttribute(new Float32Array(RSPL * 3), 3); splM.frustumCulled = false; splM.count = 0; fx.add(splM);
   const uploadSplashes=liveUpload(splM.instanceMatrix.setUsage(T.DynamicDrawUsage));
   const uploadSplashColor=liveUpload(splM.instanceColor.setUsage(T.DynamicDrawUsage));
-  const spl = Array.from({ length: RSPL }, () => ({ x: 0, y: 0, z: 0, t: 1 })); let splI = 0, rainK = 0; const _sm = new T.Matrix4(), _rsc = new T.Color();
+  const spl = Array.from({ length: RSPL }, () => ({ x: 0, y: 0, z: 0, t: 1, sx: 0, sz: 0, k: 1 })); let splI = 0, rainK = 0, gustPhase = 0; const _sm = new T.Matrix4(), _rsc = new T.Color();
+  function splash(x,y,z,k,sx=0,sz=0){
+    const dx=x-camera.position.x,dz=z-camera.position.z;
+    if(dx*dx+dz*dz>=144)return;
+    const q=spl[splI];splI=(splI+1)%RSPL;
+    q.x=x;q.y=y+.035;q.z=z;q.t=0;q.k=k;q.sx=sx;q.sz=sz;
+  }
+  // Sloped roofs that stop rain: height = y - kx*|x-cx| + kz*(z-z0).
+  const lid=(cx,oz,hw,z0,z1,y,kx,kz)=>({cx,oz,hw,z0,z1,y,kx,kz,base:0,ground:null,node:null,on:false});
+  // Elias's front gable, measured from the cottage model's roof.
+  const cottageLid=lid(cottageSite.x,cottageSite.z,9.12,189.28,202.72,6.99,.441,0);
+  const rainLids=[cottageLid,
+    lid(meadowStops.leanto.x,meadowStops.leanto.z,1.62,meadowStops.leanto.z-1.4,meadowStops.leanto.z+.68,1.25,0,.53),
+    lid(woodSites.yard.x,woodSites.yard.z,1.27,woodSites.yard.z-.86,woodSites.yard.z+.47,2.08,0,-.316)];
+  const cliffLid=lid(shelterSite.x,shelterSite.z,1.86,shelterSite.z-1.75,shelterSite.z+1.33,1.66,0,0);
+  const hutLid=lid(0,0,2.42,0,0,2.8,0,0);
+  const nearbyRoofs=[],roofNames=['cottage','South meadow','Keeper’s garden'];
+  const shown=o=>{while(o&&o.visible)o=o.parent;return !o};
+  const roofHeight=(r,x,z)=>r.base+r.y-r.kx*Math.abs(x-r.cx)+
+    (r===hutLid?-.44*Math.abs(z-r.oz):r.kz*(z-r.z0));
+  const insideRoof=(r,x,z)=>Math.abs(x-r.cx)<r.hw&&z>r.z0&&z<r.z1;
+  // Water gathers along both eaves and falls from fixed places.
+  const DRIPS=32,drips=Array.from({length:DRIPS},(_,i)=>({
+    x:cottageSite.x+(i&1?9.16:-9.16),z:189.5+(i>>1)*.84+h2(i,31)*.5,
+    rate:.65+h2(i,32)*.6,seed:h2(i,33),u:0,g:null}));
+  const dripCol=colOf('#d9ecff');
+  function placeRainLids(cx,cz){
+    // Cull once per frame, before checking up to 1,100 streaks. Include
+    // the outer veil plus room for drift, even on a rapid turn.
+    nearbyRoofs.length=0;
+    for(let i=0;i<rainLids.length;i++){
+      const r=rainLids[i];
+      r.on=false;
+      if(FL!==1||!clearing.visible||Math.abs(cx-r.cx)>15+r.hw||cz<r.z0-15||cz>r.z1+15)continue;
+      if(!r.node)r.node=clearing.getObjectByName(roofNames[i]);
+      if(!r.node||!shown(r.node)||(r===cottageLid&&collapsedHome(G.P.stats.lostForest)))continue;
+      r.on=true;
+      r.base=r===cottageLid?r.node.parent.position.y:(r.ground??=gy(r.cx*TS,r.oz*TS));
+      nearbyRoofs.push(r);
+    }
+    if(FL===1&&Math.abs(cx-cliffLid.cx)<17&&Math.abs(cz-cliffLid.oz)<17&&
+       woodWorld(G.P.stats.lostForest)&&!inWard(G.P.stats.lostForest)){
+      cliffLid.base=gy(cliffLid.cx*TS,cliffLid.oz*TS);
+      nearbyRoofs.push(cliffLid);
+    }
+    if(wayhut?.repaired&&wayhut.root.visible){
+      const {x,y,z}=wayhut.root.position;
+      hutLid.cx=x;hutLid.oz=z;hutLid.z0=z-1.88;hutLid.z1=z+1.88;hutLid.base=y;
+      nearbyRoofs.push(hutLid);
+    }
+  }
   // Ease the horizontal velocity just like the clouds. Blending vectors
   // lets opposing fronts pass through calm without a sudden half-turn.
   const streetWind = new T.Vector2();
@@ -7896,37 +7997,82 @@ export async function createR3D(G) {
     const shower=collegeShot?.action==='cart'&&collegeShot.beat!=='gate' ? .33 : 0;
     const weather=on?Math.max(shower,G.clock.intensity??(G.clock.rain ? .75 : 0)):0;
     rainK+=(weather-rainK)*Math.min(1,dt*1.2);
-    rainL.visible = !G.indoor && rainK > 0.02; splM.count = 0; if (!rainL.visible) return;
-    const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, cx = tgt.x + fdx / fl * 2.5, cz = tgt.z + fdz / fl * 2.5, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * (G.lightWeather ? .42 : 1) * Math.min(1, rainK + 0.1));
-    const gust = 1 + .25 * Math.sin(t * 1.7);
-    const wx2 = streetWind.x * gust, wz2 = streetWind.y * gust, len = .33 + .43*rainK, sp = 14 + 10*rainK;
+    const wasRaining=rainL.visible;
+    rainL.visible = !G.indoor && rainK > 0.02 && !G.clock.snow && !G.clock.blizzard;
+    if(wasRaining&&!rainL.visible)for(const q of spl)q.t=1;
+    rainfall.value=rainL.visible&&!G.gentle ? rainK*(G.lightWeather ? .55 : 1) : 0;
+    splM.count = 0;
+    if (!rainL.visible) return;
+    const light=G.lightWeather,gentle=G.gentle;
+    const fdx = tgt.x - camera.position.x, fdz = tgt.z - camera.position.z, fl = Math.hypot(fdx, fdz) || 1, ax = fdx / fl, az = fdz / fl, top = Math.max(tgt.y, camera.position.y) + 2.5, live = Math.round(RN * (light ? .29 : 1) * Math.min(1, rainK + 0.1));
+    const cx = tgt.x + ax * 2.5, cz = tgt.z + az * 2.5;
+    // Two beats that never quite line up, so gusts arrive unevenly.
+    const gust = gentle ? 1 : 1 + .22 * Math.sin(t * 1.7) + .2 * Math.sin(t * .53 + 2) * Math.sin(t * .31);
+    const wx2 = streetWind.x * gust, wz2 = streetWind.y * gust, len = .33 + .43*rainK, sp = (14 + 10*rainK) * (gentle ? .75 : 1);
     const nl = Math.hypot(wx2, wz2, sp), lx = wx2 / nl * len, ly = sp / nl * len, lz = wz2 / nl * len;
     rU.tail.value.set(-lx,ly,-lz);
-    const rockRoof=FL===1&&Math.abs(cx-shelterSite.x)<RBOX+3&&Math.abs(cz-shelterSite.z)<RBOX+3&&
-      woodWorld(G.P.stats.lostForest)&&!inWard(G.P.stats.lostForest);
-    const hut=wayhut?.repaired?wayhut.root.position:null;
+    const wl=Math.hypot(streetWind.x,streetWind.y)||1;
+    gustPhase=(gustPhase+dt*(2+wl*1.7))%(Math.PI*200);
+    rU.gust.value.set(streetWind.x/wl*.85,streetWind.y/wl*.85,gustPhase,gentle?0:Math.min(.55,.22+wl*.08));
+    rU.face.value.set(camera.position.distanceTo(tgt),G.cut||G.cine||G.talkNpc ? .85 : .45);
     const stoneLids=caverns?.roofed;
-    const roofY=rockRoof?gy(shelterSite.x*TS,shelterSite.z*TS)+1.66:0;
-    for (let i = 0; i < live; i++) { const d = drops[i], o = i * 3;
-      d.y -= d.v * dt; d.x += wx2 * dt; d.z += wz2 * dt;
-      const sheltered=rockRoof&&Math.abs(d.x-shelterSite.x)<1.86&&Math.abs(d.z-shelterSite.z+.21)<1.54;
-      const underEaves=hut&&Math.abs(d.x-hut.x)<2.42&&Math.abs(d.z-hut.z)<1.88&&d.y<hut.y+2.8-Math.abs(d.z-hut.z)*.44;
-      const underRock=underEaves||stoneLids&&stoneLids[(d.z|0)*N+(d.x|0)];
-      if (underRock || sheltered&&d.y<roofY || d.y < d.g || Math.abs(d.x - cx) > RBOX || Math.abs(d.z - cz) > RBOX) {
-        if (!underRock && !sheltered && d.y < d.g && d.v) { // a landing near the camera: a ring and a bead or two
-          const dx=d.x-camera.position.x,dz=d.z-camera.position.z; if ((i & 1) && dx*dx+dz*dz<121) { const q = spl[splI]; splI = (splI + 1) % RSPL; q.x = d.x; q.y = d.g + 0.03; q.z = d.z; q.t = 0; } }
-        d.x = cx + (Math.random() * 2 - 1) * RBOX; d.z = cz + (Math.random() * 2 - 1) * RBOX; d.g = gy(d.x * TS, d.z * TS);
-        if(rockRoof&&Math.abs(d.x-shelterSite.x)<1.86&&Math.abs(d.z-shelterSite.z+.21)<1.54)d.g=roofY;
-        d.y = d.v ? top + Math.random() * 3 : d.g + Math.random() * (top - d.g + 3); d.v = sp * (0.85 + Math.random() * 0.3); }
-      rPos[o]=d.x;rPos[o+1]=stoneLids&&stoneLids[(d.z|0)*N+(d.x|0)]?-100:d.y;rPos[o+2]=d.z;
+    placeRainLids(cx,cz);
+    for(let i=0;i<live;i++){
+      const d=drops[i],o=i*3;
+      d.y-=d.v*dt;d.x+=wx2*dt;d.z+=wz2*dt;
+      const underRock=stoneLids&&stoneLids[(d.z|0)*N+(d.x|0)];
+      // Wind may carry the head several tiles up or down a hillside.
+      // Resample only as it nears the surface so splashes stay grounded.
+      if(d.y<d.g+.6)d.g=gy(d.x*TS,d.z*TS);
+      let floor=d.g,roof=null;
+      for(const r of nearbyRoofs){
+        if(!insideRoof(r,d.x,d.z))continue;
+        const h=roofHeight(r,d.x,d.z);
+        if(h>floor){floor=h;roof=r}
+      }
+      if(underRock||d.y<floor||Math.abs(d.x-cx)>d.r||Math.abs(d.z-cz)>d.r){
+        if(!underRock&&d.y<floor&&d.v&&d.y>floor-d.v*dt-.2&&(light?i%4===1:i&1)){
+          const sx=roof ? -roof.kx*Math.sign(d.x-roof.cx) : 0;
+          const sz=roof===hutLid ? -.44*Math.sign(d.z-hutLid.oz) : roof?.kz||0;
+          splash(d.x,floor,d.z,.7+.6*(i%7)/6,sx,sz);
+        }
+        d.x=cx+(Math.random()*2-1)*d.r;d.z=cz+(Math.random()*2-1)*d.r;
+        floor=d.g=gy(d.x*TS,d.z*TS);
+        for(const r of nearbyRoofs)if(insideRoof(r,d.x,d.z))floor=Math.max(floor,roofHeight(r,d.x,d.z));
+        d.y=d.v ? Math.max(top,floor+1.5)+Math.random()*3 : floor+Math.random()*Math.max(3,top-floor+3);
+        d.v=sp*(.85+Math.random()*.3);
+      }
+      const tx=d.x-lx*d.len,tz=d.z-lz*d.len;
+      let hidden=stoneLids&&(stoneLids[(d.z|0)*N+(d.x|0)]||stoneLids[(tz|0)*N+(tx|0)]);
+      for(const r of nearbyRoofs){
+        // A slanted streak can cross a corner even with both ends outside.
+        if(Math.max(d.x,tx)<r.cx-r.hw||Math.min(d.x,tx)>r.cx+r.hw||
+           Math.max(d.z,tz)<r.z0||Math.min(d.z,tz)>r.z1)continue;
+        const x=clamp(d.x,r.cx-r.hw,r.cx+r.hw),z=clamp(d.z,r.z0,r.z1);
+        if(d.y<roofHeight(r,x,z)){hidden=true;break}
+      }
+      rPos[o]=d.x;rPos[o+1]=hidden?-100:d.y;rPos[o+2]=d.z;
     }
     rainL.geometry.instanceCount=live;
     uploadRain(live*3);
-    rU.uOp.value = 0.4 + rainK * 0.35 + NIGHT.value * 0.1;
+    rU.uOp.value = 0.46 + rainK * 0.36 + NIGHT.value * 0.1;
+    // Lamplight from the cottage porch picks the passing streaks out in amber.
+    const porchLit=cottageLid.on&&Math.abs(tgt.x-cottageSite.x)<20&&Math.abs(tgt.z-203)<20;
+    rU.lamp.value.set(cottageSite.x,porchLit?cottageLid.base+3:0,203.1,porchLit?.25+.75*NIGHT.value:0);
+    if(porchLit&&!gentle&&rainK>.15)for(let i=0;i<DRIPS;i+=light?2:1){
+      const q=drips[i],u=(t*q.rate+q.seed)%1,eave=cottageLid.base+2.97;
+      q.g??=gy(q.x*TS,q.z*TS);
+      if(u<q.u)splash(q.x,q.g,q.z,1.15);
+      q.u=u;
+      // A bead swells on the eave, then drops away.
+      const fall=Math.max(0,(u-.55)/.45),y=eave-(eave-q.g)*fall*fall;
+      put(q.x,y,q.z,dripCol,.026+.022*Math.min(1,u/.55));
+      if(fall>.12)put(q.x,y+.17*fall,q.z,dripCol,.022);
+    }
     let n = 0; const bead = colOf('#e4f1ff');
-    for (const q of spl) { if (q.t >= 1) continue; q.t += dt * 4.2; if (q.t >= 1) continue; const u = q.t, r = 0.02 + u * 0.09;
-      _sm.makeScale(r, 1, r); _sm.setPosition(q.x, q.y, q.z); splM.setMatrixAt(n, _sm); _rsc.setRGB(0.75, 0.85, 1).multiplyScalar((1 - u) * (0.6 + rainK * 0.4)); splM.setColorAt(n++, _rsc);
-      if (u < 0.45) { const hgt = Math.sin(u / 0.45 * Math.PI) * 0.09; put(q.x + u * 0.12, q.y + hgt, q.z, bead, 0.03); put(q.x - u * 0.1, q.y + hgt * 0.8, q.z + u * 0.06, bead, 0.026); } }
+    for (const q of spl) { if (q.t >= 1) continue; q.t += dt * 3.6; if (q.t >= 1) continue; const u = q.t, r = (0.018 + Math.sqrt(u) * 0.085) * q.k, up = Math.min(1, u / .45);
+      _sm.makeScale(r, gentle ? 0 : Math.sin(up * Math.PI) * .09 * q.k / (1 + u), r); _sm.elements[1] = q.sx * r; _sm.elements[9] = q.sz * r; _sm.setPosition(q.x, q.y, q.z); splM.setMatrixAt(n, _sm); _rsc.setRGB(0.75, 0.85, 1).multiplyScalar((1 - u) * (1 - u) * (0.7 + rainK * 0.35)); splM.setColorAt(n++, _rsc);
+      if (!gentle && !light && u < 0.6) { const a = q.x * 7.1 + q.z * 3.7, out = .03 + u * .17 * q.k, hgt = Math.sin(u / 0.6 * Math.PI) * 0.12 * q.k; put(q.x + Math.cos(a) * out, q.y + hgt, q.z + Math.sin(a) * out, bead, 0.028); put(q.x - Math.cos(a + .7) * out * .8, q.y + hgt * 0.7, q.z - Math.sin(a + .7) * out * .8, bead, 0.022); } }
     splM.count=n;uploadSplashes(n*16);uploadSplashColor(n*3);
   }
   // Petals belong to the street, independent of the moving camera and
@@ -8455,10 +8601,10 @@ export async function createR3D(G) {
   api.pdGhosts = () => pdGhosts.length;
   // Stop a departed storm at a story cut. Wet ground dries normally.
   api.stopRain=()=>{
-    rainK=0;rainL.visible=false;splM.count=0;
+    rainK=0;rainL.visible=false;splM.count=0;rainfall.value=0;
     for(const q of spl)q.t=1;
   };
-  api.rainDbg = () => ({ post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
+  api.rainDbg = () => ({ roofs: rainLids.map(r=>r.on?r.base+r.y:null), post: !!post, sat: post && post.U.sat.value, pdu: post && post.U.pd.value, gpd: G.pd, vis: rainL.visible, k: rainK, wet: WET.value, op: rU.uOp.value, d0: drops[0], spl: splM.count, ind: G.indoor, rain: G.clock.rain });
   api.wbDbg = () => { if (!wbFx) return null; let n = 0; const names = []; wbFx.g.traverseVisible(o => { if (o.isMesh || o.isLine || o.isSprite) { n++; names.push(o.type); } }); return { n, near: wbFx.near, d: Math.hypot(G.wboss.x - tgt.x, G.wboss.y - tgt.z), names: names.join(',') }; };
   api.scene = scene; api.camera = camera; api.T = T; api.R = R; api.hRaw = hRaw;
   api.cineDbg = () => ({ cineK: +cineK.toFixed(3), pageK, cp: G.cinePage, shot: cutShot, cam: camera.position.toArray().map(v => +v.toFixed(2)), look: cutLook.toArray().map(v => +v.toFixed(2)), n: G.cine && [+(G.cine.x / TS).toFixed(2), +(G.cine.y / TS).toFixed(2)], p: [+(G.P.x / TS).toFixed(2), +(G.P.y / TS).toFixed(2)], hide: cutHideE ? (cutHideE === G.P ? 'P' : 'n') : 0 });
@@ -8851,10 +8997,14 @@ export async function createR3D(G) {
   // A note or a shuttle stroke should never search the whole scene.
   const workshopStrikes=new Map();
   api.strikeWorkshop=(site,input)=>workshopStrikes.get('Workshop '+site)?.(input);
+  function finishLane(s){
+    s.uniforms.uWet=WET;
+    reflectTrails(s,reflection,waterTime,crowns,true);
+  }
   function loadDistrict(forestGroup,city){
     if(forestGroup.userData.loading||performance.now()<=(forestGroup.userData.retry||0))return;
     forestGroup.userData.loading=true;
-    import('./forest.js').then(m=>m.forestSet(terrainY,city,glowTex,frost,patchValleyTrees,draft,waterTime,WET)).then(items=>{
+    import('./forest.js').then(m=>m.forestSet(terrainY,city,glowTex,frost,patchValleyTrees,draft,waterTime,WET,finishLane)).then(items=>{
       forestGroup.add(...items);
       if(!city){
         valley=items.find(o=>o.userData.district);
@@ -10122,6 +10272,9 @@ export async function createR3D(G) {
     else if (rest || G.sleep || cu || storyShot) focus.copy(look).applyMatrix4(camera.matrixWorldInverse);
     else focus.copy(CAMHERO.value);
     UP.value.set(px, 0, pz);
+    const actor=chars.get(P)?.ch?.root;
+    if(actor?.visible)walker.value.set(actor.position.x,actor.position.y,actor.position.z,1.8*actor.scale.y);
+    else walker.value.w=0;
     // light and sky from the game's clock
     const amb = G.ambient(), ar = amb[0] / 255, ag = amb[1] / 255, ab = amb[2] / 255, lum = (ar + ag + ab) / 3, nightK = clamp((700 - (amb[0] + amb[1] + amb[2])) / 420), cl = G.clock;
     NIGHT.value = nightK;

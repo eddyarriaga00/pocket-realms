@@ -114,6 +114,8 @@ export function createSky(rnd) {
 
 // One camera-facing ribbon, instanced once per falling drop. The CPU supplies
 // only the head position. The tail follows the same wind vector for all drops.
+// Every fourth drop belongs to a wider, fainter veil behind the near rain.
+export const farDrop=i=>i%4===3;
 export function createRain(count,noise) {
   const geo=new T.InstancedBufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute([
@@ -121,36 +123,66 @@ export function createRain(count,noise) {
   ],3));
   geo.setIndex([0,2,1,1,2,3]);
   const heads=new T.InstancedBufferAttribute(new Float32Array(count*3),3);
-  const sizes=new T.InstancedBufferAttribute(new Float32Array(count),1);
-  for(let i=0;i<count;i++)sizes.setX(i,noise(i,9));
+  const sizes=new T.InstancedBufferAttribute(new Float32Array(count*2),2);
+  // The whole part marks the far veil, the fraction varies each streak.
+  // Keep the same length on the GPU, the collision test and in replays.
+  for(let i=0;i<count;i++){
+    const size=noise(i,9)*.999, far=farDrop(i);
+    sizes.setXY(i,size+(far?1:0),far ? .87+.69*size : .49+.77*size*size);
+  }
   geo.setAttribute('dropPosition',heads.setUsage(T.DynamicDrawUsage));
   geo.setAttribute('dropSize',sizes);
   geo.instanceCount=0;
-  const uniforms={uOp:{value:0},uCol:{value:new T.Color('#cfe2f6')},tail:{value:new T.Vector3()}};
+  const uniforms={uOp:{value:0},uCol:{value:new T.Color('#cfe2f6')},tail:{value:new T.Vector3()},
+    // Gust sheets: downwind wave direction, travelled phase, strength.
+    gust:{value:new T.Vector4()},
+    // A warm lamp the streaks pass through, and its strength.
+    lamp:{value:new T.Vector4()},
+    // Focus depth and how strongly to thin drops across the face there.
+    face:{value:new T.Vector2()}};
   const mat=new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,fog:false,
     vertexShader:`
       attribute vec3 dropPosition;
-      attribute float dropSize;
+      attribute vec2 dropSize;
       uniform vec3 tail;
-      varying vec2 streak;
+      uniform vec4 gust, lamp;
+      uniform vec2 face;
+      varying vec4 streak;
+      varying float glow;
       void main(){
         float end=position.y;
-        vec3 p=dropPosition+tail*end*(.68+.49*dropSize);
+        float far=step(1.,dropSize.x), size=fract(dropSize.x);
+        float stretch=dropSize.y;
+        vec3 p=dropPosition+tail*end*stretch;
         vec4 mv=modelViewMatrix*vec4(p,1.);
         float depth=max(0.,-mv.z);
-        float width=(.0048+.00145*depth)*(.83+.32*dropSize);
+        float width=min(.0046+.0015*depth,.0032*depth)*mix(.64+.67*fract(size*7.31),.76,far);
         mv.x+=position.x*width*(1.-.57*end);
-        streak=vec2(position.x,(1.-end)*(.55+.45*dropSize)*smoothstep(.75,2.3,depth));
         gl_Position=projectionMatrix*mv;
+        float sheet=1.+gust.w*sin(dot(p.xz,gust.xy)-gust.z+.6*sin(p.z*.37+p.x*.21));
+        // Keep close streaks translucent. Dissolve the distant layer in
+        // mist instead of drawing white traces across the skyline.
+        float near=smoothstep(.69,2.3,depth)*(1.-.69*smoothstep(5.,15.,depth));
+        vec2 screen=gl_Position.xy/max(gl_Position.w,.001);
+        float clear=1.-face.y*(1.-smoothstep(face.x+.3,face.x+1.8,depth))*(1.-smoothstep(.16,.55,length(screen*vec2(1.,.75))));
+        vec3 d=p-lamp.xyz;
+        glow=lamp.w*max(0.,1.-dot(d,d)/20.);
+        // Some streaks carry a bead of light that slides down them as they fall.
+        float seed=fract(size*13.7);
+        float bead=seed>.62 ? .1+.8*fract(seed*7.+dropPosition.y*.12) : -1.;
+        streak=vec4(position.x,(1.-end)*mix(.33+.44*size,.45,far)*near*sheet*clear,end,bead);
       }`,
     fragmentShader:`
       uniform float uOp;
       uniform vec3 uCol;
-      varying vec2 streak;
+      varying vec4 streak;
+      varying float glow;
       void main(){
         float edge=1.-streak.x*streak.x;
-        gl_FragColor=vec4(uCol,uOp*streak.y*edge);
+        float catchLight=step(0.,streak.w)*max(0.,1.-7.*abs(streak.z-streak.w));
+        vec3 c=mix(uCol,vec3(1.,.72,.38),min(1.,glow*1.2))+.3*catchLight;
+        gl_FragColor=vec4(c,min(.74,uOp*streak.y*edge*(.89+.67*catchLight+1.15*glow)));
       }`
   });
   const mesh=new T.Mesh(geo,mat);
@@ -159,4 +191,27 @@ export function createRain(count,noise) {
   mesh.visible=false;
   mesh.renderOrder=4;
   return mesh;
+}
+
+// A ripple ring and a crown of thrown water in one geometry. Instance x/z
+// scale spreads the ring; y scale raises and drops the crown.
+export function createSplash(){
+  const p=[],ix=[];
+  const N=16;
+  for(let i=0;i<N;i++){
+    const a=i/N*Math.PI*2,c=Math.cos(a),s=Math.sin(a),o=i*2,n=(i+1)%N*2;
+    p.push(c*.8,0,s*.8, c,0,s);
+    ix.push(o,n,o+1,o+1,n,n+1);
+  }
+  for(let i=0;i<7;i++){
+    const a=i*.8976+.4*Math.sin(i*5),h=.55+.45*((i*3)%7)/6,o=p.length/3;
+    p.push(Math.cos(a-.13)*.42,0,Math.sin(a-.13)*.42,
+      Math.cos(a+.13)*.42,0,Math.sin(a+.13)*.42,
+      Math.cos(a)*.74,h,Math.sin(a)*.74);
+    ix.push(o,o+1,o+2);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geo.setIndex(ix);
+  return geo;
 }

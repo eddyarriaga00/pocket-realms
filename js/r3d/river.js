@@ -1,10 +1,11 @@
+import {rainRipples,lampGlints,rainfall} from './wet-surfaces.js';
 // The keeper river and its banks share one batch. Depth, light, ice and snow
 // are all painted there, so the crossing gains no geometry, pass or texture.
 // flow: 1 water, 2 slate, 3 earth bank, 0 timber and stone work.
-export function riverShader(material,{time,frost,wet,noise,sky,ford}){
-  material.customProgramCacheKey=()=>'keeper-river-2';
+export function riverShader(material,{time,frost,wet,noise,sky,ford,deckHeight={value:-1000}}){
+  material.customProgramCacheKey=()=>'keeper-river-3';
   material.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{uFlowTime:time,uCurrent:noise,uRiverSky:sky.uHorizon,uRiverTop:sky.uZenith,
+    Object.assign(s.uniforms,{uFalling:rainfall,uDeckY:deckHeight,uFlowTime:time,uCurrent:noise,uRiverSky:sky.uHorizon,uRiverTop:sky.uZenith,
       uRiverSun:sky.uSolar,uRiverGlow:sky.uRadiance,uRiverFrost:frost,uRiverRain:wet});
     s.vertexShader='attribute float flow,rise; uniform float uFlowTime; varying vec4 vFlow,vRiver; varying vec3 vRiverAt; varying vec2 vBank;\n'+
       s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -29,7 +30,7 @@ export function riverShader(material,{time,frost,wet,noise,sky,ford}){
           vFlow.y=.009+.09*rapid+.64*white+spray*(.25+.11*ripple);
           vFlow.y*=1.-.93*smoothstep(13.,13.8,p.x);
         }`);
-    s.fragmentShader=`uniform sampler2D uCurrent; uniform vec3 uRiverSky,uRiverTop,uRiverSun,uRiverGlow;
+    s.fragmentShader=rainRipples+`uniform float uDeckY; uniform sampler2D uCurrent; uniform vec3 uRiverSky,uRiverTop,uRiverSun,uRiverGlow;
       uniform float uFlowTime,uRiverFrost,uRiverRain;
       varying vec4 vFlow,vRiver; varying vec3 vRiverAt; varying vec2 vBank;
       float riverHash(vec2 c){
@@ -39,6 +40,7 @@ export function riverShader(material,{time,frost,wet,noise,sky,ford}){
       }
     `+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       vec2 broken=texture2D(uCurrent,vFlow.zw).bg;
+      float span=length(fwidth(vRiverAt.xz));
       if(vFlow.y>0.){
         vec2 p=vRiver.xy;
         float t=uFlowTime, rapid=smoothstep(5.,9.,abs(p.x));
@@ -49,13 +51,8 @@ export function riverShader(material,{time,frost,wet,noise,sky,ford}){
         float b=dot(p,vec2(5.9,-4.6))-3.8*t+19.*fine.r;
         vec2 slope=vec2(.57,.4)*cos(a)+vec2(.36,-.28)*cos(b)+vec2(fine.g-.74,broken.r-.62)*2.2;
         // Rain pocks the surface with small spreading rings.
-        float ring=0.;
-        if(uRiverRain>.005){
-          vec2 q=p*2.4, cell=floor(q);
-          float seed=riverHash(cell), age=fract(1.3*t+seed*5.7);
-          float reach=length(fract(q)-.3-.4*vec2(fract(seed*3.1),fract(seed*9.7)));
-          ring=(1.-smoothstep(.012,.05,abs(reach-.29*age)))*(1.-age)*step(.45,fract(seed*17.3))*uRiverRain;
-        }
+        vec3 drop=rainWave(vRiverAt.xz,t,uRiverRain*(1.-uRiverFrost),span);
+        slope+=drop.xy*.72;
         float amp=.13+.12*rapid+.05*uRiverRain;
         vec3 wave=normalize(vec3(-slope.x*amp,1.,-slope.y*amp));
         normal=normalize((viewMatrix*vec4(wave,0.)).xyz);
@@ -98,7 +95,23 @@ export function riverShader(material,{time,frost,wet,noise,sky,ford}){
         float toward=pow(max(dot(bounce,uRiverSun),0.),14.);
         vec3 light=min(uRiverGlow,vec3(1.2))*(.105+.95*toward)+uRiverSky*.2;
         totalEmissiveRadiance+=light*crest*open*(1.-.55*uRiverRain);
-        totalEmissiveRadiance+=(uRiverSky+.012)*ring*.55;
+        ${lampGlints}
+        totalEmissiveRadiance+=firelight*(.22+.5*lane)*open;
+        // Intersect the reflected ray with the oak deck and rails at
+        // their current height. Nothing hangs in the water after collapse.
+        float deck=uDeckY-vRiverAt.y;
+        if(deck>-.83 && abs(p.x)<7.){
+          vec2 at=vRiverAt.xz-vec2(${ford.x.toFixed(2)},${ford.z.toFixed(2)});
+          vec2 ray=bounce.xz/max(.12,bounce.y);
+          vec2 beam=abs(at+ray*max(0.,deck));
+          vec2 rail=abs(at+ray*(deck+.83));
+          float wood=(1.-smoothstep(1.21,1.37,beam.x))*(1.-smoothstep(.98,1.1,beam.y))*smoothstep(-.12,.0,deck);
+          float bar=(1.-smoothstep(.06,.16,abs(rail.x-1.22)))*(1.-smoothstep(1.52,1.67,rail.y));
+          float shadow=max(wood,.79*bar)*smoothstep(-.83,-.66,deck);
+          totalEmissiveRadiance*=1.-.86*shadow;
+          diffuseColor.rgb*=1.-.54*shadow;
+        }
+        totalEmissiveRadiance+=(uRiverSky+.085)*drop.z*.54;
 
         // Foam below the ledges, and a thin uneven lace against the bank.
         float wake=smoothstep(.62,.86,broken.r+.52*vFlow.x)*smoothstep(.68,.87,broken.g);
