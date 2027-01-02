@@ -9,7 +9,8 @@ import {focusStory,arrowChoice} from '../neutral-choice.js';
 import {readingGate,pressGuard} from './reading.js';
 import {CHILD} from './childhood.js';
 
-const CH2_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===2);
+// Both opening chapters share the recorded fireside replies, even on detours.
+const CH3_AT=CHILD.findIndex(b=>b.kind==='card'&&b.n===3);
 const ask=['What stands out?','Who else knows?','And afterwards?','Why tell me?','Does it still matter?'];
 const lead=['This part.','You do now.','Here’s the bit I left out.','Because I want you to know the whole of it.','It does. Listen.'];
 const reply=['I believe you.','I have doubts.','I know that feeling.','Teach me something.','Can I help?'];
@@ -28,7 +29,18 @@ const young={
 };
 // A remembered name and subject belong in the heading. Each voice has
 // a first hearing, a reminder and four responses to the way the tale travelled.
+const companionReplies=[
+  'That reminds me of something that happened to me.',
+  'I remember. We talked about it on the road.',
+  'Did anyone stay to hear the end?',
+  'I’m glad you found someone you could trust.',
+  'Was that your tune I heard the other day?',
+  'The story made it back here before you did.'
+];
 const roadReplies={
+  'Old Bram':companionReplies, Ilsa:companionReplies, Pell:companionReplies,
+  Kaji:companionReplies, Nettle:companionReplies, Mei:companionReplies,
+  Tobin:companionReplies, Kestrel:companionReplies, Ash:companionReplies, Duun:companionReplies, Mira:companionReplies,
   'Elias':[
     'You know, that reminds me of something I never told you.',
     'I remember. You stopped halfway through to make sure I was listening.',
@@ -149,7 +161,7 @@ export function conversation(f,name,greeting,house,day){
   if(!Array.isArray(m.tales))m.tales=v.stories.map((_,i)=>m.tales?.[i]??null);
   const room=roomLines(name,house);
   const personal=confidences.get(name);
-  const early=f.child&&!f.child.done&&!f.done&&f.child.beat<CH2_AT;
+  const early=f.child&&!f.child.done&&!f.done&&f.child.beat<CH3_AT;
   const first=early&&name==='Elias';
   const responses=early&&roadReplies[name];
   // Advice given in this chat pays off at the next meeting.
@@ -418,7 +430,7 @@ export function openConversation(f,name,greeting,done,checkpoint,house,day,voice
     }));
     gate.restart();
     clip?.stop();
-    // Replaying a Chapter One answer must also reset its input lock.
+    // Replaying an opening chapter answer must also reset its input lock.
     // Other conversations still allow instant backtracking.
     if(replay)told.delete(text);
     clip=!told.has(text)?voice?.play(name,text,fullCaptions?null:d.querySelector('p')):null;

@@ -26,6 +26,16 @@ For each take:
 4. Run `node tools/voice-gaps.mjs`, `node tools/cast-voice.mjs` and
    `node tools/hero-reply.mjs`, then `node tools/offline-manifest.mjs` for the release.
 
+For Chapters One and Two, also run `node tools/chapter-story-voice.mjs`. It plays
+each line as the game dispatches it, including lesson close-ups, table captions and
+choice-assembled pages that the list above does not see. Missing speech fails the test.
+Run node tools/chapter-chats.mjs for optional trail conversations and the five
+companions. Set REPORT to a filename to save the speaker, exact text and take.
+`node tools/chapter-story-triggers.mjs` runs the main triggers in all three Dialogue
+settings. Use node tools/chapter-voice-coverage.mjs --strict for a release check
+that fails on any remaining village gaps. The regression run lists the count and compares
+the actual set to tools/opening-gaps.json. These tests check routing. Check performances by ear.
+
 ## Mixed story pages
 
 When a recording contains only the quoted speech, mark the cue with

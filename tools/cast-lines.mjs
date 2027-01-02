@@ -726,10 +726,21 @@ for(const [speaker,v] of voices){
     if(!option)throw Error('Missing conversation choice '+key);
     option.select();
   };
-  for(const speaker of ['Net mender','Reed cutter','Pass courier','Kiln porter','Elias']){
+  for(const speaker of ['Net mender','Reed cutter','Pass courier','Kiln porter','Elias','Mira','Tobin','Kestrel','Ash','Duun','Ilsa','Mei','Pell','Old Bram','Kaji','Nettle']){
     const log=(view,branch)=>add({segment:'trail talk',chapter:1,scene:speaker,speaker,branch,
       text:view().text,route:'talk',speech:true,files:['js/eclipse/conversations.js','js/eclipse/confidences.js','js/eclipse/voices.js']});
     const fresh=m=>({campaign:true,child:{beat:2},conversations:{[speaker]:{tales:[],...m}}});
+    const trader={'Old Bram':'bram',Kaji:'kaji',Pell:'pell',Nettle:'nettle',Mei:'mei',Ilsa:'ilsa'}[speaker];
+    if(trader){
+      const cases=['missed','tried','held','warned'].map(result=>({last:{id:trader,result}}));
+      for(const vote of ['care','work'])cases.push({vote,aid:{id:trader}});
+      for(const result of cases){
+        const f=fresh({});
+        f.roadWatch={[watch.realm(trader)]:result};
+        const view=visit(f,speaker);
+        pick(view,'How are you?');log(view,'road watch');
+      }
+    }
     const other=speaker==='Reed cutter'?'Net mender':speaker==='Kiln porter'?'Nettle':'Reed cutter';
     for(let end=0;end<8;end++){
       // Cover all subjects, including the fourth story's named witness.
@@ -757,7 +768,10 @@ for(const [speaker,v] of voices){
       const back=visit(structuredClone(f),speaker);
       pick(back,'What '+other+' said');log(back,'report '+end);
     }
-    for(const topic of [0,3]){
+    const witness={Kestrel:'Ilsa',Duun:'Daniel',Mira:'Pell','Old Bram':'Wren',Ilsa:'Kestrel',Nettle:'Kiln porter',Pell:'Mira'}[speaker];
+    const visits=[[0,other],[3,other]];
+    if(witness)visits.push([speaker==='Mira'||speaker==='Pell'?4:3,witness]);
+    for(const [topic,other] of visits){
       const f=fresh({});
       f.sharedTale={from:other,topic};
       f.conversations[other]={tales:[]};

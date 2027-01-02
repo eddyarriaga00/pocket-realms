@@ -980,10 +980,11 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     }else if(part.id==='breakfast'&&state.line===2&&part.tapHeel){
       // Wait for the baby's response before offering the second tap. Only
       // the dialogue page is saved, never a half-played step or its sound.
-      el('p').textContent='The baby has gone quiet. His eyes follow the toe of your boot.';
+      // The saved page itself carries the narrator's opening cue.
       const tap=again=>{
         const h=part.tapHeel();
-        el('p').textContent=again?'“You like that, do you?”':'“Watch this.”';
+        el('h2').textContent='Elias';
+        el('p').textContent=again?'Again.':'There you are!';
         speak('Elias');
         gate.pending=()=>true;
         el('footer').replaceChildren();
@@ -993,6 +994,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
           if(!active()||state.line!==2)return;
           if(h.visibleTime-h.tapAt<.84||!gate.read()||d.voiceLine?.held())return requestAnimationFrame(answer);
           gate.pending=()=>false;
+          el('h2').textContent='Narrator';
           el('p').textContent=again?'He laughs again. This time, so do you.':'The baby startles, then laughs. He looks down at your boot again.';
           speak();
           if(!again){

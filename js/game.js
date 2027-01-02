@@ -4100,7 +4100,7 @@ async function chatWith(name,greeting){
     const mod=await import('./eclipse/conversations.js');
     // World motion is already paused. Let a trail remark finish before
     // changing speakers, even if Chat was tapped halfway through it.
-    if(childActive()&&f.child.beat<CH2_AT){
+    if(f.child&&!f.child.done&&!f.done&&f.child.beat<CH3_AT){
       while(keeperOpen&&!saveSuspended&&P.stats.lostForest===f&&CH.voice?.busy?.())await new Promise(requestAnimationFrame);
     }
     if(saveSuspended||!keeperOpen||P.stats.lostForest!==f)return;
@@ -17112,7 +17112,7 @@ function childConversation(b,c,part=''){
       '“Much obliged. You led me home and left the hare a way out. Two good turns before supper.”']:b.lines[1]];
   }
   if(b.chapterDay===4&&c.said?.stillHand)
-    pages=[...pages,['door','Elias','He sets his heel down hard. The baby startles, then laughs. Elias does it again.']];
+    pages=[...pages,['door','Narrator','The baby has gone quiet. His eyes follow the toe of your boot.']];
   if(b.age===7&&b.mid==='tea'&&P.stats.lostForest.boardBound){
     pages=[...pages,['kitchen','Elias','“Which knot?” You hold up two fingers. He gives the handle of the pot two hard pulls. “Good. The river does that all night.”']];
   }else if(b.age===7&&b.mid==='tea'&&foundBird(P.stats.lostForest)){
@@ -17149,7 +17149,7 @@ function childConversation(b,c,part=''){
     if(b.key&&r&&Object.hasOwn(b.reply||{},r))answer();
     else told();
   },b.age,b.key==='mare'?'firstMare':b.key==='lamp'?'firstLamp':welcome?'welcomeHome':
-    b.chapterDay===4&&earlyTrail(P.stats.lostForest)?'breakfast':'child',b.key?'question':'walk',deeds);
+    b.chapterDay===4&&(c.said?.stillHand||earlyTrail(P.stats.lostForest))?'breakfast':'child',b.key?'question':'walk',deeds);
   const post=b.mid==='mark'&&CH.el&&r3?.markPost?.();
   if(post){
     // Keep both speakers on the road side of the lantern. On reload use

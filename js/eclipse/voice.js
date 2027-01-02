@@ -214,10 +214,13 @@ async function fetchVoice(url, options) {
 
 // output() is null while sound is off or the context has not been unlocked.
 // hero() is the chosen portrait; full() asks for whole captions.
+// Share only the shipped script index. A player still owns its audio cache,
+// current speaker, playback state and hero selection. Custom scripts stay isolated.
+let shippedCast;
 export function createVoice(output, load = fetchVoice,
   {hero = () => null, full = () => false, starting = () => {}, waits = () => false, cues = CAST_CUES} = {}) {
   const cache = new Map();
-  const cast = indexCast(cues);
+  const cast = cues === CAST_CUES ? (shippedCast ??= indexCast(cues)) : indexCast(cues);
   function find(speaker, text, elias) {
     if (speaker === 'Narrator') return readings.get(text);
     const name = elias && voiceName(speaker, text);

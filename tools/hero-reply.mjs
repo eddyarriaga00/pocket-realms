@@ -350,9 +350,12 @@ assert.equal(takes.length,before,'leaving drops the answer');assert.equal(hero()
 
   const secretAt=f=>{const view=conversation(f,'Elias');view().options[0].select();return view().text};
   assert.equal(secretAt(journey(ch2-1,{topic:0,ask:0})),stories[0][2]);
-  const ch3Walk=CHILD.findIndex((b,i)=>i>ch2&&b.kind==='walk'&&!b.asElias&&!b.hunter);
-  assert(ch3Walk>ch2);
-  for(const f of [journey(ch2,{topic:0,ask:0}),journey(ch3Walk,{topic:0,ask:0}),
+  assert.equal(secretAt(journey(ch2,{topic:0,ask:0})),stories[0][2]);
+  const ch3=CHILD.findIndex(b=>b.kind==='card'&&b.n===3);
+  assert(ch3>ch2);
+  const ch3Walk=CHILD.findIndex((b,i)=>i>ch3&&b.kind==='walk'&&!b.asElias&&!b.hunter);
+  assert(ch3Walk>ch3);
+  for(const f of [journey(ch3,{topic:0,ask:0}),journey(ch3Walk,{topic:0,ask:0}),
     {conversations:{Elias:{tales:[],pending:{topic:0,ask:0}}}},
     {...journey(ch2-1,{topic:0,ask:0}),done:true}])assert.equal(secretAt(f),'This part. '+stories[0][2]);
 
@@ -499,7 +502,7 @@ assert.equal(takes.length,before,'leaving drops the answer');assert.equal(hero()
   }
 
   // Later chapters keep the written reactions.
-  const later=conversation(journey(ch2,{topic:0,ask:0,reply:0}),'Elias');
+  const later=conversation(journey(ch3,{topic:0,ask:0,reply:0}),'Elias');
   later().options[0].select();
   assert.equal(later().text,personal.reactions[0]+' Will you keep this between us?');
 
