@@ -15,24 +15,8 @@ import {VOICE_LINES,narrated} from '../js/eclipse/voice.js';
 // No recording of these words. Source file → speaker | whole line. Scene
 // selectors are driven below; cinematic and direct calls rest on the source.
 const KNOWN={
- 'cellar.js':[
-  "Amelia | Under the ledger! This brass pin fits the cellar hinge.",
-  "Elena | Lily, take Leo. Daniel, the south door. Here, tie my scarf round that knee.",
-  "Lily | Take my mitten. Step with me. One, two.",
- ],
- 'exam.js':[],
- 'game.js':[
- ],
- 'hunt.js':[
-  "Elias | Knock twice if you can hear me!",
- ],
- 'seasons.js':[],
- 'settlement.js':[
-  "Amelia | “Clean sheets for the infirmary. Take that side of the basket. I’ll take this one.”",
-  "Leo | “It sticks there. Put your hand next to mine. Now push!”",
-  "You | “Where do I sleep?” The question comes out small. You try again. “I can take the floor.”",
- ],
- 'years.js':[],
+ 'cellar.js':[], 'exam.js':[], 'game.js':[], 'hunt.js':[],
+ 'seasons.js':[], 'settlement.js':[], 'years.js':[]
 };
 
 // Reported by the source scan but never voiced as written. This does not mean
@@ -60,24 +44,7 @@ const FALSE_POSITIVE={
 
 // Spoken choices without a take, keyed by the heroes missing it (1 Shibu, 2 Shino,
 // 3 Vivi, 4 Vita, 5 Seren, 6 Fumiriya). They show as captions in the hero's turn.
-const HERO_GAPS={
-  "123456": [
-    "“I’ll keep the lamp lit.”",
-    "“You gave me a home.”",
-    "Yes. I want to stay.",
-    "What would Elias want?",
-    "Twenty-eight paces",
-    "Thirty-two paces",
-    "One hundred",
-    "Who is already inside?",
-    "May I see the duty roster?",
-    "I’ll ask for a spotter.",
-    "What if I stay?"
-  ],
-  "1": [
-    "Can you show me the way?"
-  ]
-};
+const HERO_GAPS={};
 
 const norm=text=>text.toLowerCase().replace(/^\([a-z ]+\)\s*/,'').replace(/[^a-z0-9]+/g,' ').trim();
 const takes=new Map();
@@ -201,10 +168,25 @@ for(const homework of [undefined,'six','seven'])
     gap('seasons.js',seasonLine({seasons:true,step:15,line:1,seen:{homework,shaving},dawn:{lessons}}));
 gaps('seasons.js',seasonStop({seasons:true,step:14,seen:{bench:'rest',brace:true,shaving:true},dawn:{}}));
 gap('seasons.js',seasonLine({seasons:true,step:16,line:0,seen:{span:'28'},dawn:{}}));
-for(const [step,line] of [[9,2],[10,2],[12,0],[13,1]]){
+for(const [step,line] of [[10,2],[12,0],[13,1]]){
   const row=roadLine({dawn:{},age:12,step,line,seen:{safeRoad:true}});
   if(row)gap('settlement.js',row);
 }
+for(let a=1;a<=6;a++){
+  const [,who,text]=roadLine({age:12,step:9,line:2,dawn:{},seen:{safeRoad:true}},String(a));
+  const expected=a===2||a===3?'arrival-'+a+'-25':'reply-'+a+'-59';
+  assert.equal(recording(who,text,a),'cast/'+expected+'.mp3');
+  reached.add(who+' | '+text+' | '+a);
+}
+for(const [step,line,stem] of [[10,2,'clinic-sheets'],[12,0,'pump-push']]){
+  const [,who,text]=roadLine({age:12,step,line,dawn:{},seen:{safeRoad:true}});
+  assert.equal(recording(who,text),'cast/'+stem+'.mp3');
+}
+for(const [key,stem] of [['warn','scarf'],['search','pin'],['freeze','mitten']]){
+  const [who,text]=chooseResponse({mem:{}},{dawn:{}},key);
+  assert.equal(recording(who,text),'cast/cellar-'+stem+'.mp3');
+}
+assert.equal(recording('Elias','Softly.'),'cast/bridge-softly.mp3');
 // Every portrait answers both the severed thread and the echo at the spring.
 for(let a=1;a<=6;a++){
   const call='cast/birches-call-'+a+'.mp3';
@@ -240,6 +222,12 @@ const {interact}=await import('../js/eclipse/household.js');
 const house={mem:{},time:0,people:[{name:'Elias'}]};
 interact({house},{},{job:'firstPull'});
 gap('household.js',[house.speaker,house.text]);
+for(const job of ['light','home']){
+  const cottage={mem:{},time:0,people:[{name:'Elias'}]};
+  interact({house:cottage},{},{job});
+  gap('household.js',[cottage.speaker,cottage.text]);
+  assert.equal(recording(cottage.speaker,cottage.text),'cast/promise-window.mp3');
+}
 for(const file of ['cellar.js','exam.js','seasons.js','settlement.js','years.js'])
   for(const id of KNOWN[file])assert(proved.has(id),'not shown by any fixture: '+id);
 
@@ -271,7 +259,10 @@ for(const [stem,cue] of Object.entries(CAST_CUES)){
 }
 const HEROES=['Shibu','Shino','Vivi','Vita','Seren','Fumiriya'];
 const missing={},perHero=HEROES.map(()=>0),csv=[];
-for(const text of new Set(Object.values(HERO_LINES).flat())){
+const choices=new Set(Object.values(HERO_LINES).flat());
+assert.equal(choices.size,111);
+for(const text of choices){
+  for(let a=1;a<=6;a++)assert(spokenReply(text,a)?.trim(),'silent choice: '+text);
   const heroes=[1,2,3,4,5,6].filter(a=>!exact.has('You\n'+a+'\n'+spokenReply(text,a)));
   if(!heroes.length)continue;
   (missing[heroes.join('')]??=[]).push(text);
@@ -306,7 +297,7 @@ try{
 const sorted=files=>Object.fromEntries(Object.entries(files).sort().map(([file,lines])=>[file,[...lines].sort()]));
 const report=sorted(found);
 const expected={};
-for(const list of [KNOWN,FALSE_POSITIVE])for(const [file,lines] of Object.entries(list))(expected[file]??=[]).push(...lines);
+for(const list of [KNOWN,FALSE_POSITIVE])for(const [file,lines] of Object.entries(list))if(lines.length)(expected[file]??=[]).push(...lines);
 if(process.argv.includes('--print'))console.log(JSON.stringify(report,null,1));
 assert.deepEqual(report,sorted(expected),'unrecorded lines changed; run node tools/voice-gaps.mjs --print');
 const count=list=>Object.values(list).flat().length;

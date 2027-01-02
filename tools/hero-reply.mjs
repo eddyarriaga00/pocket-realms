@@ -1,6 +1,6 @@
 // The hero says a spoken choice before anyone answers. node tools/hero-reply.mjs
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 import {fakeFrames,pass} from './read-time.mjs';
 
 function node(tag='div'){
@@ -30,7 +30,7 @@ globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
 globalThis.Image=function(){return node('img')};
 fakeFrames();
 
-const {HERO_LINES,replyLine,sayReply,replyMotion,spokenReply}=await import('../js/eclipse/hero-reply.js');
+const {HERO_LINES,replyLine,sayReply,replyMotion,spokenReply,choiceLabel,replyAction}=await import('../js/eclipse/hero-reply.js');
 const {createVoice,setSceneVoice}=await import('../js/eclipse/voice.js');
 
 // A recording that lasts until the test ends it.
@@ -143,7 +143,7 @@ const press=b=>b.onclick({stopPropagation(){}});
 let s=story();
 const [spoken]=s.buttons;
 press(spoken);press(spoken);
-assert.equal(s.q('h2'),'You');assert.equal(s.q('p'),choice[0]);
+assert.equal(s.q('h2'),'You');assert.equal(s.q('p'),spokenReply(choice[0],1));
 assert.equal(takes.filter(t=>t.speaker==='You').length,1);
 assert.equal(s.buttons.length,0,'nothing left to press');
 pass(30);assert.equal(s.finished(),0);assert.equal(s.state.result,undefined);
@@ -161,7 +161,7 @@ assert.equal(s.finished(),1,'actions happen at once');assert.equal(hero(),undefi
   forestScene(state,()=>{},()=>{},{lines:[['bank','Examiner','Ready?'],['bank','Examiner','How many?']]},1);
   takes.at(-1).live=false;pass(3);
   press(top.querySelector('footer').kids[0]);
-  assert.equal(hero().text,'One hundred');
+  assert.equal(hero().text,spokenReply('One hundred',1));
   assert.equal(state.score,undefined);
   hero().live=false;pass(3);
   assert.equal(state.score,95);
@@ -200,6 +200,92 @@ for(const beat of CHILD){
   }
 }
 assert.equal(acted,10);
+
+/* ---------- every choice, every hero ---------- */
+assert.equal(choices.size,111);
+for(const avatar of [1,2,3,4,5,6]){
+  const paths=[];
+  const player=createVoice(()=>({ctx:{state:'running'},bus:{}}),async url=>{paths.push(url);return {ok:false}},{hero:()=>avatar});
+  let covered=0;
+  for(const label of choices){
+   const parts=[spokenReply(label,avatar)];
+   assert(parts.length&&parts.every(Boolean),avatar+' silent: '+label);
+   covered++;
+   for(const part of parts){
+    const [stem]=Object.entries(CAST_CUES).findLast(([,c])=>c.speaker==='You'&&c.avatar===avatar&&c.text===part)||[];
+    assert(stem,avatar+' '+label+' → '+part);
+    const cue=CAST_CUES[stem];
+    assert(!cue.first&&!cue.breaks&&!cue.quotesOnly,stem+' carries narration');
+    const clip=player.play('You',part);assert(clip,stem);clip.stop();
+    const url=paths.find(u=>u.pathname.endsWith('/sounds/voice/cast/'+stem+'.mp3'));
+    assert(url,stem+' was never requested');
+    assert(statSync(url).size>1000,stem);
+   }
+  }
+  assert.equal(covered,111);
+}
+// Answers offered together never sound alike.
+for(const menu of [['“I’ll keep the lamp lit.”','“You gave me a home.”'],['Yes. I want to stay.','Can I have time?','What would Elias want?'],
+  ['Twenty-eight paces','Thirty-two paces'],['One hundred','Who is already inside?','May I see the duty roster?'],
+  ['I’ll ask for a spotter.','What if I stay?','I was scared too.']])for(const a of [1,2,3,4,5,6])
+  assert.equal(new Set(menu.map(label=>spokenReply(label,a))).size,menu.length,menu[0]);
+assert.equal(choiceLabel('Can you show me the way?',1),'Can you show me the way?');
+assert.equal(spokenReply('Can you show me the way?',1),'Any advice?');
+
+// Numbers are written on the model. Never read a different number aloud.
+for(const [label,n] of [['Twenty-eight paces',28],['Thirty-two paces',32],['One hundred',100]]){
+  assert(replyAction(label).includes(String(n)));
+  for(let a=1;a<=6;a++)assert(['I need to think','Got it.'].includes(spokenReply(label,a)));
+}
+// Real player, real choice lists: takes play in order under their own words,
+// then the same saved answer lands as before.
+{
+  const {seasonStop}=await import('../js/eclipse/seasons.js');
+  const {examStop}=await import('../js/eclipse/exam.js');
+  const page=[['model','Amelia','Words.']];
+  const span=seasonStop({seasons:true,step:15,cuts:2,seen:{},dawn:{}});
+  const debate=examStop({publicExam:true,dawn:{},step:20,seen:{}});
+  assert.equal(span.id,'span');assert.equal(debate.id,'debate');
+  const listed=(stop,value)=>({state:{step:-1,line:0},part:{lines:page,choices:stop.choices},
+    index:stop.choices.findIndex(c=>c[0]===value),saved:{result:value}});
+  const cases=[
+    ...['28','32'].map(v=>()=>listed(span,v)),
+    ...['limits','stay'].map(v=>()=>listed(debate,v)),
+    ...[['light',0],['home',1]].map(([promise,index])=>()=>({state:{step:2,line:2},part:{lines:[...page,...page,...page]},index,saved:{promise}})),
+    ...[['accept',0],['elias',2]].map(([family,index])=>()=>({state:{step:14,line:0,seen:{place:1}},part:{lines:[...page,...page]},index,saved:{family,seasons:true}})),
+    ...[['count',95],['inside',98],['roster',100]].map(([answer,score],index)=>()=>({state:{step:18,line:1},part:{lines:[...page,...page,...page]},index,saved:{answer,score}}))
+  ];
+  for(const avatar of [1,6])for(const make of cases){
+    const {state,part,index,saved}=make();
+    const started=[];
+    const ctx={state:'running',get currentTime(){return performance.now()/1000},
+      decodeAudioData:async name=>({duration:60,name}),
+      createBufferSource(){const s={connect(){},disconnect(){},start(){
+        started.push({s,name:s.buffer.name,caption:top?.querySelector('p').textContent})},stop(){s.stopped=true}};return s}};
+    const real=createVoice(()=>({ctx,bus:{}}),async url=>({ok:true,arrayBuffer:async()=>url.pathname.split('/').pop()}),{hero:()=>avatar});
+    const settle=async()=>{for(let i=0;i<30;i++)await null;pass(.2)};
+    const finish=async()=>{for(const x of started)if(!x.s.stopped)x.s.onended?.();for(let i=0;i<85;i++)await settle()};
+    let done=0;
+    forestScene(state,()=>done++,()=>{},{...part,voice:real},avatar);
+    await finish();
+    const button=top.querySelector('footer').kids[index],label=button.textContent;
+    const outcome=()=>Object.fromEntries(Object.keys(saved).map(k=>[k,state[k]]));
+    started.length=0;press(button);press(button);
+    const aside=top.querySelector('aside'),parts=[spokenReply(label,avatar)];
+    assert.equal(aside.textContent,replyAction(label));assert.equal(aside.hidden,!replyAction(label));
+    for(const [at,words] of parts.entries()){
+      for(let i=0;i<10;i++)await settle();
+      assert.equal(started.length,at+1,label+' plays one take at a time');
+      const cue=CAST_CUES[started[at].name.replace('.mp3','')];
+      assert.equal(cue.avatar,avatar,label);assert.equal(cue.text,words,label);
+      assert.equal(top.querySelector('p').textContent,words,label+' caption');
+      assert.equal(done,0);assert.notDeepEqual(outcome(),saved,label+' waits');
+      await finish();
+    }
+    assert.deepEqual(outcome(),saved,label);
+    top.close();
+  }
+}
 
 /* ---------- road reader ---------- */
 const {readStory}=await import('../js/eclipse/road-reader.js');

@@ -23,21 +23,22 @@ async function test(b,avatar,dialogue,wide,thaw=false){
   const d=p.locator('#forestScene[open]');await d.waitFor();
   const speaker=thaw?'Amelia':'You',page=await d.locator('p').textContent();
   assert.equal(await d.locator('h2').textContent(),speaker,page);
-  assert(page.includes(thaw?'join':'I can take the floor'),page);
-  const heard=dialogue!=='text'&&(thaw||avatar===2||avatar===3);
+  const original=avatar===2||avatar===3;
+  assert(page.includes(thaw?'join':original?'I can take the floor':avatar===6?'I wanted to ask':'Can I ask something else?'),page);
+  const heard=dialogue!=='text';
   if(heard){
    await p.waitForFunction(name=>{
     const v=document.querySelector('#forestScene').voiceLine,f=__game.G3.voiceFrame;
     if(!v?.live||v.time<.1||!(f?.level>0)||f.speaker!==name)return false;
     window.take=v;return true;
    },speaker);
-   assert(files.includes(thaw?'meadow-305.mp3':'arrival-'+avatar+'-25.mp3'),files);
+   assert(files.includes(thaw?'meadow-305.mp3':original?'arrival-'+avatar+'-25.mp3':'reply-'+avatar+'-59.mp3'),files);
    const words=await d.locator('p .voiceSpoken').allTextContents();
    assert.deepEqual(words,page.match(/“[^”]+”/g));
    assert.equal(await d.locator('p .voiceSpoken').first().isVisible(),dialogue!=='voice');
    assert.equal(await d.locator('p.voiceSpoken').count(),0);
    if(dialogue==='voice')assert.equal((await d.locator('p').innerText()).trim(),
-     thaw?'You can barely feel the join in the bench. You rinse off the pine dust.':'The question comes out small. You try again.');
+     thaw?'You can barely feel the join in the bench. You rinse off the pine dust.':original?'The question comes out small. You try again.':'Before you can offer to sleep on the floor, Elena answers.');
    const box=await d.locator('footer button').first().boundingBox();
    await p.touchscreen.tap(box.x+4,box.y+5);
    assert(await d.evaluate(e=>e.voiceLine===take&&take.live));

@@ -314,7 +314,15 @@ const homecoming={
   light:'On the cottage step, you watched a moth circle the lamp. Every time it passed the glass, you thought someone was coming home. Now there’s a light in the washhouse window. It’s for you.',
   kettle:'Just inside the ward, a kettle starts to sing in the washhouse. For a moment, you’re back at the cottage, waiting for Elias to ask for his tea.',
 };
-export function roadLine(f){
+// Preserve Shino and Vivi’s full exchange. On the other routes Elena
+// catches the child making up a bed before they can finish asking.
+export function bedrollLine(portrait){
+  const id=Number(portrait);
+  if(id===2||id===3)return '“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”';
+  return (id===6?'“There’s something else I wanted to ask.”':'“Can I ask something else?”')+' Before you can offer to sleep on the floor, Elena answers.';
+}
+
+export function roadLine(f,portrait){
   if(!f.dawn||f.age!==12)return;
   const m=f.seen||{},h=f.household||{};
   const witness=witnessFor(h.response);
@@ -347,7 +355,7 @@ export function roadLine(f){
     case 9:if(m.safeRoad)return [
       ['tea','Six in the rain','Elena passes the flask down the line. You hold it until the tea goes cold. '+(m.rest==='song'?'“I was still counting when they lifted me in,” Daniel says. “Counting with you helped.”':m.rest==='shoulder'?'Daniel steadies the flask for you. “My turn to give you a hand.”':'Daniel closes your fingers around the flask. “Drink some yourself.”')],
       ['ticket','Daniel',m.wreck==='tide'?'“Amelia showed me your tide mark. I used to wait half a day for the water to drop that far.”':m.wreck==='steps'?'“Amelia showed me your drawing. Steps small enough for a child. We could build some like that at the well.”':'“See the well up ahead? Once we’re past it, you can let go of the cart. I can manage the last few steps.”'],
-      ['ticket','You','“Where do I sleep?” The question comes out small. You try again. “I can take the floor.”'],
+      ['ticket','You',bedrollLine(portrait)],
       ['ticket','Elena',(f.rescue==='straps'?'“Don’t worry about the medicine we lost. I can work nights to pay for it.” She squeezes your hand. ':'')+'“You take the bed by the window. Leo kicks. If he tells you otherwise, ask his sister.”'],
       ['city','The settlement',homecoming[washhouseMemory(f)]||'The washhouse stands just inside the protective spell around the town. Through an open window you hear a kettle begin to sing.']
     ][f.line];break;

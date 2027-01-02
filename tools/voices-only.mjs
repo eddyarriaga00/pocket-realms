@@ -62,8 +62,15 @@ shown.clip.stop();
 for(const choice of ['warn','search','freeze']){
   const [speaker,text]=chooseResponse({mem:{}},{dawn:{}},choice);
   shown=subtitle(speaker,text);
-  assert(!shown.clip);
-  check(shown.line,text,null,[text]);
+  assert(shown.clip);
+  if(choice==='search'){
+    assert.equal(loaded,'cellar-pin.mp3');
+    assert(spoken(shown.line));
+  }else if(choice==='warn')check(shown.line,text,'cellar-scarf',['Elena winds her scarf around your knee.']);
+  else check(shown.line,text,'cellar-mitten',['Lily slips her mitten over your hand.','She takes the first step with you.']);
+  shown.clip.stop();
+  sound=false;shown=subtitle(speaker,text);
+  assert(!shown.clip);check(shown.line,text,null,[text]);sound=true;
 }
 // Finish a take so its veil stays, then reuse the same row while muted.
 const ctx={state:'running',currentTime:0,decodeAudioData:async()=>({duration:1}),

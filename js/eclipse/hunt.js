@@ -404,10 +404,10 @@ export function createHunt(g){
     if(typeof f().dawn.bridgeReply==='boolean'||P.y<=ROAD.banners[1]*T+8)return;
     S.firstKnock=false;S.knockAt=-1;S.answeredAt=null;
     phase('bridge');lock();S.h.listen=1;
-    queue=[];g.say('Elias','Knock twice if you can hear me!');
+    queue=[];g.say('Elias','Softly.');
     const duration=g.gentle()?5:3.2;
     S.end=duration;
-    bridgeCue=sceneCue('Knock',()=>{
+    bridgeCue=sceneCue('Knock twice',()=>{
       S.knockAt=S.t;g.sfx('cord');g.buzz(14);
       if(!S.firstKnock){S.firstKnock=true;return 'Again'}
       f().dawn.bridgeReply=true;f().dawn.huntBeat='bridge';g.save();

@@ -7,7 +7,7 @@ import {currentInsert,openingMemory,packingView,storyKeydown} from './insert.js'
 import {focusStory} from '../neutral-choice.js';
 import {readingGate} from './reading.js';
 import {sceneVoice,pageReader} from './voice.js';
-import {replyLine,sayReply,spokenReply} from './hero-reply.js';
+import {replyAction,replyLine,sayReply,spokenReply} from './hero-reply.js';
 import {signal} from './personal-history.js';
 import {deerPath,rockHit,crag} from './ridge.js';
 import {springStep,onSpringStep} from './spring-walk.js';
@@ -572,8 +572,10 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
     showFace(heroFace());
     el('h2').textContent='You';
     el('p').textContent=line;
+    el('aside').textContent=replyAction(label);
+    el('aside').hidden=!replyAction(label);
     d.tabIndex=-1;d.focus?.({preventScroll:true});
-    answering=sayReply(line,{caption:el('p'),heading:el('h2'),voice:part.voice||sceneVoice(),
+    answering=sayReply(line,{action:replyAction(label),caption:el('p'),heading:el('h2'),voice:part.voice||sceneVoice(),
       alive:active,done:()=>{answering=null;d.answering=false;fn()}});
   }
   function advance(){
@@ -872,7 +874,7 @@ export function forestScene(state,finish,save,part=trail[state.step],avatar,gent
         ? '“One stroke. Where did you learn that?” Across the yard, Amelia is unwinding a blue cord from her wrist.'
         : '“You pulled back before the blade reached the cart. Who taught you to stop?” You remember Amelia patiently tying another knot.';
     }
-    const revision=part===trail[state.step]&&(examLine(state)||seasonLine(state)||familyLine(state)||roadLine(state));
+    const revision=part===trail[state.step]&&(examLine(state)||seasonLine(state)||familyLine(state)||roadLine(state,avatar));
     if(revision)[image,title,line]=revision;
     if(part.id==='mareWater'&&state.line===1&&title==='You')line=springReply(state.winterStory||state,avatar);
     // The road and family scenes can replace both the speaker and their line.

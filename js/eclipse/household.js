@@ -506,7 +506,7 @@ function cottageTalk(h,name){
 export function houseActions(L,x,z,act){
   const out=[],job=request(L),h=L.house;
   // The rehearsal has its own latch. Never offer the breach actions here.
-  if(h.climb||h.windowLesson)return [];
+  if(h.climb||h.windowLesson||h.promiseTurn)return [];
   if(h.escape){
     if(byLatch(x,z))return [h.escape==='open'?
       {k:'Climb out',sub:'Birches',story:1}:{k:'Unlatch',sub:'Window',job:'latch'}];
@@ -605,7 +605,7 @@ export function interact(L,f,action){
     h.choosing=false;f.promise=action.job;
     h.escape=m.escape='latched';
     h.focus=h.people[0];h.focus.askAt=null;
-    line('Elias',(f.promise==='light'?'Then I’ll know the way.':'You gave me a home, too.')+' Climb out the window to the right of the fire. At the birches, tug twice so I know you’re safe.');
+    line('Elias',(f.promise==='light'?'With the lamp lit, he’ll know the way.':'You gave him a home, too.')+' “Take the north window and run to the birches.”');
     return;
   }
   if(action.job==='latch'){

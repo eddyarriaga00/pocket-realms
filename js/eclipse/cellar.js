@@ -17,9 +17,9 @@ export const familyLines = {
 
 const responses = {
   help:['Daniel','Daniel gives you his wedge. Red thread’s on the desk. “You can hold a door for a hundred people with a scrap that size.”','wedge'],
-  warn:['Elena','Lily, take Leo. Daniel, the south door. Here, tie my scarf round that knee.','scarf'],
+  warn:['Elena','Elena winds her scarf around your knee. “Two fingers under the bandage. Good.”','scarf'],
   search:['Amelia','Under the ledger! This brass pin fits the cellar hinge.','pin'],
-  freeze:['Lily','Take my mitten. Step with me. One, two.','mitten']
+  freeze:['Lily','Lily slips her mitten over your hand. “Trust me.” She takes the first step with you.','mitten']
 };
 
 export const decisionHint = 'Help Elias, warn someone, search the desk or stand still by the door.';

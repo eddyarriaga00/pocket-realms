@@ -1,6 +1,6 @@
 import {pressGuard} from './eclipse/reading.js';
 import {lineSeconds} from './line-time.js';
-import {replyLine,sayReply,spokenReply} from './eclipse/hero-reply.js';
+import {choiceLabel,replyLine,sayReply,spokenReply} from './eclipse/hero-reply.js';
 // Conversations: real back-and-forth with anyone in Aozora. The camp folk have hand-written dialogue trees with their own
 // stories, which open up as your bond grows (Friend, then Good Friend). Every stranger on the pavement can be stopped
 // too: each has a name, a job, a mood and a memory of you, and the talk branches on what you say. Replies carry a tone
@@ -108,7 +108,7 @@ export function initConvo(api) {
     // Keep the button, reply turn and the transcript after the NPC responds in sync.
     c.labels = c.opts.map(o => {
       const label = typeof o.l === 'function' ? o.l(c) : o.l;
-      return tale() ? spokenReply(label, P.look?.avatar) : label;
+      return tale() ? choiceLabel(label, P.look?.avatar) : label;
     });
     const L = api.bond ? api.bond.lvl(c.who) : [0, 'Stranger', '#c9d2e4'], p = pts(), f = Math.max(4, Math.min(100, (p + 40) / 1.4));
     el.innerHTML = `<div class="cvCard" style="--c:${L[2]}"><div class="cvTop"><canvas class="cvFace" width="96" height="96"></canvas><div class="cvWho"><b>${c.who.name}</b><small>${c.role} · ${L[1]}</small><span class="cvBar"><s style="width:${f.toFixed(0)}%"></s></span></div><button data-cv="x" aria-label="Close">✕</button></div>
@@ -122,12 +122,12 @@ export function initConvo(api) {
     const c = cur; if (!c || typing || reply) return; const o = c.opts && c.opts[i]; if (!o) return;
     const said = c.labels[i];
     // Story talks are voiced. The city's Classic chats stay as they were.
-    const line = tale() && (typeof o.l === 'string' && replyLine(o.l) ? said : replyLine(said));
+    const line = tale() && (typeof o.l === 'string' && replyLine(o.l) ? spokenReply(o.l, P.look?.avatar) : replyLine(said));
     if (!line) return answer(c, o, i, said);
     el.querySelector('.cvOpts').innerHTML = '';
     el.querySelector('.cvMe')?.remove();
     el.querySelector('.cvTop').insertAdjacentHTML('afterend', `<div class="cvMe"><span><b>You</b> <data>${line}</data></span></div>`);
-    reply = sayReply(line, { words: el.querySelector('.cvMe data'), manual: true, alive: () => cur === c && isOpen(), done: () => { reply = null; answer(c, o, i, said); } });
+    reply = sayReply(line, { words: el.querySelector('.cvMe data'), manual: true, alive: () => cur === c && isOpen(), done: () => { reply = null; answer(c, o, i, line); } });
   }
   function answer(c, o, i, said) {
     let go = o.go, res = null;

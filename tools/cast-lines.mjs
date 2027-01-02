@@ -250,7 +250,7 @@ lampLines.forEach((r,n)=>add({segment:'ages 12-18',chapter:null,scene:'step 1 da
 // These are independent fixtures, never changes to a player's checkpoint.
 const {passage}=await import('../js/eclipse/passage.js');
 const {familyLine,yearReply,replies}=await import('../js/eclipse/years.js');
-const {roadLine,settle,springReply}=await import('../js/eclipse/settlement.js');
+const {roadLine,settle,springReply,bedrollLine}=await import('../js/eclipse/settlement.js');
 const {seasonLine}=await import('../js/eclipse/seasons.js');
 const {examLine}=await import('../js/eclipse/exam.js');
 const {hallScene}=await import('../js/eclipse/first-class.js');
@@ -266,7 +266,13 @@ for(const farewell of [undefined,'wick','wrist']){
   for(const [text,heroes] of groups)add({segment:'ages 12-18',chapter:null,scene:'First frost',
     branch:farewell||'older save',speaker:'You',text,heroes,route:'story-page',files:['js/eclipse/settlement.js']});
 }
+for(const heroes of [[1,4,5],[2,3],[6]]){
+  add({segment:'ages 12-18',chapter:null,scene:'The cart',branch:'bedroll',speaker:'You',
+    text:bedrollLine(heroes[0]),heroes,route:'story-page',files:['js/eclipse/settlement.js']});
+}
 const readings=new Set();
+for(const [step,line] of [[10,2],[12,0]])
+  reading(trail[step].title,roadLine({dawn:{},age:12,step,line,seen:{safeRoad:true}}),'first week');
 function reading(scene,row,branch){
   if(!row?.[2])return;
   const [,speaker,text]=row,key=JSON.stringify([scene,speaker,text]);
@@ -301,6 +307,7 @@ for(const [family] of replies)for(const index of [0,1]){
       branch=stop.id+(answer===true?'':' · '+answer);
     }
     for(const [line] of trail[step].lines.entries()){
+      if(step===9&&line===2&&f.seen.safeRoad)continue; // grouped by portrait above
       const page={...f,line};
       reading(trail[step].title,examLine(page)||seasonLine(page)||familyLine(page)||roadLine(page),
         (step<14?'farewell · '+(f.seen.farewell||'pending'):'family · '+family)+' / page '+(line+1));
@@ -351,7 +358,10 @@ function visit(chapter, step, branch, flags={}, jobs=[]){
     for(const when of ['greeting','ask again','return','second reply'])collect(state,{resident:name},when);
   }
   for(const job of jobs)collect(enter(),{job},job);
+  if(step===1&&flags.household?.thread===0)
+    for(const choice of ['warn','freeze','help','search'])collect(enter(),{job:'respond',choice},choice);
 }
+visit('keeperHome',1,'promise',{seen:{measure:1},dawn:{},household:{thread:3,held:true}},['light','home']);
 visit('keeperHome',0,'supper');
 visit('keeperHome',0,'supper with guests',{dawn:{}});
 for(const seen of [{waymark:1},{larch:'pitch'}])visit('keeperHome',0,Object.keys(seen)[0],{seen});
@@ -440,7 +450,7 @@ for(const path of inline){
         (/say\($/.test(before)?after.match(/^,\s*'([^']*)'\)/)?.[1]:undefined);
       const sentence=text.length>4&&/[.?!”]\s*$/.test(text)&&(text.includes(' ')||/\?$/.test(text));
       if(/[<>{}=]|querySelector/.test(text.replace(/\$\{[^}]*\}/g,''))||
-        !(text.includes('“')||call!==undefined&&text.includes(' ')||(rewrites||call!==undefined)&&sentence))continue;
+        !(text.includes('“')||call!==undefined&&(text.includes(' ')||call&&/[.!?]$/.test(text))||(rewrites||call!==undefined)&&sentence))continue;
       const source=path+':'+(n+1);
       if(known.has(source+'\n'+text))continue;
       const prev=found[j-1];

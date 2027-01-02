@@ -65,6 +65,7 @@ import {lampAction,tendLamp,lampLit,waysideEmbers} from './eclipse/road-lamps.js
 import {frontier,outposts,outlandHit,outlandClutter} from './eclipse/outlands.js';
 import {groundPace,stanceGain,horseGait,RIDE_EASE} from './locomotion.js';
 import {yearReply} from './eclipse/years.js';
+import {spokenReply} from './eclipse/hero-reply.js';
 import {MORNING_WALK,morningEntrance,morningFraming,TABLE_WALK,TABLE_SETTLE,tableStep} from './eclipse/household.js';
 import {fallingHouseShot,listenAt,noReply,lampArrival,witnessShot} from './eclipse/house-fall.js';
 import {echoCounter,dropShot,windowImpact,windowRelease,signalShot,supperBeat,lastSealShot,movingShot,charcoalProgress,springShot,springFace,firstMount,firstRideShot,railShot,frameDrink,gripShot,splintShot,steadyShot,lampReplyShot,lampReturnTime,westRoadShot,wardArrivalShot,laundryShot,arlenShot,jarRhythm,jarSongShot,burrShot} from './eclipse/director.js';
@@ -5382,7 +5383,21 @@ function use(a0) {
   if(ROOM.chapter&&(a.resident||a.job)){
     // Let a resident finish before another tap changes the line. Alarms never wait.
     if(hearthClip?.live&&!ROOM.house?.alarm)return;
-    ROOM.speak(a);useMoreT=0;renderUsePrompt();renderQuest();return;
+    const house=ROOM.house;
+    if(house?.promiseTurn)return;
+    const promise=house?.choosing&&(a.job==='light'||a.job==='home');
+    ROOM.speak(a);useMoreT=0;
+    // Keep one subtitle row. The choice has already been saved by ROOM,
+    // but the reply and the latch wait until the hero finishes speaking.
+    if(promise&&house===ROOM.house&&P.stats.lostForest?.promise===a.job){
+      const label=a.job==='light'?'“I’ll keep the lamp lit.”':'“You gave me a home.”';
+      house.promiseTurn={answer:house.text};
+      house.speaker='You';
+      house.text=spokenReply(label,P.look?.avatar);
+      house.promiseTurn.until=house.time+lineSeconds(house.text);
+    }
+    renderUsePrompt();renderQuest();
+    return;
   }
   if(a.act?.find){
     if(keeperOpen||!ROOM.chapter||ROOM.action()?.act!==a.act)return;
@@ -12436,6 +12451,22 @@ function hud(dt) {
   if (city || HOME.inside) HOME.tick(dt);
   if(hearthClip?.live)holdHearthReading(ROOM.house,dt);
   ROOM.tick(dt);
+  const hearth=ROOM.house;
+  if(hearth?.promiseTurn){
+    const turn=hearth.promiseTurn;
+    if(hearth.time>=turn.until&&!hearthClip?.live){
+      if(turn.answer){
+        hearth.speaker='Elias';hearth.text=turn.answer;
+        hearth.until=hearth.time+7;hearth.next=hearth.until+12;
+        hearth.asked={text:hearth.text,until:hearth.time+lineSeconds(hearth.text)};
+        hearth.promiseTurn={until:hearth.time+1.2};
+        renderQuest();
+      }else{
+        hearth.promiseTurn=null;
+        renderUsePrompt();
+      }
+    }
+  }
   if (city) {
     RESCUE.tick(dt); STK.tick(dt); FEED.tick(dt);
     MONEY.tick(dt); BUS.tick(dt); CAB.tick(dt);

@@ -58,11 +58,24 @@ const replies = {
     "Two on the wall": "Two.",
     "Five on the wall": "Five.",
     "Can I have time?": "I need to think",
+    "“I’ll keep the lamp lit.”": "I’ll remember that.",
+    "“You gave me a home.”": "Every road must carry a stranger home.",
+    "Yes. I want to stay.": "“Do you have enough to feed one more?”",
+    "What would Elias want?": "Elias?",
+    "Twenty-eight paces": "I need to think",
+    "Thirty-two paces": "Got it.",
+    "One hundred": "Got it.",
+    "Who is already inside?": "I have doubts.",
+    "May I see the duty roster?": "Check names against the roster",
+    "I’ll ask for a spotter.": "Any advice?",
+    "What if I stay?": "And afterwards?",
     "“I’ll come with you.”": "You can come home with me."
   },
   1: {
     "Start by blaming the wood.": "So if the chair wobbles, blame the tree?",
     "What did you do before?": "How did you end up selling rope?",
+    "Can you show me the way?": "Any advice?",
+    "May I see the duty roster?": "I’d read out the names and see who’s missing.",
     "I’m sorry, Pell.": "I’m sorry you had to walk back alone.",
     "Would you go back?": "Would you ever take that road again?",
     "What should I watch for out there?": "What’s out in the woods at night?",
@@ -97,12 +110,14 @@ const replies = {
     "I’ll let you work.": "See you around."
   },
   4: {
+    "“I’ll keep the lamp lit.”": "Got it.",
     "Can you show me the way?": "I think I missed a turn. Can you help me find it on the map?",
     "Any word from the road?": "Any advice?",
     "I’ll let you work.": "See you around.",
     "I’ll remember that.": "Got it."
   },
   6: {
+    "“I’ll keep the lamp lit.”": "Got it.",
     "Tell me about the lamps.": "How do you keep track of all those lamps?",
     "Not much.": "That first night? It’s all a blur.",
     "Can I ask something else?": "There’s something else I wanted to ask.",
@@ -120,10 +135,28 @@ const replies = {
     "About that blank line…": "Remember our talk?"
   }
 };
+// Seen, never voiced: what the hero is doing where the take alone does not say it.
+const actions={
+  "“I’ll keep the lamp lit.”": "You promise to leave a light for him.",
+  "“You gave me a home.”": "You thank him with the words he taught you.",
+  "Yes. I want to stay.": "You nod yes and reach for the pen.",
+  "What would Elias want?": "You ask what he would have wanted.",
+  "Twenty-eight paces": "You write 28 paces beside the seven gaps.",
+  "Thirty-two paces": "You write 32 paces beside the eight posts.",
+  "One hundred": "You write 100 on the map.",
+  "Who is already inside?": "You ask who’s still inside the walls.",
+  "May I see the duty roster?": "You reach for the duty roster.",
+  "I’ll ask for a spotter.": "You ask Daniel who could watch you practice.",
+  "What if I stay?": "You ask what life would be like here."
+};
+export const replyAction=label=>actions[label]??'';
 export function spokenReply(label, avatar){
   if (!spoken.has(label)) return label;
   return replies[Number(avatar)]?.[label] ?? replies.common[label] ?? label;
 }
+// A camp button normally reads as the hero words it. This substitute would hide the request.
+export const choiceLabel=(label, avatar)=>
+  label==='Can you show me the way?'&&Number(avatar)===1?label:spokenReply(label, avatar);
 
 // A reply heard as captions only, muted or failed, still gives the hero the speaking
 // turn. Identity matters: closing a previous page must not silence the next answer.
@@ -134,7 +167,7 @@ export const replyMotion=()=>captionTurn&&captionTurn.clip?.time==null?heroFrame
 // Waits for the recording and for reading time, whichever is longer, counting only
 // foreground frames. done() runs at most once. cancel() or a closed page drops it.
 // With manual set, the caller's game tick drives the clock.
-export function sayReply(line,{caption=null,words=caption,heading=null,alive,done,voice=sceneVoice(),manual=false}){
+export function sayReply(line,{action="",caption=null,words=caption,heading=null,alive,done,voice=sceneVoice(),manual=false}){
   let over=false;
   const clip=voice?.play('You',line,caption,heading);
   clip?.cover?.(words);
@@ -150,7 +183,7 @@ export function sayReply(line,{caption=null,words=caption,heading=null,alive,don
     if(!over&&!alive())cancel();
     return !over;
   }
-  const gate=readingGate(()=>line,live,ready=>{
+  const gate=readingGate(()=>action&&action.length>line.length?action:line,live,ready=>{
     if(!ready||!live())return;
     cancel();
     done();

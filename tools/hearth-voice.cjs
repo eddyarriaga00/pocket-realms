@@ -46,7 +46,7 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
      assert.match(result.line,{knock:call,reply:/There you are/,landing:/Two pulls/}[id]);
    }else{
      assert.equal(result.visible,true,id+' clipped, missing or obstructed');
-     assert.equal(result.speaker,({help:'Daniel',hold:'At the cellar'})[id]||'Elias');
+     assert.equal(result.speaker,({help:'Daniel',hold:'At the cellar',thanks:'You'})[id]||'Elias');
      assert.equal(result.line,result.expected);
      if(['promise','wide','shown','returned'].includes(id))assert.match(result.line,/leave a light/);
    }
@@ -116,6 +116,10 @@ const base=process.env.BASE||'http://127.0.0.1:8203';
    await p.setViewportSize({width:640,height:435});await check('wide');
    await p.tap('#bFocus');await check('shown');
    await tap('Thank him');await check('thanks');
+   assert.match(await p.innerText('#hearthVoice'),/Every road must carry a stranger home/);
+   await p.waitForFunction(()=>__game.room.house.speaker==='Elias'&&__game.room.house.promiseTurn);
+   await check('window-reply');
+   await p.waitForFunction(()=>!__game.room.house.promiseTurn);
    assert.equal(await p.evaluate(()=>__game.P.stats.lostForest.promise),'home');
    await spot(10,1.3);await tap('Unlatch');await check('latch');
    if(process.env.DOOR)assert.match(await p.innerText('#hearthVoice'),process.env.DOOR==='river'?
